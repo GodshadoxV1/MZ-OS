@@ -6,7 +6,7 @@ MZ reprend le système de l’archive STI2D-OS V2. La grille d’accueil garde s
 
 ## Configuration web
 
-Ouvre [le portail MZ](https://godshadoxv1.github.io/MZ-OS/) pour parcourir les 80 jeux, choisir un thème et exporter ton profil `sti2dos.py`. Le portail conserve tes préférences et tes imports dans ce navigateur. Pour utiliser le portail hors ligne avec ses fichiers locaux, lance `python scripts/serve.py` depuis le dossier extrait et ouvre `http://localhost:8000/web/`.
+Depuis le dossier extrait, lance **start-server.bat** sur Windows ou **start-server.sh** sur macOS et Linux, puis ouvre `http://localhost:8000/web/`. Le portail permet de parcourir les 80 jeux, de choisir un thème et d’exporter ton profil `sti2dos.py`. Il conserve tes préférences et tes imports dans ce navigateur.
 
 ## Essayer et installer
 

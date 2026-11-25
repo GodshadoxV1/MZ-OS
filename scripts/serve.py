@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve only the public STI2D-OS portal assets and downloads.
+"""Serve only the MZ portal assets and downloads.
 
 This is a convenience server, not a production-grade hosting stack. It deliberately
 refuses access to firmware sources, Epsilon source, docs, tests, messaging internals,
@@ -29,14 +29,8 @@ def allowed(path):
         return True
     if parts[0] == 'library' and len(parts) == 3 and parts[1] in ('games', 'ai'):
         return parts[2].lower().endswith('.nwa')
-    if parts[0] == 'release' and len(parts) == 3 and parts[1] in ('n0110', 'n0115', 'n0120'):
-        return parts[2] == 'STI2D-OS.nwa'
-    if parts[0] == 'userland' and len(parts) == 3 and parts[1] == 'firmware':
-        return False
-    if parts[0] == 'userland' and len(parts) == 4 and parts[1] == 'firmware' and parts[2] in ('n0110', 'n0115', 'n0120'):
-        return parts[3].endswith('.dfu')
-    if parts == ['installer', 'Installer-STI2D-OS-V2.html']:
-        return True
+    if parts[:3] == ['userland', 'firmware', 'n0120'] and len(parts) == 4:
+        return parts[3] in ('mz.A.dfu', 'mz.B.dfu')
     return False
 
 
@@ -108,7 +102,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 if __name__ == '__main__':
     with Server(('0.0.0.0', PORT), Handler) as httpd:
-        print('STI2D-OS : portail en ligne (serveur de développement)')
+        print('MZ-OS : portail en ligne (serveur de développement)')
         print(f'  Sur cet ordinateur : http://localhost:{PORT}/web/')
         ip = lan_address()
         if ip:
