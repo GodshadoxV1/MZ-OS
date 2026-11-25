@@ -17,7 +17,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 import sti2dos_install as inst
 
@@ -136,9 +136,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "/web/index.html")
             self.end_headers()
             return
-        if self.path in {"/web/" + name for name in ("index.html", "mz.css", "mz.js", "grille.png", "classique.png")}:
-            resource = PROJECT / self.path.lstrip("/")
+        public_path = unquote(urlsplit(self.path).path)
+        if public_path == "/web/":
+            public_path += "index.html"
+        parts = public_path.lstrip("/").split("/")
+        safe = all(part and not part.startswith(".") and "\\" not in part and ":" not in part for part in parts)
+        public = (parts[0] == "web"
+                  or len(parts) == 3 and parts[:2] in (["library", "games"], ["library", "ai"]) and parts[-1].endswith(".nwa")
+                  or public_path in ("/tools/pdf_to_stidoc.py", "/userland/firmware/n0120/mz.A.dfu", "/userland/firmware/n0120/mz.B.dfu"))
+        if safe and public:
+            resource = PROJECT.joinpath(*parts).resolve()
+            if not resource.is_relative_to(PROJECT) or not resource.is_file():
+                return self.send_json({"error": "not found"}, 404)
             body = resource.read_bytes()
+            if public_path == "/web/index.html":
+                body = body.replace(b'<html ', b'<html data-local-installer ', 1)
             self.send_response(200)
             self.send_header("Content-Type", mimetypes.guess_type(resource.name)[0] or "application/octet-stream")
             self.send_header("Content-Length", str(len(body)))

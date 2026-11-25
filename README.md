@@ -6,12 +6,12 @@ MZ reprend le système de l’archive STI2D-OS V2. La grille d’accueil garde s
 
 ## Configuration web
 
-Ouvre [le portail MZ](web/index.html) dans ton navigateur ou lance **Ouvrir MZ.cmd**. Le portail exporte le profil `sti2dos.py` et donne accès à l’installateur USB. La page fonctionne aussi hors ligne depuis le dossier extrait.
+Ouvre [le portail MZ](https://godshadoxv1.github.io/MZ-OS/) pour parcourir les 80 jeux, choisir un thème et exporter ton profil `sti2dos.py`. Le portail conserve tes préférences et tes imports dans ce navigateur. Pour utiliser le portail hors ligne avec ses fichiers locaux, lance `python scripts/serve.py` depuis le dossier extrait et ouvre `http://localhost:8000/web/`.
 
 ## Essayer et installer
 
 1. Ouvre `Accueil-MZ.png` pour voir l’accueil testé sur ordinateur.
-2. Sur Windows, extrais le ZIP puis ouvre **Ouvrir MZ.cmd**. Le lanceur ouvre l’installateur local dans ton navigateur. L’ouverture seule ne transfère rien. Ce PC utilise le SDK du projet. Sur un autre PC, il faut Python 3, GNU Arm Embedded (GCC et binutils), dfu-util et libusb dans le PATH.
+2. Sur Windows, extrais le ZIP puis ouvre **Ouvrir MZ.cmd**. Dans le portail local, choisis **Installation → N0120 → Ouvrir l’installateur MZ**. Ce PC utilise le SDK du projet. Sur un autre PC, il faut Python 3, GNU Arm Embedded (GCC et binutils), dfu-util et libusb dans le PATH.
 3. Vérifie **N0120** au dos de la calculatrice et **26.3.0** dans les paramètres. Sauvegarde tes scripts et données avant tout transfert. Branche la calculatrice par USB sur le logiciel officiel et ferme les autres pages connectées à la calculatrice.
 4. Choisis les jeux dans l’installateur, selon la place indiquée. Snake est présélectionné au premier lancement. L’installateur écrit dans l’emplacement inactif après un clic sur **Installer MZ**. Le bouton Reset au dos permet de redémarrer sur le système officiel.
 

@@ -25,6 +25,8 @@ def allowed(path):
         return False
     if parts[0] == 'web':
         return True  # Frontend files must be delivered to the browser to run.
+    if parts == ['tools', 'pdf_to_stidoc.py']:
+        return True
     if parts[0] == 'library' and len(parts) == 3 and parts[1] in ('games', 'ai'):
         return parts[2].lower().endswith('.nwa')
     if parts[0] == 'release' and len(parts) == 3 and parts[1] in ('n0110', 'n0115', 'n0120'):
@@ -67,6 +69,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         raw = unquote(urlsplit(path).path)
+        if any(ch in raw for ch in ('\\', ':', '\x00')) or '..' in raw.split('/'):
+            return os.path.join(ROOT, '__mz_forbidden__')
         clean = posixpath.normpath('/' + raw.lstrip('/'))
         if clean == '/':
             return os.path.join(ROOT, 'web', 'index.html')
