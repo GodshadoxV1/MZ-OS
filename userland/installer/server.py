@@ -232,11 +232,18 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=8766)
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--portal", action="store_true", help="Ouvrir le portail et son installateur ensemble")
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    url = f"http://127.0.0.1:{a.port}/"
+    port = a.port if a.port is not None else (8000 if a.portal else 8766)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError:
+        if not a.portal or a.port is not None:
+            raise
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    url = f"http://127.0.0.1:{server.server_port}/"
     print(f"Installateur MZ : {url}  (Ctrl+C pour quitter)")
     if not a.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
