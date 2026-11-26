@@ -98,6 +98,10 @@ footer a:hover { color: var(--text); }
         <dt>Slot qui sera écrit</dt><dd id="i-slot"></dd>
       </dl>
       <p class="note" id="calc-note">Branche la calculatrice en USB : elle doit afficher « La calculatrice est connectée ». Ferme my.numworks.com dans les autres onglets.</p>
+      <div id="confirm-version" class="hidden">
+        <label for="epsilon-version">Version lue dans Paramètres → À propos</label>
+        <input id="epsilon-version" type="text" inputmode="decimal" placeholder="Version Epsilon" autocomplete="off">
+      </div>
       <div class="cap">
         <h2 style="margin-top:18px">Espace des apps</h2>
         <div class="bar" id="bar"><i></i></div>
@@ -111,7 +115,7 @@ footer a:hover { color: var(--text); }
       <p class="note">Le logiciel officiel reste dans l'autre slot. Reset (au dos) revient toujours au système officiel ; MZ se relance avec cet installateur.</p>
     </section>
 
-    <section class="card" aria-labelledby="t-apps">
+    <section class="card" id="apps-card" aria-labelledby="t-apps">
       <h2 id="t-apps">Apps à préinstaller</h2>
       <div class="tools">
         <input type="search" id="q" placeholder="Rechercher une app" aria-label="Rechercher une app">
@@ -202,15 +206,24 @@ function renderCap() {
 }
 
 function updateButton() {
-  const ok = calc && calc.connected && !busy && !(capacity && used() > capacity) && !calc.blocking;
+  const compatible = calc?.manualVersionAllowed
+    ? $("epsilon-version").value.trim() === calc.firmwareVersion
+    : !(capacity && used() > capacity);
+  const ok = calc && calc.connected && !busy && compatible && !calc.blocking;
   $("install").disabled = !ok;
 }
+
+$("epsilon-version").addEventListener("input", updateButton);
 
 function renderCalc(c) {
   calc = c;
   const dot = $("dot"), info = $("calc-info"), note = $("calc-note");
   dot.className = "dot";
   note.className = "note";
+  const manual = !!c?.manualVersionAllowed;
+  $("confirm-version").classList.toggle("hidden", !manual);
+  $("apps-card").classList.toggle("hidden", manual);
+  $("install").textContent = manual ? "Installer MZ seul" : "Installer MZ";
   if (!c || c.connected === null) { $("calc-title").textContent = "Installation en cours…"; return; }
   if (!c.connected) {
     $("calc-title").textContent = "Aucune calculatrice";
@@ -236,6 +249,11 @@ function renderCalc(c) {
     dot.className = "dot err";
     note.className = "note bad";
     note.textContent = `Versions différentes : le noyau officiel ${c.officialVersion} refuserait un userland ${c.firmwareVersion}. Recompile : APP_VERSION=${c.officialVersion} userland/build.sh ${c.model}`;
+  } else if (manual) {
+    note.textContent = "La lecture automatique est indisponible. Débranche la NumWorks, relève la version exacte dans Paramètres → À propos, puis rebranche-la et saisis la version. Sauvegarde tes données avant de lancer l’installation de MZ seul.";
+  } else if (!c.officialVersion) {
+    c.blocking = true;
+    note.textContent = "Version Epsilon illisible. " + (c.officialVersionError || "");
   } else {
     note.textContent = "Prête. Le slot " + c.inactiveSlot + " sera remplacé par MZ ; le slot " + c.activeSlot + " (officiel) ne change pas.";
   }
@@ -266,16 +284,18 @@ async function poll() {
   $("log").scrollTop = 1e9;
   if (j.running) return setTimeout(poll, 700);
   busy = false;
-  if (j.result === "ok") $("calc-title").textContent = "MZ installé";
+  if (j.result === "ok") $("calc-title").textContent = "Transfert terminé";
   setTimeout(refresh, 1500);
 }
 
 $("install").addEventListener("click", async () => {
+  const manual = calc.manualVersionAllowed;
   busy = true;
   updateButton();
   $("job").classList.remove("hidden");
   const r = await fetch("/api/install", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ apps: apps.filter((a) => chosen.has(a.id)).map((a) => a.id) }) });
+    body: JSON.stringify({ apps: manual ? [] : apps.filter((a) => chosen.has(a.id)).map((a) => a.id),
+      confirmedVersion: manual ? $("epsilon-version").value.trim() : null }) });
   if (!r.ok) { busy = false; $("log").textContent = (await r.json()).error; return; }
   poll();
 });

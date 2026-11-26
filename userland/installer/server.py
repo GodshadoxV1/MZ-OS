@@ -95,9 +95,9 @@ class Job:
 JOB = Job()
 
 
-def run_install(paths):
+def run_install(paths, confirmed_version):
     try:
-        inst.install(paths, log=JOB.write, step=JOB.step)
+        inst.install(paths, log=JOB.write, step=JOB.step, confirmed_version=confirmed_version)
         with JOB.lock:
             if JOB.steps:
                 JOB.steps[-1]["state"] = "done"
@@ -186,7 +186,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "forbidden"}, 403)
         length = int(self.headers.get("Content-Length", "0"))
         if self.path == "/api/install":
-            ids = json.loads(self.rfile.read(length) or b"{}").get("apps", [])
+            request = json.loads(self.rfile.read(length) or b"{}")
+            ids = request.get("apps", [])
+            confirmed_version = request.get("confirmedVersion")
+            if confirmed_version is not None and not isinstance(confirmed_version, str):
+                return self.send_json({"error": "Version Epsilon invalide."}, 400)
             paths = [resolve(i) for i in ids]
             if any(p is None for p in paths):
                 return self.send_json({"error": "App introuvable."}, 400)
@@ -194,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
                 if JOB.running:
                     return self.send_json({"error": "Installation déjà en cours."}, 409)
                 JOB.running, JOB.steps, JOB.log, JOB.result = True, [], [], None
-            threading.Thread(target=run_install, args=([str(p) for p in paths],), daemon=True).start()
+            threading.Thread(target=run_install, args=([str(p) for p in paths], confirmed_version), daemon=True).start()
             return self.send_json({"started": True})
         if self.path == "/api/apps":
             name = os.path.basename(unquote(self.headers.get("X-Filename", "")))

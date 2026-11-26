@@ -51,16 +51,22 @@ def dfu_query(flag):
     return lines[-1]
 
 
-def official_version(active_slot):
+def official_version(active_slot, info):
     """The software version in the kernel header of the running (official) slot."""
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "kh.bin")
         address = SLOT[active_slot] + KERNEL_HEADER
-        code, log = run([DFU_UTIL, "-a", "0", "-s", f"{hex(address)}:24", "-U", out], timeout=60)
+        try:
+            code, log = run([DFU_UTIL, "-a", "0", "-s", f"{hex(address)}:24", "-U", out], timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            info["officialVersionError"] = f"Lecture USB impossible : {error}"
+            return None
         if code != 0 or not os.path.exists(out):
+            info["officialVersionError"] = log.strip() or f"dfu-util a renvoyé le code {code}."
             return None
         data = Path(out).read_bytes()
     if len(data) < 24 or int.from_bytes(data[0:4], "little") != 0xDEC00DF0:
+        info["officialVersionError"] = f"En-tête Epsilon non reconnu ({len(data)} octets reçus)."
         return None
     return data[4:12].split(b"\0")[0].decode("ascii", "replace")
 
@@ -83,10 +89,17 @@ def status():
     active = {"A": "B", "B": "A"}.get(inactive)
     info = {"connected": True, "model": model, "inactiveSlot": inactive, "activeSlot": active}
     if active:
-        info["officialVersion"] = official_version(active)
+        info["officialVersion"] = official_version(active, info)
     files = firmware_files(model, inactive) if inactive else None
     if files:
         info["firmwareVersion"] = firmware_version(files[1])
+    info["manualVersionAllowed"] = (
+        model == "n0120"
+        and active is not None
+        and bool(info.get("firmwareVersion"))
+        and not info.get("officialVersion")
+        and "is not readable" in info.get("officialVersionError", "")
+    )
     return info
 
 
@@ -96,7 +109,7 @@ def firmware_files(model, slot):
     return (dfu, elf) if dfu.exists() and elf.exists() else None
 
 
-def install(apps, log=print, step=print):
+def install(apps, log=print, step=print, confirmed_version=None):
     step("Recherche de la calculatrice")
     st = status()
     if not st["connected"]:
@@ -115,8 +128,19 @@ def install(apps, log=print, step=print):
                            f"(userland/firmware/{model}/). Lance userland/build.sh {model}.")
     dfu, elf = files
     official, ours = st.get("officialVersion"), st.get("firmwareVersion")
-    if not official or not ours:
-        raise RuntimeError("Impossible de vérifier les deux versions du firmware.")
+    if not ours:
+        raise RuntimeError("Version du fichier MZ illisible. Aucun fichier transféré.")
+    if not official and confirmed_version and st.get("manualVersionAllowed"):
+        if confirmed_version != ours:
+            raise RuntimeError(f"La version relevée sur la calculatrice doit correspondre à MZ ({ours}). Aucun fichier transféré.")
+        if apps:
+            raise RuntimeError("Le mode de confirmation manuelle installe MZ seul. Aucun fichier transféré.")
+        official = confirmed_version
+        log(f"Version Epsilon relevée dans les paramètres : {official}.")
+    elif not official:
+        if st.get("officialVersionError"):
+            log(st["officialVersionError"])
+        raise RuntimeError("Version Epsilon illisible sur la calculatrice. Aucun fichier transféré.")
     if official != ours:
         raise RuntimeError(f"La calculatrice a Epsilon {official}, ce MZ est fait pour {ours} : "
                            f"le noyau officiel le refuserait. Recompile avec "
@@ -139,14 +163,14 @@ def install(apps, log=print, step=print):
                 raise RuntimeError("Les apps relues ne correspondent pas à ce qui a été écrit.")
             log("Apps vérifiées : identiques.")
     step(f"Installation de MZ (slot {slot})")
-    if dfu_query("--inactive_slot") != slot:
-        raise RuntimeError("Le slot inactif a changé, installation annulée.")
+    if dfu_query("--model") != model or dfu_query("--inactive_slot") != slot:
+        raise RuntimeError("La calculatrice ou le slot inactif a changé, installation annulée.")
     address = SLOT[slot] + USERLAND_OFFSET
     code, out = run([PYTHON, str(DFU_PY), "-s", f"{hex(address)}:leave", "-D", str(dfu)])
     log("\n".join(l for l in out.splitlines() if "%" not in l))
-    if code != 0:
+    if code != 0 or "Exiting DFU..." not in out or "Error" in out:
         raise RuntimeError("Échec de l'écriture de MZ.")
-    step("MZ démarre sur la calculatrice")
+    step("Transfert terminé. Vérifie l’écran de la calculatrice.")
     return st
 
 

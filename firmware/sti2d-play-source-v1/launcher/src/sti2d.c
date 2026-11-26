@@ -29,7 +29,7 @@ typedef struct {
 } theme_t;
 enum { TH_STI2D, TH_MANGA, TH_MINECRAFT, TH_HACKER, TH_ZELDA, TH_CITY, N_THEMES };
 static const theme_t themes[N_THEMES] = {
-  {"MZ", 0x41C7B5, 0x84E2D3, 0x247C82},
+  {"MZ", 0xFF9800, 0xFFBE28, 0xF57C00},
   {"Manga", 0xFF5C93, 0xFFAAC8, 0xE91E63},
   {"Minecraft", 0x6EB43C, 0x7DBE46, 0x79553A},
   {"Hacker", 0x00E65A, 0x00963C, 0x00280F},

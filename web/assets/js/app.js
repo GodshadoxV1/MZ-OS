@@ -284,7 +284,7 @@
     return (
       '<div class="note warn" style="margin-bottom:24px">' + icon("alert") +
       '<div style="flex:1"><strong style="color:var(--text)">Portail ouvert comme fichier local.</strong> La navigation et l\'import fonctionnent ; certains navigateurs bloquent les téléchargements de la bibliothèque et le stockage dans ce mode. ' +
-      "Pour tout utiliser (et pour un téléphone), lance <code>start-server.sh</code> ou <code>start-server.bat</code> puis ouvre l'adresse affichée.</div>" +
+      "Sous Windows, extrais le ZIP puis ouvre <strong>Ouvrir le site MZ.bat</strong> pour utiliser le portail avec son serveur local.</div>" +
       '<button class="icon-btn" type="button" data-act="dismiss-file-note" aria-label="Masquer">' + icon("close") + "</button></div>"
     );
   }

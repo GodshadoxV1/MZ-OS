@@ -91,10 +91,10 @@ static void home_scene(void *ctx) {
     if (a <= 0) continue;
     if (s > 0.05f) gfx_circle(cx, cy + 3, r + 1, 0, (int)(70 * s) * a / 256);
     color_t fill = gfx_mix(p->panel, p->acc, (int)(32 * s));
-    gfx_circle(cx, cy, r, s > 0.65f ? p->acc : fill, a * (p->light ? 250 : 236) / 256);
-    if (s > 0.65f) gfx_circle(cx, cy, r - 2, fill, a);
+    gfx_circle(cx, cy, r, fill, a * (p->light ? 250 : 236) / 256);
+    if (s > 0.65f) gfx_circle(cx, cy, r - 2, gfx_mix(fill, p->acc, 18), a * 170 / 256);
     else gfx_circle(cx, cy, r - 2, gfx_mix(fill, p->bg, 6), a * 120 / 256);
-    color_t g = p->text;
+    color_t g = s > 0.5f ? p->dark : p->text;
     if (a > 160) v2_glyph(tiles[t].glyph, cx, cy, g);
   }
   if (gfx_y1 > 192 && gfx_y0 < V2_FOOT_Y) {

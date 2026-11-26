@@ -1,12 +1,12 @@
 # MZ pour NumWorks N0120
 
-MZ reprend le système de l’archive STI2D-OS V2. La grille d’accueil garde ses trois rangées, avec un thème turquoise et une bordure de sélection. Une double pression sur π bascule entre la grille et le carrousel MZ Classic.
+MZ reprend la grille à trois rangées, la sélection et les couleurs du thème par défaut de STI2D-OS V2. Une double pression sur π bascule entre la grille et le carrousel MZ Classic.
 
 **Calculatrice** donne accès aux deux applications NumWorks intégrées, Calculs et Paramètres. Le centre de contrôle conserve ses réglages d’interface et son raccourci vers les paramètres NumWorks. **Jeux** affiche les jeux sélectionnés à l’installation. La bibliothèque contient les 80 fichiers de jeux de l’archive dans `library/games`. Les sauvegardes et les favoris utilisent les noms de stockage d’origine.
 
 ## Configuration web
 
-Depuis le dossier extrait, lance **start-server.bat** sur Windows ou **start-server.sh** sur macOS et Linux, puis ouvre `http://localhost:8000/web/`. Le portail permet de parcourir les 80 jeux, de choisir un thème et d’exporter ton profil `sti2dos.py`. Il conserve tes préférences et tes imports dans ce navigateur.
+Sur Windows, extrais le ZIP puis double-clique sur **Ouvrir le site MZ.bat**. Python 3 lance le serveur local et ton navigateur ouvre le portail. Garde la fenêtre du lanceur ouverte pendant l’utilisation. Sur macOS et Linux, lance **start-server.sh**, puis ouvre `http://127.0.0.1:8000/web/`. Le portail permet de parcourir les 80 jeux, de choisir un thème et d’exporter ton profil `sti2dos.py`.
 
 ## Essayer et installer
 

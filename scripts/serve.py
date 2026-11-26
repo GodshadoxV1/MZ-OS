@@ -6,16 +6,18 @@ refuses access to firmware sources, Epsilon source, docs, tests, messaging inter
 configuration files and other project directories. Browser-delivered portal code is
 still inspectable by design; keep secrets and proprietary server logic off the client.
 """
+import argparse
 import http.server
 import os
 import posixpath
 import socket
 import socketserver
-import sys
+import threading
+import webbrowser
 from urllib.parse import unquote, urlsplit
+from urllib.request import urlopen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
 
 
 def allowed(path):
@@ -101,12 +103,37 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 if __name__ == '__main__':
-    with Server(('0.0.0.0', PORT), Handler) as httpd:
+    parser = argparse.ArgumentParser(description='Serveur du portail MZ')
+    parser.add_argument('port', type=int, nargs='?')
+    parser.add_argument('--open-browser', action='store_true')
+    args = parser.parse_args()
+    host = '127.0.0.1' if args.open_browser else '0.0.0.0'
+    port = args.port if args.port is not None else 8000
+    try:
+        httpd = Server((host, port), Handler)
+    except OSError:
+        if not args.open_browser:
+            raise
+        url = f'http://127.0.0.1:{port}/web/'
+        try:
+            with urlopen(url, timeout=2) as response:
+                existing = response.read(32768)
+        except OSError:
+            existing = b''
+        if b'<title>MZ-OS</title>' not in existing or b'assets/js/app.js' not in existing:
+            parser.exit(1, f'Le port {port} est indisponible.\n')
+        webbrowser.open(url)
+        parser.exit()
+    with httpd:
+        port = httpd.server_port
+        url = f'http://127.0.0.1:{port}/web/'
         print('MZ-OS : portail en ligne (serveur de développement)')
-        print(f'  Sur cet ordinateur : http://localhost:{PORT}/web/')
-        ip = lan_address()
+        print(f'  Sur cet ordinateur : {url}', flush=True)
+        if args.open_browser:
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        ip = None if args.open_browser else lan_address()
         if ip:
-            print(f'  Sur un téléphone du même Wi-Fi : http://{ip}:{PORT}/web/')
+            print(f'  Sur un téléphone du même Wi-Fi : http://{ip}:{port}/web/')
         print('  Accès limité aux fichiers publics nécessaires au portail.')
         print('  Pour une mise en ligne publique, utiliser un hébergement HTTPS avec configuration serveur adaptée.')
         print('Ctrl+C pour arrêter.')

@@ -3,9 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- web/index.html, not web/: a folder URL does not open its index.html when the page is a local file -->
-  <script>location.replace("web/index.html" + location.search + location.hash);</script>
-  <noscript><meta http-equiv="refresh" content="0; url=web/index.html"></noscript>
+  <script>if (location.protocol !== "file:") location.replace("web/index.html" + location.search + location.hash);</script>
   <title>MZ OS</title>
   <style>
     html,body{margin:0;background:#0b0c0f;color:#eceef2;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -16,7 +14,8 @@
 <body>
   <main>
     <h1 style="font-size:24px;margin:0 0 8px">MZ OS</h1>
-    <p>Ouverture du portail… Si rien ne se passe, <a href="web/index.html">ouvre le portail</a>.</p>
+    <p>Sous Windows, extrais le ZIP et double-clique sur <strong>Ouvrir le site MZ.bat</strong> dans le dossier extrait. Garde la fenêtre du lanceur ouverte pendant l’utilisation.</p>
+    <p>Si le serveur local est déjà lancé, <a href="http://127.0.0.1:8000/web/">ouvre le portail MZ</a>.</p>
   </main>
 </body>
 </html>
