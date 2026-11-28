@@ -1,0 +1,52 @@
+"""Convert a comment-only STIMG1 file into the install-time wallpaper resource."""
+import base64
+import re
+import struct
+import zlib
+
+MARK = b"MZ:STIMG:DATA:01"
+END = b"MZ:STIMG:END!:02"
+RESOURCE_SIZE = 32 + 160 * 120 // 2
+
+
+def decode(text):
+    if not isinstance(text, str) or len(text) > 65536:
+        raise ValueError("Le fichier STIMG doit faire au maximum 64 Ko.")
+    lines = text.lstrip("\ufeff").splitlines()
+    header = re.fullmatch(r"#STIMG1 (\d{1,3}) (\d{1,3}) (\d{1,2})", lines[0]) if lines else None
+    if not header:
+        raise ValueError("En-tête #STIMG1 manquant.")
+    w, h, count = map(int, header.groups())
+    if not (1 <= w <= 160 and 1 <= h <= 120 and 1 <= count <= 16):
+        raise ValueError("Dimensions ou palette STIMG invalides.")
+    if len(lines) < 3 or not re.fullmatch(r"#P [0-9A-Fa-f]{%d}" % (count * 4), lines[1]):
+        raise ValueError("Palette STIMG invalide.")
+    if not all(line.startswith("#D ") for line in lines[2:]):
+        raise ValueError("Seules les données d’image STIMG sont acceptées.")
+    raw = base64.b64decode("".join(line[3:] for line in lines[2:]), validate=True)
+    pixels = bytearray()
+    for b in raw:
+        n, index = (b >> 4) + 1, b & 15
+        if index >= count or len(pixels) + n > w * h:
+            raise ValueError("Pixels STIMG invalides.")
+        pixels.extend([index] * n)
+    if len(pixels) != w * h:
+        raise ValueError("Image STIMG incomplète.")
+    palette = bytes.fromhex(lines[1][3:]).ljust(32, b"\0")
+    scaled = [pixels[(y*h//120)*w + x*w//160] for y in range(120) for x in range(160)]
+    return palette + bytes(a << 4 | b for a,b in zip(scaled[::2], scaled[1::2]))
+
+
+def customize(image, resource=None, rotating=False):
+    start = image.find(MARK)
+    pos = start + len(MARK)
+    end = pos + RESOURCE_SIZE
+    crc = lambda data: zlib.crc32(data) ^ 0xffffffff
+    mode_pos = end + len(END)
+    if ((resource is not None and len(resource) != RESOURCE_SIZE) or start < 293 or image.count(MARK) != 1
+            or image[end:mode_pos] != END or mode_pos >= len(image)-16 or image[mode_pos] not in (0, 1)
+            or struct.unpack("<I", image[-4:])[0] != crc(image[:-4])):
+        raise ValueError("Cette image MZ ne contient pas la ressource de fond attendue.")
+    pixels = resource if resource is not None else image[pos:end]
+    payload = image[:pos] + pixels + END + bytes([int(rotating)]) + image[mode_pos+1:-4]
+    return payload + struct.pack("<I", crc(payload))

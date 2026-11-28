@@ -71,7 +71,7 @@
   ];
   var SKINS = [
     { id: "sti2d", name: "MZ-OS", note: "Signature", sw: ["#0b0c0f", "#1a1d23", "#ffa42b"] },
-    { id: "classic", name: "MZ Classic", note: "Carrousel V1", sw: ["#12141a", "#ffbe28", "#f57c00"] },
+    { id: "classic", name: "MZ Play", note: "Carrousel V1", sw: ["#12141a", "#ffbe28", "#f57c00"] },
     { id: "3ds", name: "Nintendo 3DS", note: "Clair et arrondi", sw: ["#eef0f3", "#ffffff", "#e60012"] },
     { id: "ps5", name: "PlayStation 5", note: "Nuit bleue", sw: ["#050816", "#13235a", "#2f7dff"] },
     { id: "ios", name: "iOS", note: "Noir et cartes", sw: ["#000000", "#1c1c1e", "#0a84ff"] },
@@ -90,7 +90,7 @@
     skin: "sti2d",
     accent: 6,
     motion: true,
-    calcEnv: 0, /* 0 MZ-OS, 1 MZ Classic */
+    calcEnv: 0, /* 0 MZ-OS, 1 MZ Play */
     calcAnim: true,
     wallpaper: "", /* id of a wallpaper in IndexedDB */
     portalWall: false,
@@ -397,7 +397,7 @@
     var screen;
     if (classic) {
       screen =
-        '<div class="calc-bar" style="background:' + acc + ';color:#1b1204;border-bottom-color:' + acc + '"><span>MZ Classic</span><span style="font-weight:600;opacity:.75">' + GAMES.length + " jeux</span></div>" +
+        '<div class="calc-bar" style="background:' + acc + ';color:#1b1204;border-bottom-color:' + acc + '"><span>MZ Play</span><span style="font-weight:600;opacity:.75">' + GAMES.length + " jeux</span></div>" +
         '<div style="position:absolute;inset:16% 0 24%;display:flex;align-items:center;justify-content:center;gap:4cqw">' +
         '<div style="width:16cqw;height:24cqw;border-radius:3cqw;background:linear-gradient(' + acc + ',#7a4300);opacity:.45"></div>' +
         '<div style="width:40cqw;height:30cqw;border-radius:4cqw;background:linear-gradient(#ffbe28,' + acc + ');display:grid;place-items:center;color:#fff">' + icon("gamepad") + "</div>" +
@@ -416,7 +416,7 @@
         cells.map(function (c, i) {
           return '<div class="hex' + (i === 0 ? " on" : "") + '" style="left:' + (50 + c[1] * 8.75) + "%;top:" + c[0] + '%">' + icon(glyphs[i]) + "</div>";
         }).join("") +
-        '</div><div class="calc-label">Calculatrice</div><div class="calc-foot">Calculs et paramètres</div>';
+        '</div><div class="calc-label">Calculatrice</div><div class="calc-foot">Calculs, Grapheur, Python…</div>';
     }
     return (
       '<div class="calc" style="--calc-acc:' + acc + '"><div class="calc-screen">' +
@@ -961,14 +961,14 @@
       '<section class="card"><div class="card-head"><h3>Environnement du portail</h3><span class="badge">' + esc(skinName(prefs.skin)) + "</span></div>" +
       '<div class="page-actions" style="margin-bottom:12px"><a class="btn btn-sm" href="#systemes">' + icon("calc") + "Voir les 10 environnements" + "</a></div><div class=\"env-grid\">" + SKINS.map(function (s) {
         return '<button class="env" type="button" data-skin="' + s.id + '" aria-pressed="' + (prefs.skin === s.id) + '"><div class="env-swatch" style="background:' + s.sw[0] + '"><i style="width:40%;background:' + s.sw[1] + '"></i><i style="width:22%;background:' + s.sw[2] + '"></i></div><div class="env-name">' + esc(s.name) + "<small>" + esc(s.note) + "</small></div></button>";
-      }).join("") + '</div><p class="faint small" style="margin-top:12px">Ces environnements habillent le portail web. Sur la calculatrice, il existe deux interfaces : MZ-OS et MZ Classic.</p></section>' +
+      }).join("") + '</div><p class="faint small" style="margin-top:12px">Ces environnements habillent le portail web. Sur la calculatrice, il existe deux interfaces : MZ-OS et MZ Play.</p></section>' +
       '<section class="card section"><div class="card-head"><h3>Couleur d\'accentuation</h3><span class="badge">' + esc(ACCENTS[prefs.accent].name) + "</span></div>" +
       '<div class="accents">' + ACCENTS.map(function (a) {
         return '<button class="accent-dot' + (a.hex ? "" : " auto") + '" type="button" data-accent="' + a.id + '" aria-pressed="' + (prefs.accent === a.id) + '" aria-label="' + esc(a.name) + '" title="' + esc(a.name) + '" style="--dot:' + (a.hex || "#888") + '"></button>';
       }).join("") + "</div></section>" +
       '<section class="card section"><div class="card-head"><h3>Calculatrice</h3></div><div class="rows">' +
       '<div class="row-item"><span>Interface au démarrage<span class="desc">Double π sur l\'accueil pour passer de l\'une à l\'autre</span></span>' +
-      '<div class="segmented"><button type="button" data-calcenv="0" aria-selected="' + (prefs.calcEnv === 0) + '">MZ-OS</button><button type="button" data-calcenv="1" aria-selected="' + (prefs.calcEnv === 1) + '">Classic</button></div></div>' +
+      '<div class="segmented"><button type="button" data-calcenv="0" aria-selected="' + (prefs.calcEnv === 0) + '">MZ-OS</button><button type="button" data-calcenv="1" aria-selected="' + (prefs.calcEnv === 1) + '">MZ Play</button></div></div>' +
       '<div class="row-item"><span>Animations<span class="desc">Portail et calculatrice</span></span><button class="switch" type="button" role="switch" data-act="toggle-motion" aria-checked="' + prefs.motion + '" aria-label="Animations"></button></div>' +
       "</div></section>" +
       '<section class="card section"><div class="card-head"><h3>Fonds d\'écran</h3><button class="btn btn-sm" type="button" data-act="wall-import">' + icon("plus") + "Importer</button></div>" +
@@ -1212,7 +1212,7 @@
       '<div class="row-item"><span>Environnement du portail</span><strong>' + esc(skinName(p.portal.skin)) + "</strong></div>" +
       '<div class="row-item"><span>Accentuation</span><strong>' + esc(ACCENTS[prefs.accent].name) + "</strong></div>" +
       '<div class="row-item"><span>Animations</span><strong>' + (prefs.motion ? "Oui" : "Non") + "</strong></div>" +
-      '<div class="row-item"><span>Interface calculatrice</span><strong>' + (prefs.calcEnv ? "MZ Classic" : "MZ-OS") + "</strong></div>" +
+      '<div class="row-item"><span>Interface calculatrice</span><strong>' + (prefs.calcEnv ? "MZ Play" : "MZ-OS") + "</strong></div>" +
       '</div><div class="page-actions" style="margin-top:16px"><button class="btn btn-primary" type="button" data-act="profile-export">' + icon("download") + 'Exporter (.json)</button><button class="btn" type="button" data-act="profile-import">' + icon("upload") + "Importer un fichier</button></div></section>" +
       '<section class="card"><div class="card-head"><h3>Code de partage</h3></div><p class="muted small" style="margin-bottom:12px">Un code court à envoyer à un ami : il reprend l\'environnement, la couleur et les animations.</p>' +
       '<div class="cmd"><code id="share-code">' + esc(shareCode()) + '</code><button class="icon-btn" type="button" data-act="copy" data-text="' + esc(shareCode()) + '" aria-label="Copier le code">' + icon("copy") + "</button></div>" +
@@ -1306,9 +1306,9 @@
         : m !== "n0120"
           ? '<div class="note">' + icon("info") + '<span>Aucun firmware MZ disponible pour ' + MODELS[m].name + '.</span></div>'
           : '<section class="card"><div class="card-head"><h3>MZ-OS pour N0120</h3><span class="badge ok">Epsilon 26.3.0</span></div>' +
-            '<p class="muted small">L’accueil MZ donne accès à Calculs, aux paramètres et aux jeux que tu choisis.</p>' +
+            '<p class="muted small">L’accueil MZ donne accès aux douze applications NumWorks, dont Calculs, Grapheur, Python et Paramètres, ainsi qu’aux jeux que tu choisis.</p>' +
             '<ol class="steps"><li><span><a href="https://github.com/GodshadoxV1/MZ-OS/archive/refs/heads/main.zip">Télécharge le projet MZ</a> et extrais le ZIP.</span></li>' +
-            '<li><span>Sur Windows, lance <strong>Ouvrir MZ.cmd</strong>. Sur macOS ou Linux, lance <code>python3 userland/installer/server.py</code> depuis le dossier extrait.</span></li>' +
+            '<li><span>Sur Windows, lance <strong>Ouvrir le site MZ.bat</strong> depuis le dossier extrait et utilise l’onglet qui s’ouvre. Sur macOS ou Linux, lance <code>python3 userland/installer/server.py</code>.</span></li>' +
             '<li><span>Vérifie la version 26.3.0 dans Paramètres, sauvegarde tes données, puis branche la N0120. Ouvre l’installateur local, choisis tes jeux et clique sur <strong>Installer MZ</strong>.</span></li></ol>' +
             '<div class="page-actions"><a class="btn btn-primary" href="' + (document.documentElement.hasAttribute("data-local-installer") ? "/install" : "http://127.0.0.1:8766/install") + '">Ouvrir l’installateur MZ</a></div>' +
             '<p class="faint small">Fichiers DFU pour N0120 · <a download href="../userland/firmware/n0120/mz.A.dfu">Slot A</a> · <a download href="../userland/firmware/n0120/mz.B.dfu">Slot B</a></p></section>') +

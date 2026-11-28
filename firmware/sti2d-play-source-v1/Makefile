@@ -56,9 +56,9 @@ UPSILON_GAMES = crossyroad blockblast suika portal tetris dinorun doodlejump che
 
 # NumPlay and its discreet versions: the same app, with another name and icon
 # on the calculator's home screen. Each one is a release file.
-VARIANTS = STI2D-Play NumPlay NumPlay-Invisible NumPlay-Matrices
-NAME_STI2D-Play = "STI2D-Play"
-ICON_STI2D-Play = launcher/assets/sti2d/icon.png
+VARIANTS = MZ-Play NumPlay NumPlay-Invisible NumPlay-Matrices
+NAME_MZ-Play = "MZ Play"
+ICON_MZ-Play = launcher/assets/sti2d/icon.png
 NAME_NumPlay = "NumPlay"
 ICON_NumPlay = launcher/assets/icon.png
 NAME_NumPlay-Invisible = " "

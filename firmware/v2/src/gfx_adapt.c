@@ -65,7 +65,7 @@ static const struct {
 uint32_t sti_v2_accent_rgb(int a) { return a > 0 && a < STI_ACCENT_COUNT ? accents[a].rgb : 0; }
 const char *sti_v2_accent_name(int a) { return a >= 0 && a < STI_ACCENT_COUNT ? accents[a].name : "?"; }
 const char *sti_v2_wallpaper_name(int w) {
-  static const char *const n[STI_WALL_COUNT] = {"Uni", "Degrade", "Anime", "Image"};
+  static const char *const n[STI_WALL_COUNT] = {"Uni", "Degrade", "Anime", "Image", "Installation", "MZ rotation"};
   return w >= 0 && w < STI_WALL_COUNT ? n[w] : "?";
 }
 
@@ -318,6 +318,36 @@ void v2_glyph(int id, int cx, int cy, color_t c) {
 }
 
 /* ------------------------------------------------------------------ wallpaper */
+static const unsigned char install_art[] = {
+#include "install_wallpaper.inc"
+  0 /* Installer's default wallpaper: 0 = STIMG, 1 = rotating MZ. */
+};
+/* The installer can replace this resource in its private copy of the DFU. */
+static const volatile unsigned char *const art = install_art + 16;
+uint8_t sti_install_wallpaper_default(void) {
+  return art[32 + 9600 + 16] == 1 ? STI_WALL_MZ_ROTATION : STI_WALL_INSTALL;
+}
+
+uint32_t sti_install_wallpaper_id(void) {
+  uint32_t hash = 2166136261u;
+  for (int i = 0; i < 32 + 9600; i++) hash = (hash ^ art[i]) * 16777619u;
+  if (sti_install_wallpaper_default() == STI_WALL_MZ_ROTATION) hash ^= 0x40000000u;
+  return hash & 0x7fffffffu;
+}
+
+static void draw_install_wallpaper(void) {
+  color_t colors[16];
+  for (int i = 0; i < 16; i++)
+    colors[i] = gfx_mix((color_t)((art[2*i] << 8) | art[2*i+1]), gfx_rgb(0x12141a), 14);
+  for (int y = gfx_y0; y < gfx_y1; y++) {
+    color_t *dst = gfx_buf + (y - gfx_y0) * SCREEN_W;
+    for (int x = 0; x < SCREEN_W; x += 4) {
+      unsigned char pair = art[32 + (y / 2) * 80 + x / 4];
+      dst[x] = dst[x+1] = colors[pair >> 4];
+      dst[x+2] = dst[x+3] = colors[pair & 15];
+    }
+  }
+}
 static stimg_t wall_img;
 static char wall_name[STI_IMG_NAME_MAX];
 static bool wall_ok;
@@ -340,10 +370,43 @@ void v2_live_restore(void) {
 /* The scratch buffer is shared with the Gallery: it marks the wallpaper stale. */
 void v2_wallpaper_invalidate(void) { wall_ok = false; }
 
-void v2_wallpaper(void) {
+/* One revolution is 64 frames. The logo fits beside the middle row of apps. */
+static int logo_sine(int frame) {
+  static const uint16_t quarter[] = {0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256};
+  int i = frame & 31;
+  int value = quarter[i <= 16 ? i : 32 - i];
+  return frame & 32 ? -value : value;
+}
+
+static void draw_mz_rotation(int frame, color_t ink) {
+  const int cx = 40, cy = 112;
+  gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, 0);
+  if (gfx_y1 < cy - 34 || gfx_y0 > cy + 34) return;
+  static const int8_t vertices[][2] = {
+    {-28, 12}, {-28, -12}, {-16, 2}, {-4, -12}, {-4, 12}, /* M */
+    {4, -12}, {28, -12}, {4, 12}, {28, 12}                 /* Z */
+  };
+  int c = logo_sine(frame + 16), s = logo_sine(frame);
+  int last_x = 0, last_y = 0;
+  for (int i = 0; i < (int)(sizeof vertices / sizeof vertices[0]); i++) {
+    int x = cx + (vertices[i][0] * c - vertices[i][1] * s) / 256;
+    int y = cy + (vertices[i][0] * s + vertices[i][1] * c) / 256;
+    if (i != 0 && i != 5) v2_line(last_x, last_y, x, y, 4, ink);
+    last_x = x;
+    last_y = y;
+  }
+}
+
+void v2_wallpaper(int rotation_frame) {
   const sti_palette_t *p = sti_palette();
   const sti_v2_cfg_t *c = sti_v2_cfg();
   switch (c->wallpaper) {
+    case STI_WALL_MZ_ROTATION:
+      draw_mz_rotation(rotation_frame, gfx_mix(0xffff, p->acc, 18));
+      return;
+    case STI_WALL_INSTALL:
+      draw_install_wallpaper();
+      return;
     case STI_WALL_IMAGE:
       if (wall_ok) {
         stimg_draw(&wall_img, 0, 0, SCREEN_W, SCREEN_H, 120);

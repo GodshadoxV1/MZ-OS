@@ -191,9 +191,6 @@ static void scene(void *ctx) {
         if (fill >= 4) gfx_rrect(x, 185, fill, 4, 2, 0xFFFF, text_alpha * 230 / 256);
       }
     }
-    /* who made the game, when it isn't ours: under the card */
-    if (game >= 0 && np_games[game].credit && np_games[game].nshots <= 1)
-      gfx_text_center(&np_font_small, CARD_CX, 193, np_games[game].credit, 0xFFFF, text_alpha * 150 / 256);
     gfx_text_center(&np_font_title, CARD_CX, 213, item_title(game), 0xFFFF, text_alpha);
     gfx_text_center(&np_font_body, CARD_CX, 231, item_tagline(game), 0xFFFF, text_alpha * 190 / 256);
   }

@@ -56,7 +56,11 @@ typedef enum {
 #define STI_WALL_GRADIENT 1
 #define STI_WALL_LIVE 2
 #define STI_WALL_IMAGE 3
-#define STI_WALL_COUNT 4
+#define STI_WALL_INSTALL 4
+#define STI_WALL_MZ_ROTATION 5
+#define STI_WALL_COUNT 6
+uint32_t sti_install_wallpaper_id(void);
+uint8_t sti_install_wallpaper_default(void);
 #define STI_IMG_NAME_MAX 24
 
 typedef struct {

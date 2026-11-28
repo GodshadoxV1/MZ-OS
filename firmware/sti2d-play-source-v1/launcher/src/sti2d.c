@@ -435,7 +435,7 @@ static const char *card_sub(int c) {
   switch (c) {
     case C_MAT: return "Assistants installes";
 #if STI_USERLAND
-    case C_CALC: return "Calculs et parametres";
+    case C_CALC: return "Calculs, Grapheur, Python...";
     case C_GAMES: put(put_uint(o, (uint32_t)count_games(false)), " jeux installes"); break;
     case C_FAV: put(put_uint(o, (uint32_t)count_games(true)), " favoris"); break;
     case C_EXAM: return "Simulation visuelle uniquement";
@@ -491,7 +491,7 @@ static void home_scene(void *ctx) {
 #else
   put(put_uint(right, (uint32_t)count_games(false)), T(" games"));
 #endif
-  header("MZ", right, true);
+  header("MZ Play", right, true);
   int lo = (int)h->pos - 2, hi = (int)h->pos + 2;
   for (int pass = 2; pass >= 0; pass--)
     for (int k = lo; k <= hi; k++) {
@@ -608,7 +608,6 @@ static void preview(list_t *l) {
     put_size(line, np_game_size(k));
     gfx_text_center(&np_font_small, x + w / 2, b + 2, line, c_dim, 256);
   }
-  if (g->credit && b + 16 < FOOT_Y) gfx_paragraph(&np_font_small, x + w / 2, b + 16, w, 12, g->credit, c_dim, 170);
 }
 
 static void list_scene(void *ctx) {
@@ -883,7 +882,7 @@ static void demo_exam_scene(void *ctx) {
   gfx_text_center(&np_font_small, 160, 184, "Aucune restriction officielle", c_dim, 256);
   gfx_circle(276, 66, 6, pulse ? RGB(255, 64, 42) : c_line, 256);
   gfx_text_right(&np_font_small, 294, 69, "LED", c_dim, 256);
-  footer("Back : retour a MZ Classic");
+  footer("Back : retour a MZ Play");
 }
 
 static int run_demo_exam(void) {

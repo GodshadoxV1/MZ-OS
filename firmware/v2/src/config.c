@@ -37,10 +37,10 @@ const char *sti_v2_target_name(void) {
 void sti_v2_cfg_defaults(sti_v2_cfg_t *c) {
   memset(c, 0, sizeof *c);
   c->env = STI_ENV_OS;
-  c->accent = 0;
+  c->accent = 6;
   /* the N0110 and N0115 run at 216 MHz: lighter by default (still a setting) */
   c->animations = (STI_TARGET == STI_TARGET_N0110 || STI_TARGET == STI_TARGET_N0115) ? 0 : 1;
-  c->wallpaper = STI_WALL_GRADIENT;
+  c->wallpaper = sti_install_wallpaper_default();
 }
 
 /* ------------------------------------------------------------ text format */
@@ -70,6 +70,7 @@ int sti_v2_cfg_serialize(const sti_v2_cfg_t *c, char *out, int cap) {
   o = line_u(o, end, "A=", c->accent);
   o = line_u(o, end, "N=", c->animations);
   o = line_u(o, end, "W=", c->wallpaper);
+  o = line_u(o, end, "K=", sti_install_wallpaper_id());
   o = put(o, end, "I=");
   o = put(o, end, c->wall_image);
   o = put(o, end, "\n");
@@ -134,7 +135,17 @@ void sti_v2_load(void) {
   const char *d = (const char *)np_file_read(CFG_NAME, &n);
   if (d && n) {
     sti_v2_cfg_t tmp = g_cfg;
-    if (sti_v2_cfg_parse(&tmp, d, n)) g_cfg = tmp;
+    if (sti_v2_cfg_parse(&tmp, d, n)) {
+      uint32_t previous;
+      bool has_id = field_u(d, n, "K=", 0x7fffffffu, &previous);
+      bool use_default = has_id ? previous != sti_install_wallpaper_id()
+                                : (tmp.wallpaper != STI_WALL_IMAGE || g_cfg.wallpaper == STI_WALL_MZ_ROTATION);
+      if (use_default) {
+        tmp.wallpaper = g_cfg.wallpaper;
+        tmp.env = STI_ENV_OS;
+      }
+      g_cfg = tmp;
+    }
   }
   g_loaded = true;
 }
@@ -165,7 +176,7 @@ void sti_v2_set_env(sti_env_t env) {
 }
 
 const char *sti_v2_env_name(sti_env_t env) {
-  return env == STI_ENV_OS ? "MZ" : env == STI_ENV_CLASSIC ? "MZ Classic" : "?";
+  return env == STI_ENV_OS ? "MZ" : env == STI_ENV_CLASSIC ? "MZ Play" : "?";
 }
 
 uint32_t sti_random32(void) { return eadk_random(); }

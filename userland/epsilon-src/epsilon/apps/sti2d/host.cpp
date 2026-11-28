@@ -349,10 +349,12 @@ bool sti_host_builtin_allowed(int i) {
   if (i < 0 || i >= sti_host_builtin_count()) {
     return false;
   }
-  // MZ only exposes these native apps, with the shell gated by Available().
-  const auto name = builtinDescriptor(i)->name();
+  I18n::Message name = builtinDescriptor(i)->name();
+  ExamMode examMode = ExamModeManager::ExamMode();
   return Sti2d::Available() &&
-         (name == I18n::Message::CalculApp || name == I18n::Message::SettingsApp);
+         !((name == I18n::Message::CodeApp && examMode.forbidCodeApp()) ||
+           (name == I18n::Message::ElementsApp && examMode.forbidElementsApp()) ||
+           (name == I18n::Message::SolverApp && examMode.forbidSolverApp()));
 }
 
 int sti_host_builtin_settings(void) {

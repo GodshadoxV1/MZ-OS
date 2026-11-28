@@ -33,7 +33,7 @@ static const struct {
   int8_t col2; /* column, in half cells from the centre */
 } tiles[N_TILES] = {
 #if STI_USERLAND
-    {"Calculatrice", "Calculs et parametres", V2_GLYPH_MATHS, 0, -3},
+    {"Calculatrice", "Calculs, Grapheur, Python...", V2_GLYPH_MATHS, 0, -3},
     {"Jeux", "Les jeux installes", V2_GLYPH_GAMES, 0, -1},
     {"Favoris", "Tes jeux preferes", V2_GLYPH_STAR, 0, 1},
     {"Intelligences", "Aelyx IA, Matrices V4, STMG IA", V2_GLYPH_AI, 0, 3},
@@ -58,9 +58,9 @@ static const struct {
 #endif
 };
 
-#define ICON_R 21
+#define ICON_R 29
 #define CELL_DX 28 /* half the horizontal distance between two cells */
-#define ROW_Y0 66
+#define ROW_Y0 61
 #define ROW_DY 48
 
 static int tile_x(int t) { return SCREEN_W / 2 + tiles[t].col2 * CELL_DX; }
@@ -71,31 +71,39 @@ typedef struct {
   float s[N_TILES]; /* 0..1: how selected each cell looks (animated) */
   float intro;      /* 0..1 at the opening */
   int minute;       /* last minute drawn in the header */
+  int rotation_frame;
 } home_t;
 
 static home_t h;
+#if STI_USERLAND
+/* The portal's eleven glyphs, rasterized at 22 px as 4-bit alpha masks. */
+static const uint8_t home_icons[N_TILES][242] = {
+#include "home_icons.inc"
+};
+#endif
 
 static void home_scene(void *ctx) {
   home_t *st = ctx;
   const sti_palette_t *p = sti_palette();
-  v2_wallpaper();
-  v2_header("MZ", NULL);
+  v2_wallpaper(st->rotation_frame);
+  v2_header("MZ-OS", NULL);
   for (int t = 0; t < N_TILES; t++) {
     int cx = tile_x(t), cy = tile_y(t);
     float s = st->s[t];
     /* V1's staggered 4-3-4 layout is preserved. Selection now magnifies
        the selected app and gently its neighbours, as on a watch home screen. */
-    int r = ICON_R + (int)(9 * s + 0.5f);
+    int r = ICON_R + (int)(3 * s + 0.5f);
     if (cy - r - 4 >= gfx_y1 || cy + r + 6 <= gfx_y0) continue;
     int a = (int)(256 * NP_CLAMP(st->intro * 1.6f - (float)tiles[t].row * 0.25f, 0.f, 1.f));
     if (a <= 0) continue;
-    if (s > 0.05f) gfx_circle(cx, cy + 3, r + 1, 0, (int)(70 * s) * a / 256);
-    color_t fill = gfx_mix(p->panel, p->acc, (int)(32 * s));
-    gfx_circle(cx, cy, r, fill, a * (p->light ? 250 : 236) / 256);
-    if (s > 0.65f) gfx_circle(cx, cy, r - 2, gfx_mix(fill, p->acc, 18), a * 170 / 256);
-    else gfx_circle(cx, cy, r - 2, gfx_mix(fill, p->bg, 6), a * 120 / 256);
+    color_t fill = gfx_mix(gfx_rgb(0x20232c), p->acc, (int)(32 * s));
+    v2_hex(cx, cy, r, fill, a);
     color_t g = s > 0.5f ? p->dark : p->text;
+#if STI_USERLAND
+    gfx_mask(home_icons[t], 22, 22, cx-11, cy-11, g, a);
+#else
     if (a > 160) v2_glyph(tiles[t].glyph, cx, cy, g);
+#endif
   }
   if (gfx_y1 > 192 && gfx_y0 < V2_FOOT_Y) {
     int t = st->sel;
@@ -194,6 +202,7 @@ int sti_v2_home(bool returning) {
   v2_keys_t keys;
   v2_keys_init(&keys);
   uint32_t last = np_millis();
+  uint32_t rotation_started = last;
   bool dirty = true;
   for (;;) {
     uint32_t now = np_millis();
@@ -228,6 +237,7 @@ int sti_v2_home(bool returning) {
       anim = sti_v2_cfg()->animations;
       v2_keys_init(&keys);
       sti_v2_pi_reset();
+      rotation_started = np_millis();
       if (sti_v2_cfg()->wallpaper == STI_WALL_LIVE) v2_live_restore();
       dirty = true;
     }
@@ -246,6 +256,13 @@ int sti_v2_home(bool returning) {
     sti_datetime_t tm = sti_v2_now();
     int minute = tm.valid ? tm.hour * 60 + tm.minute : -1;
     if (minute != h.minute) h.minute = minute, dirty = true;
+    if (sti_v2_cfg()->wallpaper == STI_WALL_MZ_ROTATION) {
+      int frame = anim ? (int)(((np_millis() - rotation_started) / 80) & 63) : 0;
+      if (frame != h.rotation_frame) {
+        h.rotation_frame = frame;
+        dirty = true;
+      }
+    }
     bool live = sti_v2_cfg()->wallpaper == STI_WALL_LIVE && live_active() && anim;
     if (live) {
       live_frame(now);

@@ -97,6 +97,11 @@ h1 {font-size:34px;line-height:1.15}
 :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:900px){.grid{grid-template-columns:1fr}#apps{max-height:65vh}}
 @media(max-width:600px){main{padding:18px 12px}.card{padding:16px}#apps{grid-template-columns:1fr}h1{font-size:28px}.tools input[type=search]{flex-basis:100%}}
+#wall-mode {display:block;width:100%;margin:8px 0;padding:9px;color:var(--text);background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;font:inherit}
+#mz-motion-preview {width:160px;height:120px;background:#000;display:grid;place-items:center;border-radius:8px;margin:10px 0;overflow:hidden}
+#mz-motion-preview span {font-size:38px;letter-spacing:-.06em;font-weight:800;color:#fff;animation:mz-turn 5s linear infinite}
+@keyframes mz-turn {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#mz-motion-preview span{animation:none}}
 </style>
 </head>
 <body>
@@ -120,15 +125,32 @@ h1 {font-size:34px;line-height:1.15}
         <dt>Slot qui sera écrit</dt><dd id="i-slot"></dd>
       </dl>
       <p class="note" id="calc-note">Branche la calculatrice en USB : elle doit afficher « La calculatrice est connectée ». Ferme my.numworks.com dans les autres onglets.</p>
+      <a class="hidden" id="current-installer" href="http://127.0.0.1:8766/install">Ouvrir l’installateur MZ actualisé</a>
       <div id="confirm-version" class="hidden">
         <label for="epsilon-version">Version lue dans Paramètres → À propos</label>
-        <input id="epsilon-version" type="text" inputmode="decimal" placeholder="Version Epsilon" autocomplete="off">
+        <input id="epsilon-version" type="text" placeholder="Ex. 26.3.0" autocomplete="off" spellcheck="false" aria-describedby="version-hint">
+        <small id="version-hint" aria-live="polite"></small>
       </div>
       <div class="cap">
         <h2 style="margin-top:18px">Espace des apps</h2>
         <div class="bar" id="bar"><i></i></div>
         <small><span id="cap-used">0 Ko</span><span id="cap-total">—</span></small>
       </div>
+      <section aria-labelledby="wall-title">
+        <h2 id="wall-title">Fond d’écran de l’accueil</h2>
+        <label for="wall-mode">Fond à installer</label>
+        <select id="wall-mode">
+          <option value="image">Touché du bout des doigts</option>
+          <option value="logo">Logo MZ tournant sur fond noir</option>
+          <option value="import">Image STIMG personnalisée</option>
+        </select>
+        <div class="hidden" id="mz-motion-preview" aria-label="Logo MZ tournant sur fond noir"><span>MZ</span></div>
+        <canvas id="wall-preview" width="160" height="120" aria-label="Aperçu du fond d’écran" style="display:block;width:160px;background:#000 url('/web/assets/fond-doigts.png') center/cover;border-radius:8px;margin:10px 0"></canvas>
+        <div id="wall-picker" class="hidden"><label for="wall-file">Importer une image STIMG (.py)</label>
+        <input id="wall-file" type="file" accept=".py" style="display:block;max-width:100%;margin:8px 0"></div>
+        <small id="wall-state" role="status">Fond inclus · Touché du bout des doigts</small>
+        <button class="ghost hidden" id="wall-reset" type="button">Revenir au fond inclus</button>
+      </section>
       <button class="primary" id="install" disabled>Installer MZ</button>
       <div id="job" class="hidden" style="margin-top:16px">
         <ol class="steps" id="steps"></ol>
@@ -168,8 +190,9 @@ h1 {font-size:34px;line-height:1.15}
 const SECTOR = 65536;
 const covers = new Map([...window.STI2D_GAMES, ...window.STI2D_AI].map(app => [app.filename, "/web/" + app.cover]));
 const importedIcons = new Map();
+let wallpaperText = null, wallpaperReady = true, wallpaperGeneration = 0;
 let apps = [], capacity = null, filter = "all", busy = false, calc = null;
-const chosen = new Set(JSON.parse(localStorage.getItem("mz-installer-apps") || '["game/Snake.nwa"]'));
+const chosen = new Set(JSON.parse(localStorage.getItem("mz-installer-apps") || "[]"));
 const $ = (id) => document.getElementById(id);
 const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(2).replace(".", ",") + " Mo" : Math.ceil(n / 1024) + " Ko";
 const slots = (n) => Math.ceil(n / SECTOR) * SECTOR;
@@ -192,7 +215,6 @@ function renderApps() {
     const label = document.createElement("label");
     const cb = document.createElement("input");
     cb.type = "checkbox";
-    cb.disabled = !!calc?.manualVersionAllowed;
     cb.checked = chosen.has(a.id);
     cb.addEventListener("change", () => { cb.checked ? chosen.add(a.id) : chosen.delete(a.id); save(); renderCap(); });
     const box = document.createElement("span");
@@ -230,6 +252,10 @@ function renderApps() {
 function renderCap() {
   const u = used();
   const n = apps.filter((a) => chosen.has(a.id)).length;
+  $("install").textContent = n ? "Installer MZ avec ma sélection" : "Installer MZ seul";
+  $("apps-note").textContent = calc?.manualVersionAllowed && !calc.manualAppsAllowed && n
+    ? "Pour installer ta sélection, relance « Ouvrir le site MZ.bat » depuis le dossier mis à jour."
+    : "Coche les jeux et les applications à installer. Laisse tout décoché pour installer MZ seul.";
   $("cap-used").textContent = `${n} app${n > 1 ? "s" : ""} · ${kb(u)}`;
   $("cap-total").textContent = capacity ? kb(capacity) : "branche la calculatrice";
   const bar = $("bar");
@@ -240,32 +266,97 @@ function renderCap() {
 }
 
 function updateButton() {
-  const compatible = calc?.manualVersionAllowed
-    ? $("epsilon-version").value.trim() === calc.firmwareVersion
-    : !(capacity && used() > capacity);
+  const versionOK = !calc?.manualVersionAllowed || $("epsilon-version").value.trim() === calc.firmwareVersion;
+  const bytes = used();
+  const compatible = versionOK && (capacity == null || bytes <= capacity)
+    && (!calc?.manualVersionAllowed || calc.manualAppsAllowed || bytes === 0);
   const ok = calc && calc.connected && !busy && compatible && !calc.blocking;
-  $("install").disabled = !ok;
+  $("install").disabled = !ok || !wallpaperReady;
 }
+
+function selectWallpaper() {
+  const mode = $("wall-mode").value;
+  wallpaperGeneration++;
+  wallpaperText = null;
+  wallpaperReady = mode !== "import";
+  $("wall-file").value = "";
+  $("wall-preview").getContext("2d").clearRect(0, 0, 160, 120);
+  $("wall-preview").classList.toggle("hidden", mode !== "image");
+  $("mz-motion-preview").classList.toggle("hidden", mode !== "logo");
+  $("wall-picker").classList.toggle("hidden", mode !== "import");
+  $("wall-reset").classList.toggle("hidden", mode === "image");
+  $("wall-state").textContent = mode === "logo" ? "Fond animé intégré à MZ."
+    : mode === "import" ? "Sélectionne le fichier .py exporté par le portail." : "Fond inclus · Touché du bout des doigts";
+  updateButton();
+}
+function resetWallpaper() {
+  $("wall-mode").value = "image";
+  selectWallpaper();
+}
+$("wall-mode").addEventListener("change", selectWallpaper);
+$("wall-reset").addEventListener("click", resetWallpaper);
+$("wall-file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return resetWallpaper();
+  $("wall-mode").value = "import";
+  const generation = ++wallpaperGeneration;
+  wallpaperReady = false;
+  wallpaperText = null;
+  updateButton();
+  $("wall-preview").getContext("2d").clearRect(0, 0, 160, 120);
+  $("wall-reset").classList.remove("hidden");
+  $("wall-state").textContent = "Lecture de l’image…";
+  try {
+    if (file.size > 65536) throw new Error("Limite de 64 Ko par image.");
+    const text = await file.text();
+    const response = await fetch("/api/wallpaper", {method:"POST", body:text});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    if (generation !== wallpaperGeneration) return;
+    const bytes = Uint8Array.from(atob(data.pixels), c => c.charCodeAt(0));
+    const ctx = $("wall-preview").getContext("2d"), image = ctx.createImageData(160, 120);
+    for (let i=0; i<160*120; i++) {
+      const pair = bytes[32+(i>>1)], idx = (i&1) ? pair&15 : pair>>4;
+      const color = (bytes[2*idx]<<8) | bytes[2*idx+1];
+      image.data.set([(color>>11)*255/31, ((color>>5)&63)*255/63, (color&31)*255/31, 255], i*4);
+    }
+    ctx.putImageData(image, 0, 0);
+    $("wall-preview").classList.remove("hidden");
+    wallpaperText = text;
+    wallpaperReady = true;
+    $("wall-state").textContent = file.name + " · prêt pour l’installation";
+  } catch (error) {
+    if (generation === wallpaperGeneration) $("wall-state").textContent = error.message;
+  }
+  updateButton();
+});
 
 function displayVersion() {
   const typed = $("epsilon-version").value.trim();
+  const valid = /^\d+\.\d+\.\d+$/.test(typed);
+  $("version-hint").textContent = !typed || !calc?.manualVersionAllowed ? ""
+    : !valid ? "Saisis les trois nombres séparés par des points."
+    : typed !== calc.firmwareVersion ? "Cette version ne correspond pas au firmware MZ disponible."
+    : "La version saisie correspond au firmware MZ.";
   $("i-official").textContent = calc?.officialVersion ? "Epsilon " + calc.officialVersion + " · USB"
-    : calc?.manualVersionAllowed && /^\d+\.\d+\.\d+$/.test(typed) ? "Epsilon " + typed + " · saisie"
+    : calc?.manualVersionAllowed && valid ? "Epsilon " + typed + " · saisie"
     : calc?.manualVersionAllowed ? "À relever sur la NumWorks" : "Lecture USB indisponible";
 }
 $("epsilon-version").addEventListener("input", () => { displayVersion(); updateButton(); });
 
 function renderCalc(c) {
-  if (calc?.connected && c?.connected === false) $("epsilon-version").value = "";
+  const outdated = c?.connected && c.model === "n0120" && c.inactiveSlot &&
+    !c.officialVersion && !c.manualVersionAllowed && c.versionCheckRevision !== 2;
+  $("current-installer").classList.toggle("hidden", !outdated || location.port === "8766");
+  if (!c?.connected || (calc?.connected && (c.model !== calc.model || c.activeSlot !== calc.activeSlot))) {
+    $("epsilon-version").value = "";
+  }
   calc = c;
   const dot = $("dot"), info = $("calc-info"), note = $("calc-note");
   dot.className = "dot";
   note.className = "note";
   const manual = !!c?.manualVersionAllowed;
   $("confirm-version").classList.toggle("hidden", !manual);
-  document.querySelector(".cap").classList.toggle("hidden", manual);
-  $("apps-note").textContent = manual ? "Installation de MZ seul. Tu peux consulter les applications ci-dessus." : "Chaque application occupe un multiple de 64 Ko.";
-  $("install").textContent = manual ? "Installer MZ seul" : "Installer MZ";
   if (!c || c.connected === null) { $("calc-title").textContent = "Installation en cours…"; return; }
   if (!c.connected) {
     $("calc-title").textContent = "Aucune calculatrice";
@@ -292,21 +383,27 @@ function renderCalc(c) {
     note.className = "note bad";
     note.textContent = `Versions différentes : le noyau officiel ${c.officialVersion} refuserait un userland ${c.firmwareVersion}. Recompile : APP_VERSION=${c.officialVersion} userland/build.sh ${c.model}`;
   } else if (manual) {
-    note.textContent = "La lecture automatique est indisponible. Débranche la NumWorks, relève la version exacte dans Paramètres → À propos, puis rebranche-la et saisis la version. Sauvegarde tes données avant de lancer l’installation de MZ seul.";
+    note.textContent = "Relève la version dans Paramètres → À propos sur la NumWorks, puis rebranche-la et saisis la version ici. Sauvegarde tes données avant l’installation.";
   } else if (!c.officialVersion) {
     c.blocking = true;
-    note.textContent = "Version Epsilon illisible. " + (c.officialVersionError || "");
+    note.textContent = c.model === "n0120" && c.inactiveSlot && c.versionCheckRevision !== 2
+      ? "Cette page utilise un ancien serveur MZ. Relance « Ouvrir le site MZ.bat » depuis le nouveau dossier extrait et utilise l’onglet qui s’ouvre."
+      : "Impossible de vérifier le modèle, le slot et la version. Reconnecte la calculatrice sur son logiciel officiel.";
   } else {
     note.textContent = "Prête. Le slot " + c.inactiveSlot + " sera remplacé par MZ ; le slot " + c.activeSlot + " (officiel) ne change pas.";
   }
   updateButton();
 }
 
+let refreshPending = false;
 async function refresh() {
-  if (busy) return;
+  if (busy || refreshPending) return;
+  refreshPending = true;
   try {
     const r = await fetch("/api/status");
+    if (!r.ok) throw new Error("status");
     const d = await r.json();
+    if (busy) return;
     const libraryChanged = JSON.stringify(apps) !== JSON.stringify(d.apps)
       || !!calc?.manualVersionAllowed !== !!d.calculator?.manualVersionAllowed;
     apps = d.apps;
@@ -315,7 +412,10 @@ async function refresh() {
     if (libraryChanged) renderApps();
     renderCap();
   } catch (e) {
+    renderCalc({connected:false});
     $("calc-title").textContent = "Serveur arrêté";
+  } finally {
+    refreshPending = false;
   }
 }
 
@@ -338,8 +438,9 @@ $("install").addEventListener("click", async () => {
   updateButton();
   $("job").classList.remove("hidden");
   const r = await fetch("/api/install", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ apps: manual ? [] : apps.filter((a) => chosen.has(a.id)).map((a) => a.id),
-      confirmedVersion: manual ? $("epsilon-version").value.trim() : null }) });
+    body: JSON.stringify({ apps: apps.filter((a) => chosen.has(a.id)).map((a) => a.id),
+      confirmedVersion: manual ? $("epsilon-version").value.trim() : null,
+      wallpaper: wallpaperText, rotatingLogo: $("wall-mode").value === "logo" }) });
   if (!r.ok) { busy = false; $("log").textContent = (await r.json()).error; return; }
   poll();
 });

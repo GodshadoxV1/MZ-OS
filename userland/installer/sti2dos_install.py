@@ -17,10 +17,13 @@ est connectée" (plugged in, official software running).
 
 import argparse
 import os
+import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import wallpaper
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -65,20 +68,37 @@ def official_version(active_slot, info):
             info["officialVersionError"] = log.strip() or f"dfu-util a renvoyé le code {code}."
             return None
         data = Path(out).read_bytes()
-    if len(data) < 24 or int.from_bytes(data[0:4], "little") != 0xDEC00DF0:
+    magic = (0xDEC00DF0).to_bytes(4, "little")
+    if len(data) != 24 or data[:4] != magic or data[20:24] != magic:
         info["officialVersionError"] = f"En-tête Epsilon non reconnu ({len(data)} octets reçus)."
         return None
-    return data[4:12].split(b"\0")[0].decode("ascii", "replace")
+    version = data[4:12].split(b"\0")[0]
+    if not re.fullmatch(rb"[0-9]+\.[0-9]+\.[0-9]+", version):
+        info["officialVersionError"] = "La calculatrice a renvoyé un numéro de version invalide."
+        return None
+    return version.decode("ascii")
 
 
-def firmware_version(elf):
-    """The version the userland was built for (its userland header)."""
-    with tempfile.TemporaryDirectory() as tmp:
-        out = os.path.join(tmp, "uh.bin")
-        subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", "--only-section=.userland_header",
-                        str(elf), out], capture_output=True)
-        data = Path(out).read_bytes() if os.path.exists(out) else b""
-    return data[4:12].split(b"\0")[0].decode("ascii", "replace") if len(data) >= 12 else None
+def firmware_info(dfu, slot):
+    """Read the version and app area from the userland header in the slot's DFU."""
+    with dfu.open("rb") as file:
+        prefix = file.read(293 + 48)
+    if (len(prefix) != 341 or prefix[:6] != b"DfuSe\x01" or prefix[10] != 1
+            or prefix[11:17] != b"Target"):
+        return {}
+    elements, address, length = struct.unpack_from("<III", prefix, 281)
+    if elements < 1 or address != SLOT[slot] + USERLAND_OFFSET or length < 48:
+        return {}
+    header = prefix[293:]
+    magic = (0xDEC0EDFE).to_bytes(4, "little")
+    version = header[4:12].split(b"\0")[0]
+    start, end = struct.unpack_from("<II", header, 20)
+    if (header[:4] != magic or header[44:48] != magic
+            or not re.fullmatch(rb"[0-9]+\.[0-9]+\.[0-9]+", version)
+            or not address + length <= start < end <= SLOT[slot] + 0x400000):
+        return {}
+    return {"firmwareVersion": version.decode("ascii"),
+            "appCapacity": max(0, end - start - link_apps.SECTOR)}
 
 
 def status():
@@ -87,18 +107,18 @@ def status():
         return {"connected": False}
     inactive = dfu_query("--inactive_slot")
     active = {"A": "B", "B": "A"}.get(inactive)
-    info = {"connected": True, "model": model, "inactiveSlot": inactive, "activeSlot": active}
+    info = {"connected": True, "model": model, "inactiveSlot": inactive, "activeSlot": active,
+            "versionCheckRevision": 2, "manualAppsAllowed": True}
     if active:
         info["officialVersion"] = official_version(active, info)
     files = firmware_files(model, inactive) if inactive else None
     if files:
-        info["firmwareVersion"] = firmware_version(files[1])
+        info.update(firmware_info(files[0], inactive))
     info["manualVersionAllowed"] = (
         model == "n0120"
         and active is not None
         and bool(info.get("firmwareVersion"))
         and not info.get("officialVersion")
-        and "is not readable" in info.get("officialVersionError", "")
     )
     return info
 
@@ -109,7 +129,12 @@ def firmware_files(model, slot):
     return (dfu, elf) if dfu.exists() and elf.exists() else None
 
 
-def install(apps, log=print, step=print, confirmed_version=None):
+def install(apps, log=print, step=print, confirmed_version=None, background=None, rotating=False):
+    with tempfile.TemporaryDirectory() as work:
+        return _install(apps, log, step, confirmed_version, background, Path(work), rotating)
+
+
+def _install(apps, log, step, confirmed_version, background, work, rotating=False):
     step("Recherche de la calculatrice")
     st = status()
     if not st["connected"]:
@@ -133,8 +158,6 @@ def install(apps, log=print, step=print, confirmed_version=None):
     if not official and confirmed_version and st.get("manualVersionAllowed"):
         if confirmed_version != ours:
             raise RuntimeError(f"La version relevée sur la calculatrice doit correspondre à MZ ({ours}). Aucun fichier transféré.")
-        if apps:
-            raise RuntimeError("Le mode de confirmation manuelle installe MZ seul. Aucun fichier transféré.")
         official = confirmed_version
         log(f"Version Epsilon relevée dans les paramètres : {official}.")
     elif not official:
@@ -145,6 +168,11 @@ def install(apps, log=print, step=print, confirmed_version=None):
         raise RuntimeError(f"La calculatrice a Epsilon {official}, ce MZ est fait pour {ours} : "
                            f"le noyau officiel le refuserait. Recompile avec "
                            f"APP_VERSION={official} userland/build.sh {model}.")
+    if background is not None or rotating:
+        step("Préparation du fond d’écran")
+        personalized = work / dfu.name
+        personalized.write_bytes(wallpaper.customize(dfu.read_bytes(), background, rotating))
+        dfu = personalized
     if apps:
         step(f"Préparation de {len(apps)} app(s)")
         with tempfile.TemporaryDirectory() as tmp:

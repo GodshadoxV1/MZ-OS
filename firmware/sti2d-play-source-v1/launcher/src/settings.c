@@ -1,6 +1,6 @@
 /* Settings: the installed games, each with Reset (its progress) and Uninstall
  * (behind a clear warning and a hold-to-confirm button); Reset all; starting
- * as Matrices, a calculator app with a secret way into NumPlay; and credits. */
+ * as Matrices, a calculator app with a secret way into NumPlay. */
 #include <string.h>
 #include "sys.h"
 #include "ui.h"
@@ -54,11 +54,10 @@ static void build_rows(list_t *l) {
   l->sel = NP_MIN(l->sel, l->n - 1);
 }
 
-/* keeps the selection in view; the credits show under the last row */
+/* Keep the selected row in view. */
 static void scroll(list_t *l) {
   if (l->sel < l->top) l->top = l->sel;
   if (l->sel > l->top + 4) l->top = l->sel - 4;
-  if (l->sel == l->n - 1) l->top = NP_MAX(0, l->n + 2 - 5);
 }
 
 static void draw_thumb(int game, int x, int y, int w, int h) {
@@ -104,19 +103,8 @@ static void list_scene(void *ctx) {
   gfx_rrect(10, (int)cy, SCREEN_W - 20, ROW_H, 10, 0xFFFF, 46);
   for (int r = 0; r < 5; r++) {
     int i = l->top + r, y = ROWS_Y + r * (ROW_H + 4);
-    if (y >= gfx_y1 || y + (i >= l->n ? 60 : ROW_H + 4) <= gfx_y0) continue; /* the credits are taller */
-    if (i >= l->n) {
-      /* credits, under the last row */
-      if (i != l->n) continue;
-      int w = gfx_text_width(&np_font_body, T("Made with ")) + 12 + gfx_text_width(&np_font_body, T(" by Mason Chen"));
-      int x = 160 - w / 2;
-      x = gfx_text(&np_font_body, x, y + 20, T("Made with "), 0xFFFF, 230);
-      gfx_icon(&np_icon_heart, x + 1, y + 12, gfx_rgb(DANGER), 256);
-      gfx_text(&np_font_body, x + 12, y + 20, T(" by Mason Chen"), 0xFFFF, 230);
-      gfx_text_center(&np_font_small, 160, y + 36, "github.com/Mason363/NumPlay", 0xFFFF, 170);
-      gfx_text_center(&np_font_small, 160, y + 50, "NumPlay " NP_VERSION, 0xFFFF, 120);
-      continue;
-    }
+    if (i >= l->n) break;
+    if (y >= gfx_y1 || y + ROW_H + 4 <= gfx_y0) continue;
     bool on = i == l->sel;
     char kb[16];
     switch (l->kind[i]) {

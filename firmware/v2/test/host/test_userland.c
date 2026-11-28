@@ -28,14 +28,16 @@ static int passed, failed;
   } while (0)
 
 /* ------------------------------------------------------------------ host */
-static const char *const builtin[] = {"Calculs", "Parametres"};
-#define N_BUILTIN 2
+static const char *const builtin[] = {"Calculs", "Grapheur", "Python", "Statistiques", "Probabilites",
+                                      "Inference", "Equations", "Suites", "Regressions", "Elements",
+                                      "Finance", "Parametres"};
+#define N_BUILTIN 12
 static bool exam;
 static bool demo_exam_led;
 static bool demo_exam_led_was_enabled;
 int sti_host_builtin_count(void) { return N_BUILTIN; }
 const char *sti_host_builtin_name(int i) { return i >= 0 && i < N_BUILTIN ? builtin[i] : "?"; }
-bool sti_host_builtin_allowed(int i) { return !exam && i >= 0 && i < N_BUILTIN; }
+bool sti_host_builtin_allowed(int i) { return i >= 0 && i < N_BUILTIN && !(exam && i == 2); }
 void sti_host_demo_exam_led(bool enabled) { demo_exam_led = enabled; if (enabled) demo_exam_led_was_enabled = true; }
 int sti_host_builtin_settings(void) { return N_BUILTIN - 1; }
 const void *sti_host_userland_header(void) { return 0; }
@@ -114,8 +116,8 @@ int main(int argc, char **argv) {
   wait_ms(150);
   key(eadk_key_ok);
   wait_ms(150);
-  key(eadk_key_one);
-  CHECK(shell(false) == STI_UL_BUILTIN && req.index == 0);
+  key(eadk_key_three);
+  CHECK(shell(false) == STI_UL_BUILTIN && req.index == 2);
   script_reset();
   wait_ms(150);
   key(eadk_key_ok);
@@ -128,7 +130,7 @@ int main(int argc, char **argv) {
   wait_ms(150);
   key(eadk_key_ok);
   wait_ms(150);
-  key(eadk_key_one); /* Host refuses access during exam mode. */
+  key(eadk_key_three); /* Python is disabled by the test exam mode. */
   wait_ms(200);
   snap("ul_exam_refused");
   CHECK(shell(false) == -1);
@@ -225,7 +227,7 @@ int main(int argc, char **argv) {
   key(eadk_key_ok);
   CHECK(shell(false) == STI_UL_BUILTIN && req.index == N_BUILTIN - 1);
 
-  printf("userland: double pi to MZ Classic, its Calculatrice card, and back\n");
+  printf("userland: double pi to MZ Play, its Calculatrice card, and back\n");
   fresh();
   script_reset();
   wait_ms(150);

@@ -10,9 +10,11 @@ inactive slot. Same method as the PSP-OS installer.
 """
 
 import argparse
+import base64
 import json
 import mimetypes
 import os
+import socket
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +22,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import sti2dos_install as inst
+import wallpaper
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent.parent
@@ -45,6 +48,17 @@ def app_name(path):
 
 _names = {}
 
+def catalog_names():
+    result = {}
+    for kind, filename in (("ai", "ai.js"), ("game", "games.js")):
+        manifest = PROJECT / "web" / "data" / filename
+        records = json.loads(manifest.read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
+        result.update({(kind, record["filename"]): record["title"] for record in records})
+    return result
+
+
+CATALOG_NAMES = catalog_names()
+
 
 def library():
     items = []
@@ -53,10 +67,11 @@ def library():
             continue
         for p in sorted(folder.glob("*.nwa"), key=lambda p: p.name.lower()):
             key = (str(p), p.stat().st_mtime)
-            if key not in _names:
+            name = CATALOG_NAMES.get((kind, p.name))
+            if not name and key not in _names:
                 _names[key] = app_name(p)
             items.append({"id": f"{kind}/{p.name}", "kind": kind, "file": p.name,
-                          "name": _names[key] or p.stem, "size": p.stat().st_size})
+                          "name": name or _names.get(key) or p.stem, "size": p.stat().st_size})
     return items
 
 
@@ -95,9 +110,10 @@ class Job:
 JOB = Job()
 
 
-def run_install(paths, confirmed_version):
+def run_install(paths, confirmed_version, background=None, rotating=False):
     try:
-        inst.install(paths, log=JOB.write, step=JOB.step, confirmed_version=confirmed_version)
+        inst.install(paths, log=JOB.write, step=JOB.step, confirmed_version=confirmed_version,
+                     background=background, rotating=rotating)
         with JOB.lock:
             if JOB.steps:
                 JOB.steps[-1]["state"] = "done"
@@ -168,13 +184,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/status":
             busy = JOB.snapshot()["running"]
             calc = {"connected": None} if busy else inst.status()
-            capacity = None
-            if calc.get("connected") and calc.get("inactiveSlot"):
-                files = inst.firmware_files(calc["model"], calc["inactiveSlot"])
-                if files:
-                    start, end, _, _ = inst.link_apps.area(str(files[1]))
-                    capacity = end - start - inst.link_apps.SECTOR
-            self.send_json({"calculator": calc, "apps": library(), "capacity": capacity,
+            self.send_json({"calculator": calc, "apps": library(), "capacity": calc.get("appCapacity"),
                             "sector": inst.link_apps.SECTOR})
         elif self.path == "/api/job":
             self.send_json(JOB.snapshot())
@@ -185,8 +195,27 @@ class Handler(BaseHTTPRequestHandler):
         if not self.same_origin():
             return self.send_json({"error": "forbidden"}, 403)
         length = int(self.headers.get("Content-Length", "0"))
+        if self.path == "/api/wallpaper":
+            if not 0 < length <= 65536:
+                return self.send_json({"error": "Choisis une image STIMG de 64 Ko maximum."}, 400)
+            try:
+                resource = wallpaper.decode(self.rfile.read(length).decode("utf-8-sig"))
+            except ValueError as error:
+                return self.send_json({"error": str(error)}, 400)
+            return self.send_json({"pixels": base64.b64encode(resource).decode("ascii")})
         if self.path == "/api/install":
-            request = json.loads(self.rfile.read(length) or b"{}")
+            if not 0 < length <= 128 * 1024:
+                return self.send_json({"error": "Demande trop volumineuse ou vide."}, 400)
+            try:
+                request = json.loads(self.rfile.read(length))
+                if not isinstance(request, dict):
+                    raise ValueError("Demande invalide.")
+                background = wallpaper.decode(request["wallpaper"]) if request.get("wallpaper") is not None else None
+                rotating = request.get("rotatingLogo", False)
+                if not isinstance(rotating, bool) or (rotating and background is not None):
+                    raise ValueError("Choisis un seul fond d’écran pour l’installation.")
+            except (ValueError, TypeError) as error:
+                return self.send_json({"error": str(error)}, 400)
             ids = request.get("apps", [])
             confirmed_version = request.get("confirmedVersion")
             if confirmed_version is not None and not isinstance(confirmed_version, str):
@@ -198,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                 if JOB.running:
                     return self.send_json({"error": "Installation déjà en cours."}, 409)
                 JOB.running, JOB.steps, JOB.log, JOB.result = True, [], [], None
-            threading.Thread(target=run_install, args=([str(p) for p in paths], confirmed_version), daemon=True).start()
+            threading.Thread(target=run_install, args=([str(p) for p in paths], confirmed_version, background, rotating), daemon=True).start()
             return self.send_json({"started": True})
         if self.path == "/api/apps":
             name = os.path.basename(unquote(self.headers.get("X-Filename", "")))
@@ -230,6 +259,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "not found"}, 404)
 
 
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int)
@@ -238,12 +277,13 @@ def main():
     a = ap.parse_args()
     port = a.port if a.port is not None else (8000 if a.portal else 8766)
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server = LocalServer(("127.0.0.1", port), Handler)
     except OSError:
-        if not a.portal or a.port is not None:
+        if a.port is not None:
             raise
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    url = f"http://127.0.0.1:{server.server_port}/"
+        server = LocalServer(("127.0.0.1", 0), Handler)
+    landing = "/web/" if a.portal else "/install"
+    url = f"http://127.0.0.1:{server.server_port}{landing}"
     print(f"Installateur MZ : {url}  (Ctrl+C pour quitter)")
     if not a.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
