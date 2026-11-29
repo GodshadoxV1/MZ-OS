@@ -97,7 +97,10 @@ static void home_scene(void *ctx) {
     int a = (int)(256 * NP_CLAMP(st->intro * 1.6f - (float)tiles[t].row * 0.25f, 0.f, 1.f));
     if (a <= 0) continue;
     color_t fill = gfx_mix(gfx_rgb(0x20232c), p->acc, (int)(32 * s));
-    v2_hex(cx, cy, r, fill, a);
+    /* Chess: the tiles are glass, so that the pawn and the hands show through the grid;
+       the selected tile stays nearly opaque. The icons are drawn in full. */
+    int glass = sti_v2_cfg()->wallpaper == STI_WALL_CHESS ? 110 + (int)(120 * s) : 256;
+    v2_hex(cx, cy, r, fill, a * glass / 256);
     color_t g = s > 0.5f ? p->dark : p->text;
 #if STI_USERLAND
     gfx_mask(home_icons[t], 22, 22, cx-11, cy-11, g, a);
