@@ -47,7 +47,10 @@ def run(cmd, timeout=600, cwd=EPSILON):
 
 
 def dfu_query(flag):
-    code, out = run([PYTHON, str(DFU_PY), flag], timeout=30)
+    try:
+        code, out = run([PYTHON, str(DFU_PY), flag], timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None  # USB stuck or tool missing: reported as "no calculator"
     lines = [l.strip() for l in out.strip().splitlines() if l.strip()]
     if code != 0 or not lines or "Error" in out:
         return None
