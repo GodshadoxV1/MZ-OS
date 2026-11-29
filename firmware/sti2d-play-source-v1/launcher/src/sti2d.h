@@ -43,6 +43,8 @@ void sti_light_set(bool light);       /* enregistre */
 /* les ecrans de STI2D-Play, ouverts aussi depuis l'accueil STI2D-OS :
  * un jeu, -1 (retour), STI_QUIT ou STI_EXTERNAL */
 int sti_run_list(bool apps, bool favs);
+/* the apps installed, and the games read in MZ Play, the pack app (-1: no pack installed) */
+int sti_pack_info(int *pack_games);
 int sti_run_settings(void);
 int sti_matrices_game(void);          /* l'IA Matrices, ou -1 */
 int sti_count_games(bool favs);

@@ -734,6 +734,13 @@ static void list_scene(void *ctx) {
                                : "Le portail MZ les installe avec le systeme (installateur).";
     gfx_text_center(&np_font_body, LIST_W / 2, 110, msg, c_dim, 256);
     if (!l->qn) gfx_paragraph(&np_font_small, LIST_W / 2, 130, LIST_W - 16, 13, hint, c_dim, 220);
+    if (!l->qn && l->only == 0) {
+      /* what MZ found: the apps of the app area, and the games read in MZ Play */
+      char d[48], *o = put(put_uint(put(d, "Apps : "), (uint32_t)apps_n), "  MZ Play : ");
+      if (pack_app < 0) put(o, "absent");
+      else put(put_uint(o, (uint32_t)pack_n), " jeux lus");
+      gfx_text_center(&np_font_small, LIST_W / 2, 190, d, c_dim, 200);
+    }
   }
   preview(l);
   footer("OK lancer   Shift favori   Lettres : chercher   Back");
@@ -943,6 +950,18 @@ static int run_settings(void) {
 }
 
 /* ------------------------------------------------------------------ partage V2 */
+
+int sti_pack_info(int *pack_games) {
+#if STI_USERLAND
+  apps_n = sti_apps_scan(apps, STI_MAX_APPS);
+  pack_refresh();
+  *pack_games = pack_app < 0 ? -1 : pack_n;
+  return apps_n;
+#else
+  *pack_games = -1;
+  return 0;
+#endif
+}
 
 int sti_run_list(bool apps_list, bool favs) {
   if (apps_list) apps_n = sti_apps_scan(apps, STI_MAX_APPS);
