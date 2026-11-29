@@ -3,8 +3,9 @@
  * The flash written is compared with what the Python installer writes
  * (userland/tools/link_apps.py for the apps, mz.<slot>.dfu for the userland).
  *
- *   node tests/web_link/install_test.js [A|B] [pack]   (needs Playwright, arm-none-eabi-gcc)
- * With "pack", MZ Play is installed with PACK's games, compared with the same pack linked natively.
+ *   node tests/web_link/install_test.js [A|B] [pack|both]   (needs Playwright, arm-none-eabi-gcc)
+ * "pack": only the MZ Play app with PACK's games; "both": the apps of the menu and the MZ Play app
+ * in the same installation. The pack is compared with the same pack linked natively.
  */
 "use strict";
 const { chromium } = require("playwright");
@@ -17,7 +18,9 @@ const ROOT = path.resolve(__dirname, "../..");
 const FREE = process.argv[2] || "A";
 const PORT = 8000 + Math.floor(Math.random() * 900) + 50;
 const CHOSEN = ["ai/Matrices-v4.nwa", "game/Snake.nwa", "game/ClashRoyale.nwa"];
-const PACK = process.argv[3] === "pack" ? ["asphalt", "matrices", "balatro", "tetris", "pacman", "snake", "g2048"] : null;
+const PACK = process.argv[3] === "pack" ? ["asphalt", "matrices", "balatro", "tetris", "pacman", "snake", "g2048"]
+  : process.argv[3] === "both" ? ["tetris", "pacman", "g2048"] : null;
+const APPS = process.argv[3] === "pack" ? [] : CHOSEN;
 
 function fail(msg) { console.error("ÉCHEC : " + msg); process.exitCode = 1; }
 
@@ -33,7 +36,7 @@ function fail(msg) { console.error("ÉCHEC : " + msg); process.exitCode = 1; }
       window.__FREE_SLOT = args.free;
       localStorage.setItem("mz-web-installer-apps", JSON.stringify(args.chosen));
       if (args.pack) { localStorage.setItem("mz-web-installer-mode", "pack"); localStorage.setItem("mz-web-installer-pack", JSON.stringify(args.pack)); }
-    }, { free: FREE, chosen: CHOSEN, pack: PACK });
+    }, { free: FREE, chosen: APPS, pack: PACK });
     await page.addInitScript({ path: path.join(__dirname, "fake_calculator.js") });
     await page.goto(`http://127.0.0.1:${PORT}/web/installer.html`);
     await page.waitForFunction(() => document.getElementById("cap-total").textContent !== "—", null, { timeout: 15000 });
@@ -56,6 +59,10 @@ function fail(msg) { console.error("ÉCHEC : " + msg); process.exitCode = 1; }
     // native reference: same apps, same order (ai.js then games.js, as the page lists them)
     const order = [];
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mzweb-"));
+    for (const [file, kind, dir] of [["ai.js", "ai", "library/ai"], ["games.js", "game", "library/games"]]) {
+      const list = JSON.parse(fs.readFileSync(path.join(ROOT, "web/data", file), "utf8").split("=").slice(1).join("=").trim().replace(/;$/, ""));
+      for (const e of list) if (APPS.includes(kind + "/" + e.filename)) order.push(path.join(ROOT, dir, e.filename));
+    }
     if (PACK) {
       // MZ Play linked natively from the pack kit, as mzlink.js linkPack() does
       execFileSync("python3", ["-c", `
@@ -71,9 +78,6 @@ subprocess.run(["arm-none-eabi-ld", *meta["link"], "-T", "numplay.ld", *names, "
 subprocess.run(["arm-none-eabi-objcopy", "--strip-unneeded", "play.nwa", "MZPlay.nwa"], cwd=out, check=True)`,
         path.join(ROOT, "web/installer/n0120/play"), tmp, ...PACK], { stdio: ["ignore", "ignore", "inherit"] });
       order.push(path.join(tmp, "MZPlay.nwa"));
-    } else for (const [file, kind, dir] of [["ai.js", "ai", "library/ai"], ["games.js", "game", "library/games"]]) {
-      const list = JSON.parse(fs.readFileSync(path.join(ROOT, "web/data", file), "utf8").split("=").slice(1).join("=").trim().replace(/;$/, ""));
-      for (const e of list) if (CHOSEN.includes(kind + "/" + e.filename)) order.push(path.join(ROOT, dir, e.filename));
     }
     const nativeBin = path.join(tmp, "native.bin");
     execFileSync("python3", ["-c", `
@@ -86,7 +90,7 @@ link_apps.link("n0120", sys.argv[1], sys.argv[3:], sys.argv[2], log=lambda s: No
     if (!written.equals(native)) fail("apps écrites différentes de link_apps.py");
     else console.log((PACK ? "MZ Play" : "apps") + " : " + native.length + " octets identiques à link_apps.py (secteur de fin effacé compris)");
     if (PACK) {
-      if (!/MZ Play/.test(written.toString("latin1", 0, 4096))) fail("nom MZ Play absent de l'app écrite");
+      if (written.indexOf("MZ Play") < 0) fail("nom MZ Play absent des apps écrites");
     }
 
     // userland: the DFU element, untouched with the included wallpaper
