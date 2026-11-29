@@ -59,7 +59,7 @@ void v2_battery(int x, int y, color_t c); /* 22x10 */
 void v2_wallpaper(int rotation_frame);
 void v2_wallpaper_prepare(void);    /* nothing to prepare any more (kept for its callers) */
 void v2_wallpaper_invalidate(void); /* the scratch buffer was used by something else */
-int sti_v2_chess_frames(void);      /* the Chess wallpaper's frames, and the time of each */
+int sti_v2_chess_frames(void);      /* the Chess pawn's angles in a turn, and the time of each */
 int sti_v2_chess_frame_ms(void);
 /* System information lines (Control Center > Informations systeme, terminal) */
 int sti_v2_sysinfo(char lines[][44], int max);
