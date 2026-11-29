@@ -62,7 +62,7 @@ def main():
         script = Path(tmp, "app.ld")
         # a huge flash region: only the libgcc members used matter here, not the room
         script.write_text(link_apps.linker_script(start, 0x4000000, ram_start, ram_end - ram_start,
-                                                  cfg["trampoline"]))
+                                                  link_apps.trampoline(str(firmware / "mz.A.elf"))))
         members = set()
         for app in apps:
             p = subprocess.run(["arm-none-eabi-ld", "-T", str(script), "--gc-sections", "-e", "_start",
@@ -76,14 +76,15 @@ def main():
             subprocess.run(["arm-none-eabi-ar", "x", libgcc, *sorted(members)], cwd=tmp, check=True)
             subprocess.run(["arm-none-eabi-ar", "rcs", str(out / "libgcc.a"),
                             *[os.path.join(tmp, m) for m in sorted(members)]], check=True)
-    kit = {"model": model, "trampoline": cfg["trampoline"], "sector": link_apps.SECTOR,
+    kit = {"model": model, "sector": link_apps.SECTOR,
            "linker": link_apps.linker_template(), "libgcc": bool(members), "slots": {}}
     for slot in SLOTS:
         start, end, ram_start, ram_end = link_apps.area(str(firmware / f"mz.{slot}.elf"))
         address, size, version = dfu_userland(firmware / f"mz.{slot}.dfu")
         kit["slots"][slot] = {"dfu": f"../userland/firmware/{model}/mz.{slot}.dfu", "userland": address,
                               "size": size, "version": version, "appsStart": start, "appsEnd": end,
-                              "ramStart": ram_start, "ramEnd": ram_end}
+                              "ramStart": ram_start, "ramEnd": ram_end,
+                              "trampoline": link_apps.trampoline(str(firmware / f"mz.{slot}.elf"))}
     (out / "kit.json").write_text(json.dumps(kit, indent=1) + "\n")
     print(f"{out}: {len(members)} libgcc members, version {kit['slots']['A']['version']}")
 
