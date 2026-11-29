@@ -37,16 +37,22 @@ def decode(text):
     return palette + bytes(a << 4 | b for a,b in zip(scaled[::2], scaled[1::2]))
 
 
-def customize(image, resource=None, rotating=False):
+MODES = {"image": 0, "logo": 1, "chess": 2}  # the byte after END: the home screen's wallpaper
+
+
+def customize(image, resource=None, mode=0):
+    """The DFU image with the installed wallpaper: resource replaces the STIMG image (or
+    None to keep the included one) and mode picks the wallpaper (MODES)."""
     start = image.find(MARK)
     pos = start + len(MARK)
     end = pos + RESOURCE_SIZE
     crc = lambda data: zlib.crc32(data) ^ 0xffffffff
     mode_pos = end + len(END)
     if ((resource is not None and len(resource) != RESOURCE_SIZE) or start < 293 or image.count(MARK) != 1
-            or image[end:mode_pos] != END or mode_pos >= len(image)-16 or image[mode_pos] not in (0, 1)
+            or image[end:mode_pos] != END or mode_pos >= len(image)-16 or image[mode_pos] not in MODES.values()
+            or mode not in MODES.values()
             or struct.unpack("<I", image[-4:])[0] != crc(image[:-4])):
         raise ValueError("Cette image MZ ne contient pas la ressource de fond attendue.")
     pixels = resource if resource is not None else image[pos:end]
-    payload = image[:pos] + pixels + END + bytes([int(rotating)]) + image[mode_pos+1:-4]
+    payload = image[:pos] + pixels + END + bytes([mode]) + image[mode_pos+1:-4]
     return payload + struct.pack("<I", crc(payload))

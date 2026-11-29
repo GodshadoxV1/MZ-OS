@@ -122,10 +122,10 @@ class Job:
 JOB = Job()
 
 
-def run_install(paths, confirmed_version, background=None, rotating=False):
+def run_install(paths, confirmed_version, background=None, mode=None):
     try:
         inst.install(paths, log=JOB.write, step=JOB.step, confirmed_version=confirmed_version,
-                     background=background, rotating=rotating)
+                     background=background, mode=mode)
         with JOB.lock:
             if JOB.steps:
                 JOB.steps[-1]["state"] = "done"
@@ -228,9 +228,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(request, dict):
                     raise ValueError("Demande invalide.")
                 background = wallpaper.decode(request["wallpaper"]) if request.get("wallpaper") is not None else None
-                rotating = request.get("rotatingLogo", False)
-                if not isinstance(rotating, bool) or (rotating and background is not None):
+                # "image" (the included or imported STIMG), "logo" (MZ turning) or "chess"
+                choice = request.get("wallpaperMode", "chess" if background is None else "image")
+                if choice not in wallpaper.MODES or (choice != "image" and background is not None):
                     raise ValueError("Choisis un seul fond d’écran pour l’installation.")
+                mode = wallpaper.MODES[choice]
             except (ValueError, TypeError) as error:
                 return self.send_json({"error": str(error)}, 400)
             ids = request.get("apps", [])
@@ -246,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
                 if JOB.running:
                     return self.send_json({"error": "Installation déjà en cours."}, 409)
                 JOB.running, JOB.steps, JOB.log, JOB.result = True, [], [], None
-            threading.Thread(target=run_install, args=([str(p) for p in paths], confirmed_version, background, rotating), daemon=True).start()
+            threading.Thread(target=run_install, args=([str(p) for p in paths], confirmed_version, background, mode), daemon=True).start()
             return self.send_json({"started": True})
         if self.path == "/api/apps":
             name = os.path.basename(unquote(self.headers.get("X-Filename", "")))

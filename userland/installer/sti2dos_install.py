@@ -183,12 +183,13 @@ def firmware_files(model, slot):
     return (dfu, elf) if dfu.exists() and elf.exists() else None
 
 
-def install(apps, log=print, step=print, confirmed_version=None, background=None, rotating=False):
+def install(apps, log=print, step=print, confirmed_version=None, background=None, mode=None):
+    """mode: the home screen's wallpaper (wallpaper.MODES), None for the DFU's own (Chess)."""
     with tempfile.TemporaryDirectory() as work:
-        return _install(apps, log, step, confirmed_version, background, Path(work), rotating)
+        return _install(apps, log, step, confirmed_version, background, Path(work), mode)
 
 
-def _install(apps, log, step, confirmed_version, background, work, rotating=False):
+def _install(apps, log, step, confirmed_version, background, work, mode=None):
     step("Recherche de la calculatrice")
     st = status()
     if not st["connected"]:
@@ -222,10 +223,12 @@ def _install(apps, log, step, confirmed_version, background, work, rotating=Fals
         raise RuntimeError(f"La calculatrice a Epsilon {official}, ce MZ est fait pour {ours} : "
                            f"le noyau officiel le refuserait. Recompile avec "
                            f"APP_VERSION={official} userland/build.sh {model}.")
-    if background is not None or rotating:
+    if background is not None or mode is not None:
         step("Préparation du fond d’écran")
         personalized = work / dfu.name
-        personalized.write_bytes(wallpaper.customize(dfu.read_bytes(), background, rotating))
+        if mode is None:
+            mode = wallpaper.MODES["image"] if background is not None else wallpaper.MODES["chess"]
+        personalized.write_bytes(wallpaper.customize(dfu.read_bytes(), background, mode))
         dfu = personalized
     if apps:
         step(f"Préparation de {len(apps)} app(s)")
