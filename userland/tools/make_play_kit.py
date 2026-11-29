@@ -9,8 +9,9 @@ https://github.com/osyamiii/STI2D-OS-V2).
 
 Changes made to that kit:
   name.o  the app's name on the calculator: "MZ Play" (was "STI2D-Play")
-  base.o  the launcher's title "MZ Play" and its "STI2D" theme named "MZ"; the
-          credits screen keeps its people and NumPlay's GPLv3 notice
+  base.o  the launcher's title "MZ Play" and its "STI2D" theme named "MZ"; no Credits
+          card in the carousel (4 cards instead of 5, see remove_credits_card). NumPlay's
+          author, source and version stay in Parametres > Manage games (GPLv3).
 
 Output, read by web/assets/js/installer.js:
   web/installer/n0120/play/play.json     linker script pieces, link options, games
@@ -63,6 +64,55 @@ def rewrite_inside(data, old, new):
     return bytes(out), count
 
 
+# The carousel of STI2D-Play (launcher/src/sti2d.c) has N_CARDS = 5 cards, Credits the last:
+# Matrices IA, Jeux NumWorks, Favoris, Parametres, Credits. With N_CARDS = 4 the Credits card
+# can never be reached. The kit's base.o was compiled from an older launcher than the sources
+# here, so N_CARDS is changed in its code: (section, offset, original bytes, new bytes).
+#   movs/adds/cmp #5 -> #4;  add.w rX, rX, rX, lsl #2 (x*5) -> lsl.w rX, rX, #2 (x*4, same
+#   second halfword);  the page dots start at 160 - 4*7 - 3 = 129 instead of 122.
+CARD_PATCHES = [
+    (".text.home_scene", 0x18c, "0523", "0423"),   # wrap(): movs r3, #5
+    (".text.home_scene", 0x192, "07eb", "4fea"),   #         add.w r7, r7, r7, lsl #2
+    (".text.home_scene", 0x19e, "03eb", "4fea"),   #         add.w r3, r3, r3, lsl #2
+    (".text.home_scene", 0x354, "0523", "0423"),   # wrap(): movs r3, #5
+    (".text.home_scene", 0x35a, "02eb", "4fea"),   #         add.w r2, r2, r2, lsl #2
+    (".text.home_scene", 0x366, "03eb", "4fea"),   #         add.w r3, r3, r3, lsl #2
+    (".text.home_scene", 0x3aa, "0526", "0426"),   # dots: movs r6, #5 (N_CARDS)
+    (".text.home_scene", 0x3ae, "7a25", "8125"),   #       movs r5, #122 -> #129 (first dot)
+    (".text.home_scene", 0x3ca, "02eb", "4fea"),   #       add.w r2, r2, r2, lsl #2
+    (".text.home_scene", 0x3d0, "0533", "0433"),   #       adds r3, #5
+    (".text.home_scene", 0x3d6, "02eb", "4fea"),   #       add.w r2, r2, r2, lsl #2
+    (".text.home_scene", 0x400, "052c", "042c"),   #       cmp r4, #5 (loop end)
+    (".text.sti_home", 0x032, "052b", "042b"),     # cfg.card < N_CARDS ? cfg.card : C_GAMES
+    (".text.sti_home", 0x120, "0522", "0422"),     # cfg.card = wrap(sel): movs r2, #5
+    (".text.sti_home", 0x126, "01eb", "4fea"),     #   add.w r1, r1, r1, lsl #2
+    (".text.sti_home", 0x134, "03eb", "4fea"),     #   add.w r3, r3, r3, lsl #2
+]
+
+
+def section_offsets(elf):
+    """File offset of each section of a 32-bit little-endian ELF object."""
+    import struct
+    shoff, = struct.unpack_from("<I", elf, 32)
+    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", elf, 46)
+    sections = [struct.unpack_from("<IIIIII", elf, shoff + i * shentsize) for i in range(shnum)]
+    names = sections[shstrndx][4]
+    return {elf[names + s[0]:elf.index(b"\0", names + s[0])].decode(): s[4] for s in sections}
+
+
+def remove_credits_card(base):
+    out = bytearray(base)
+    offsets = section_offsets(base)
+    for section, at, old, new in CARD_PATCHES:
+        pos = offsets[section] + at
+        assert out[pos:pos + 2] == bytes.fromhex(old), (section, hex(at), out[pos:pos + 2].hex())
+        out[pos:pos + 2] = bytes.fromhex(new)
+    # the theme preview of Parametres lists "Jeux, Favoris, Credits": the third is now "Options"
+    patched, n = replace_cstring(bytes(out), b"Credits", b"Options")
+    assert n == 1, n
+    return patched
+
+
 def main():
     html = Path(sys.argv[1]).read_text(encoding="utf-8")
     payload = json.loads(re.search(r"const PAYLOAD = (\{.*?\});\n", html, re.S).group(1))
@@ -77,7 +127,7 @@ def main():
     base, n_theme = replace_cstring(base, b"STI2D", b"MZ")
     base, n_text = rewrite_inside(base, b"Installed next to STI2D-Play.", b"Installed next to MZ Play.")
     assert (n_title, n_theme, n_text) == (1, 1, 1), (n_title, n_theme, n_text)
-    files["base.o"] = base
+    files["base.o"] = remove_credits_card(base)
 
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.o.gz"):
