@@ -168,10 +168,18 @@ h1 {font-size:34px;line-height:1.15}
     </section>
 
     <section class="card" id="apps-card" aria-labelledby="t-apps">
+      <div class="seg" id="mode" role="group" aria-label="Jeux à installer" style="margin-bottom:14px">
+        <button type="button" data-mode="apps" aria-pressed="true">Choisir mes jeux</button>
+        <button type="button" data-mode="pack" aria-pressed="false">Pack MZ Play</button>
+      </div>
       <h2 id="t-apps">Bibliothèque d’applications</h2>
       <div class="tools">
-        <input type="search" id="q" placeholder="Rechercher une app" aria-label="Rechercher une app">
-        <div class="seg" role="group" aria-label="Filtre">
+        <input type="search" id="q" placeholder="Rechercher" aria-label="Rechercher">
+        <div class="hidden" id="pack-tools" style="display:flex;gap:8px">
+          <button class="ghost" type="button" id="pack-defaults">Sélection conseillée</button>
+          <button class="ghost" type="button" id="pack-none">Tout décocher</button>
+        </div>
+        <div class="seg" id="filters" role="group" aria-label="Filtre">
           <button data-f="all" aria-pressed="true">Toutes</button>
           <button data-f="ai" aria-pressed="false">IA</button>
           <button data-f="game" aria-pressed="false">Jeux</button>

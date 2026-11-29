@@ -31,7 +31,25 @@
   var mine = new Map();  // file name -> {bytes, name, icon}
   var chosen = new Set();
   try { JSON.parse(localStorage.getItem("mz-web-installer-apps") || "[]").forEach(function (id) { chosen.add(id); }); } catch (e) { /* optional */ }
-  function save() { try { localStorage.setItem("mz-web-installer-apps", JSON.stringify(Array.from(chosen))); } catch (e) { /* optional */ } }
+  function save() {
+    try {
+      localStorage.setItem("mz-web-installer-apps", JSON.stringify(Array.from(chosen)));
+      localStorage.setItem("mz-web-installer-pack", JSON.stringify(Array.from(packChosen)));
+      localStorage.setItem("mz-web-installer-mode", mode);
+    } catch (e) { /* optional */ }
+  }
+  /* "apps": the chosen .nwa apps, each on its own; "pack": MZ Play, one app with the chosen games */
+  var mode = "apps", play = null, packChosen = null;
+  try { mode = localStorage.getItem("mz-web-installer-mode") === "pack" ? "pack" : "apps"; } catch (e) { /* optional */ }
+  function packIds() { return Array.from(packChosen || []); }
+  /* the pack's suggested games, in its order, as long as they fit */
+  function suggestPack() {
+    packChosen = new Set();
+    var cap = kit.slots[calc ? calc.slot : "A"].appsEnd - kit.slots[calc ? calc.slot : "A"].appsStart - kit.sector;
+    play.games.filter(function (g) { return g.default; }).forEach(function (g) {
+      if (MZLink.packRoom(kit, play, packIds().concat([g.id])) <= cap) packChosen.add(g.id);
+    });
+  }
 
   var library = []
     .concat((window.STI2D_AI || []).map(function (a) { return { id: "ai/" + a.filename, kind: "ai", file: a.filename, name: a.title, size: a.size, cover: a.cover, url: "../library/ai/" + encodeURIComponent(a.filename) }; }))
@@ -265,6 +283,11 @@
     if (!r.ok) throw new Error("Fichier introuvable : " + url + " (" + r.status + ").");
     return new Uint8Array(await r.arrayBuffer());
   }
+  async function fetchGz(url) {
+    var bytes = await fetchBytes(url);
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
   var toolFactories = null;
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
@@ -296,9 +319,48 @@
   function capacity() { return kit ? kit.slots[calc ? calc.slot : "A"].appsEnd - kit.slots[calc ? calc.slot : "A"].appsStart - kit.sector : null; }
   function used() {
     if (!kit) return 0;
+    if (mode === "pack" && play) return packChosen.size ? MZLink.packRoom(kit, play, packIds()) : 0;
     return apps().filter(function (a) { return chosen.has(a.id); }).reduce(function (s, a) { return s + MZLink.estimate(kit, a.size); }, 0);
   }
+  function renderPack() {
+    var q = $("q").value.trim().toLowerCase(), ul = $("apps"), cap = capacity();
+    ul.textContent = "";
+    play.games.forEach(function (g) {
+      if (q && (g.title + " " + g.tagline).toLowerCase().indexOf(q) < 0) return;
+      var li = document.createElement("li"), label = document.createElement("label"), cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = packChosen.has(g.id);
+      cb.addEventListener("change", function () { cb.checked ? packChosen.add(g.id) : packChosen.delete(g.id); save(); renderCap(); });
+      var art = document.createElement("img");
+      art.className = "app-art"; art.src = g.thumb; art.alt = ""; art.loading = "lazy"; art.style.objectFit = "cover";
+      var box = document.createElement("span"), name = document.createElement("span"), meta = document.createElement("span");
+      box.className = "app-copy"; name.className = "name"; meta.className = "meta";
+      name.textContent = g.title;
+      meta.textContent = g.tagline;
+      box.append(name, meta);
+      var size = document.createElement("span");
+      size.className = "size";
+      size.textContent = kb(g.size);
+      label.append(cb, art, box, size);
+      li.append(label);
+      if (cap && MZLink.packRoom(kit, play, [g.id]) > cap) { li.className = "too-big"; meta.textContent = "Trop gros pour MZ"; }
+      ul.append(li);
+    });
+    if (!ul.children.length) ul.innerHTML = '<li class="meta">Aucun jeu.</li>';
+  }
+  function renderMode() {
+    var pack = mode === "pack";
+    document.querySelectorAll("#mode button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === mode)); });
+    $("filters").classList.toggle("hidden", pack);
+    $("add").classList.toggle("hidden", pack);
+    $("pack-tools").classList.toggle("hidden", !pack);
+    $("t-apps").textContent = pack ? "Jeux de MZ Play" : "Bibliothèque d’applications";
+    $("apps-note").textContent = pack
+      ? "MZ Play s’installe comme une seule app : son lanceur (" + kb(play.overhead) + ") et les jeux cochés. Laisse tout décoché pour installer MZ seul."
+      : "Coche les jeux et les applications à installer. Laisse tout décoché pour installer MZ seul.";
+  }
   function renderApps() {
+    if (mode === "pack" && play) return renderPack();
     var q = $("q").value.trim().toLowerCase(), ul = $("apps"), cap = capacity();
     ul.textContent = "";
     apps().forEach(function (a) {
@@ -336,9 +398,11 @@
     if (!ul.children.length) ul.innerHTML = '<li class="meta">Aucune app.</li>';
   }
   function renderCap() {
-    var n = apps().filter(function (a) { return chosen.has(a.id); }).length, u = used(), cap = capacity();
-    $("install").textContent = n ? "Installer MZ avec ma sélection" : "Installer MZ seul";
-    $("cap-used").textContent = n + " app" + (n > 1 ? "s" : "") + " · " + kb(u);
+    var pack = mode === "pack" && play;
+    var n = pack ? packChosen.size : apps().filter(function (a) { return chosen.has(a.id); }).length, u = used(), cap = capacity();
+    $("install").textContent = !n ? "Installer MZ seul" : pack ? "Installer MZ avec MZ Play" : "Installer MZ avec ma sélection";
+    $("cap-used").textContent = pack ? (n ? "MZ Play · " + n + " jeu" + (n > 1 ? "x" : "") + " · " + kb(u) : "MZ Play · aucun jeu")
+      : n + " app" + (n > 1 ? "s" : "") + " · " + kb(u);
     $("cap-total").textContent = cap ? kb(cap) : "—";
     $("bar").querySelector("i").style.width = (cap ? Math.min(100, 100 * u / cap) : 0) + "%";
     $("bar").classList.toggle("over", !!cap && u > cap);
@@ -455,18 +519,26 @@
       var elements = parseDfu(await fetchBytes(target.dfu));
       var userland = elements.filter(function (e) { return e.address === target.userland; })[0];
       if (!userland) throw new Error("Fichier MZ du slot " + slot + " invalide.");
-      var mode = $("wall-mode").value;
-      if (mode !== "image" || wallpaperResource) customize(userland.data, mode === "import" ? wallpaperResource : null, mode === "logo");
+      var wallMode = $("wall-mode").value;
+      if (wallMode !== "image" || wallpaperResource) customize(userland.data, wallMode === "import" ? wallpaperResource : null, wallMode === "logo");
 
-      var selection = apps().filter(function (a) { return chosen.has(a.id); });
-      var image = null;
-      if (selection.length) {
-        step("Préparation de " + selection.length + " app(s)");
-        var list = [];
+      var list = [];
+      if (mode === "pack" && play && packChosen.size) {
+        step("Préparation de MZ Play (" + packChosen.size + " jeux)");
+        var ids = packIds(), files = {};
+        var names = play.files.concat(ids.map(function (id) { return id + ".o"; }));
+        for (var f = 0; f < names.length; f++) files[names[f]] = await fetchGz(KIT_DIR + "play/" + names[f] + ".gz");
+        list.push({ name: "MZ Play", bytes: await MZLink.linkPack({ play: play, ids: ids, files: files, runTool: runTool }) });
+      } else if (mode === "apps") {
+        var selection = apps().filter(function (a) { return chosen.has(a.id); });
+        if (selection.length) step("Préparation de " + selection.length + " app(s)");
         for (var i = 0; i < selection.length; i++) {
           var a = selection[i];
           list.push({ name: a.name, bytes: a.kind === "mine" ? mine.get(a.file).bytes : await fetchBytes(a.url) });
         }
+      }
+      var image = null;
+      if (list.length) {
         var linked = await MZLink.linkApps({ kit: kit, slot: slot, apps: list, eadk: eadk, libgcc: libgcc, runTool: runTool, log: log });
         image = linked.image;
         log("Apps : " + kb(image.length) + " à partir de " + hex(target.appsStart));
@@ -509,15 +581,15 @@
 
   /* ------------------------------------------------------------ wallpaper */
   function selectWallpaper() {
-    var mode = $("wall-mode").value;
+    var wallMode = $("wall-mode").value;
     wallpaperResource = null;
-    wallpaperReady = mode !== "import";
+    wallpaperReady = wallMode !== "import";
     $("wall-file").value = "";
     $("wall-preview").getContext("2d").clearRect(0, 0, 160, 120);
-    $("wall-preview").classList.toggle("hidden", mode === "logo");
-    $("mz-motion-preview").classList.toggle("hidden", mode !== "logo");
-    $("wall-picker").classList.toggle("hidden", mode !== "import");
-    $("wall-state").textContent = mode === "logo" ? "Fond animé intégré à MZ." : mode === "import" ? "Sélectionne le fichier .py exporté par le portail." : "Fond inclus · Touché du bout des doigts";
+    $("wall-preview").classList.toggle("hidden", wallMode === "logo");
+    $("mz-motion-preview").classList.toggle("hidden", wallMode !== "logo");
+    $("wall-picker").classList.toggle("hidden", wallMode !== "import");
+    $("wall-state").textContent = wallMode === "logo" ? "Fond animé intégré à MZ." : wallMode === "import" ? "Sélectionne le fichier .py exporté par le portail." : "Fond inclus · Touché du bout des doigts";
     updateButton();
   }
   $("wall-mode").addEventListener("change", selectWallpaper);
@@ -560,10 +632,22 @@
     renderCap();
   });
   $("q").addEventListener("input", renderApps);
-  document.querySelectorAll(".seg button").forEach(function (b) {
+  document.querySelectorAll("#mode button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (busy) return;
+      mode = b.dataset.mode;
+      save();
+      renderMode();
+      renderApps();
+      renderCap();
+    });
+  });
+  $("pack-defaults").addEventListener("click", function () { suggestPack(); save(); renderApps(); renderCap(); });
+  $("pack-none").addEventListener("click", function () { packChosen.clear(); save(); renderApps(); renderCap(); });
+  document.querySelectorAll("#filters button").forEach(function (b) {
     b.addEventListener("click", function () {
       filter = b.dataset.f;
-      document.querySelectorAll(".seg button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      document.querySelectorAll("#filters button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
       renderApps();
     });
   });
@@ -590,11 +674,24 @@
       kit = await (await fetch(KIT_DIR + "kit.json", { cache: "no-store" })).json();
       eadk = await fetchBytes(KIT_DIR + "eadk.o");
       if (kit.libgcc) libgcc = await fetchBytes(KIT_DIR + "libgcc.a");
+      try {
+        play = await (await fetch(KIT_DIR + "play/play.json", { cache: "no-store" })).json();
+        var saved = null;
+        try { saved = JSON.parse(localStorage.getItem("mz-web-installer-pack") || "null"); } catch (e) { /* optional */ }
+        var known = play.games.map(function (g) { return g.id; });
+        packChosen = new Set(Array.isArray(saved) ? saved.filter(function (id) { return known.indexOf(id) >= 0; }) : []);
+        if (!Array.isArray(saved)) suggestPack();
+      } catch (e) {
+        play = null;
+        mode = "apps";
+        $("mode").classList.add("hidden");
+      }
     } catch (e) {
       setNote("Fichiers de l’installateur introuvables : ouvre cette page depuis le dossier MZ complet (Ouvrir le site MZ.bat).", "bad");
       $("connect").disabled = true;
       return;
     }
+    renderMode();
     renderApps();
     renderCap();
     /* a calculator already allowed on this page: connect without the chooser */

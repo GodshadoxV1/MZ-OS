@@ -66,7 +66,34 @@
   /* An estimate of the room an app takes (the linked app is about the size of its .nwa) */
   function estimate(kit, size) { return Math.ceil(size * 0.92 / kit.sector) * kit.sector; }
 
-  var api = { linkApps: linkApps, linkerScript: linkerScript, estimate: estimate };
+  /* MZ Play: the launcher and the chosen games of the pack kit (web/installer/<model>/play),
+   * linked into one relocatable app (.nwa), as the STI2D-OS V2 installer did.
+   * files: {name: bytes} for play.files and "<id>.o" of each game; ids: the games' ids. */
+  async function linkPack(opts) {
+    var play = opts.play, runTool = opts.runTool;
+    var games = play.games.filter(function (g) { return opts.ids.indexOf(g.id) >= 0; })
+      .sort(function (a, b) { return a.index - b.index; });
+    var files = {};
+    play.files.forEach(function (f) { files[f] = opts.files[f]; });
+    games.forEach(function (g) { files[g.id + ".o"] = opts.files[g.id + ".o"]; });
+    var script = play.head + games.map(function (g) {
+      return play.block.split("@I").join(String(g.index)).split("@G").join(g.id);
+    }).join("") + play.tail;
+    files["numplay.ld"] = new TextEncoder().encode(script);
+    var args = play.link.concat(["-T", "numplay.ld"], play.files, games.map(function (g) { return g.id + ".o"; }), ["-o", "play.nwa"]);
+    var linked = await runTool("ld", args, files);
+    if (linked.code) throw new Error("MZ Play : liaison impossible.\n" + linked.log);
+    var stripped = await runTool("objcopy", ["--strip-unneeded", "play.nwa", "stripped.nwa"], { "play.nwa": linked.read("play.nwa") });
+    if (stripped.code) throw new Error("MZ Play : préparation impossible.\n" + stripped.log);
+    return stripped.read("stripped.nwa");
+  }
+  /* the room MZ Play takes, as linkApps() places it */
+  function packRoom(kit, play, ids) {
+    var size = play.overhead + play.games.filter(function (g) { return ids.indexOf(g.id) >= 0; }).reduce(function (s, g) { return s + g.size; }, 0);
+    return Math.ceil(size / kit.sector) * kit.sector;
+  }
+
+  var api = { linkApps: linkApps, linkPack: linkPack, packRoom: packRoom, linkerScript: linkerScript, estimate: estimate };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MZLink = api;
 })(this);
