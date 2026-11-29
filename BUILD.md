@@ -8,6 +8,13 @@ APP_VERSION=26.3.0 JOBS=4 bash userland/build.sh n0120
 
 Les résultats sont `userland/firmware/n0120/mz.A.dfu`, `mz.B.dfu` et leurs fichiers ELF pour le placement des jeux. La commande de compilation ne transfère rien par USB.
 
+Après chaque compilation, régénère le kit de l’installateur du navigateur (adresses des emplacements, environnement EADK des jeux), puis vérifie-le sur une N0120 simulée (Node.js et Playwright) :
+
+```sh
+make web-kit
+make web-install-test
+```
+
 Le test de navigation sur hôte Linux utilise GCC ou Clang avec les contrôles mémoire et les en-têtes EADK fournis.
 
 ```sh

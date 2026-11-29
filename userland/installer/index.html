@@ -376,6 +376,11 @@ function renderCalc(c) {
       detail.append(summary, pre);
       note.append(detail);
     }
+    const web = document.createElement("a");
+    web.href = "/web/installer.html";
+    web.textContent = "Essayer l’installateur dans le navigateur (sans libusb ni dfu-util)";
+    web.style.cssText = "display:block;margin-top:8px;color:inherit";
+    note.append(web);
     updateButton();
     return;
   }

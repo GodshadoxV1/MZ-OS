@@ -5,3 +5,6 @@ __pycache__/
 node_modules/
 .env
 firmware/v2/build/
+userland/epsilon-src/epsilon/apps/sti2d/play/
+userland/epsilon-src/epsilon/apps/sti2d/v2/
+userland/epsilon-src/epsilon/tools/
