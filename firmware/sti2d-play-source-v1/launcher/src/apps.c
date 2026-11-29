@@ -30,6 +30,7 @@ int sti_apps_scan(sti_app_t *out, int max) {
         out[n].name = name;
         out[n].entry = (void (*)(void))((a + info[5]) | 1);
         out[n].size = size;
+        out[n].start = a;
         n++;
       }
     }
