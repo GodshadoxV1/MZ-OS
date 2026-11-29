@@ -20,7 +20,7 @@
       .split("{{ flashLength }}").join(hex(flashLength))
       .split("{{ ramStart }}").join(hex(slot.ramStart))
       .split("{{ ramLength }}").join(hex(slot.ramEnd - slot.ramStart))
-      .split("{{ trampolineStart }}").join(hex(kit.trampoline));
+      .split("{{ trampolineStart }}").join(hex(slot.trampoline));
   }
 
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
