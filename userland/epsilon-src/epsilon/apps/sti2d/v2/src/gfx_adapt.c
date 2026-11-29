@@ -9,7 +9,6 @@
  * messages, the keyboard and the alphanumeric line editor. */
 #include <string.h>
 #include "sti_v2_ui.h"
-#include "live.h"
 #include "sys.h"
 
 /* ------------------------------------------------------------------ keys */
@@ -64,9 +63,11 @@ static const struct {
 
 uint32_t sti_v2_accent_rgb(int a) { return a > 0 && a < STI_ACCENT_COUNT ? accents[a].rgb : 0; }
 const char *sti_v2_accent_name(int a) { return a >= 0 && a < STI_ACCENT_COUNT ? accents[a].name : "?"; }
+bool sti_v2_wallpaper_available(int w) {
+  return w == STI_WALL_INSTALL || w == STI_WALL_MZ_ROTATION || w == STI_WALL_CHESS;
+}
 const char *sti_v2_wallpaper_name(int w) {
-  static const char *const n[STI_WALL_COUNT] = {"Uni", "Degrade", "Anime", "Image", "Installation", "MZ rotation"};
-  return w >= 0 && w < STI_WALL_COUNT ? n[w] : "?";
+  return w == STI_WALL_INSTALL ? "Installation" : w == STI_WALL_MZ_ROTATION ? "MZ rotation" : w == STI_WALL_CHESS ? "Chess" : "?";
 }
 
 /* ------------------------------------------------------------------ text */
@@ -320,18 +321,20 @@ void v2_glyph(int id, int cx, int cy, color_t c) {
 /* ------------------------------------------------------------------ wallpaper */
 static const unsigned char install_art[] = {
 #include "install_wallpaper.inc"
-  0 /* Installer's default wallpaper: 0 = STIMG, 1 = rotating MZ. */
+  2 /* Installer's default wallpaper: 0 = STIMG, 1 = rotating MZ, 2 = Chess. */
 };
 /* The installer can replace this resource in its private copy of the DFU. */
 static const volatile unsigned char *const art = install_art + 16;
 uint8_t sti_install_wallpaper_default(void) {
-  return art[32 + 9600 + 16] == 1 ? STI_WALL_MZ_ROTATION : STI_WALL_INSTALL;
+  int mode = art[32 + 9600 + 16];
+  return mode == 1 ? STI_WALL_MZ_ROTATION : mode == 2 ? STI_WALL_CHESS : STI_WALL_INSTALL;
 }
 
 uint32_t sti_install_wallpaper_id(void) {
   uint32_t hash = 2166136261u;
   for (int i = 0; i < 32 + 9600; i++) hash = (hash ^ art[i]) * 16777619u;
   if (sti_install_wallpaper_default() == STI_WALL_MZ_ROTATION) hash ^= 0x40000000u;
+  if (sti_install_wallpaper_default() == STI_WALL_CHESS) hash ^= 0x20000000u;
   return hash & 0x7fffffffu;
 }
 
@@ -348,27 +351,42 @@ static void draw_install_wallpaper(void) {
     }
   }
 }
-static stimg_t wall_img;
-static char wall_name[STI_IMG_NAME_MAX];
-static bool wall_ok;
+/* Nothing to prepare any more: the wallpapers are in flash (the Gallery's image wallpaper
+ * was removed). Kept for the screens that call them. */
+void v2_wallpaper_prepare(void) {}
+void v2_wallpaper_invalidate(void) {}
 
-/* Called by the home screen before it renders (decodes the image once). */
-void v2_wallpaper_prepare(void) {
-  const sti_v2_cfg_t *c = sti_v2_cfg();
-  if (c->wallpaper != STI_WALL_IMAGE) return;
-  if (wall_ok && !strcmp(wall_name, c->wall_image)) return;
-  wall_ok = stimg_load(c->wall_image, &wall_img);
-  strncpy(wall_name, c->wall_image, sizeof wall_name - 1);
-  wall_name[sizeof wall_name - 1] = 0;
+/* ------------------------------------------------------------------ Chess */
+#include "chess_wallpaper.inc"
+
+/* One row of spans (see userland/tools/make_chess_wallpaper.py) into the strip. */
+static void chess_row(const uint8_t *r, color_t *dst, int x0) {
+  int n = *r++;
+  while (n--) {
+    int x = r[0] | (r[1] << 8), len = r[2];
+    r += 3;
+    color_t *d = dst + x0 + x;
+    for (int i = 0; i < len; i++) d[i] = chess_palette[r[i]];
+    r += len;
+  }
 }
 
-void v2_live_restore(void) {
-  int m;
-  live_set(np_bg_load(&m) && m >= 0 && m < LIVE_COUNT ? m : 0);
+/* The hands, still, and the pawn of the given frame, in the middle of a black screen. */
+static void draw_chess(int frame) {
+  gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, 0);
+  if (frame < 0 || frame >= CHESS_FRAMES) frame = 0;
+  int y0 = NP_MAX(gfx_y0, CHESS_Y), y1 = NP_MIN(gfx_y1, CHESS_Y + CHESS_H);
+  for (int y = y0; y < y1; y++) {
+    color_t *dst = gfx_buf + (y - gfx_y0) * SCREEN_W;
+    int by = y - CHESS_Y;
+    chess_row(chess_data + chess_bg_rows[by], dst, 0);
+    int py = by - CHESS_PY;
+    if (py >= 0 && py < CHESS_PH)
+      chess_row(chess_data + chess_frames[frame] + chess_frame_rows[frame * CHESS_PH + py], dst, CHESS_PX);
+  }
 }
-
-/* The scratch buffer is shared with the Gallery: it marks the wallpaper stale. */
-void v2_wallpaper_invalidate(void) { wall_ok = false; }
+int sti_v2_chess_frames(void) { return CHESS_FRAMES; }
+int sti_v2_chess_frame_ms(void) { return CHESS_FRAME_MS; }
 
 /* One revolution is 64 frames. The logo fits beside the middle row of apps. */
 static int logo_sine(int frame) {
@@ -397,36 +415,20 @@ static void draw_mz_rotation(int frame, color_t ink) {
   }
 }
 
-void v2_wallpaper(int rotation_frame) {
+/* frame: the animation's frame (MZ rotation: 0..63, Chess: 0..CHESS_FRAMES-1) */
+void v2_wallpaper(int frame) {
   const sti_palette_t *p = sti_palette();
-  const sti_v2_cfg_t *c = sti_v2_cfg();
-  switch (c->wallpaper) {
+  switch (sti_v2_cfg()->wallpaper) {
     case STI_WALL_MZ_ROTATION:
-      draw_mz_rotation(rotation_frame, gfx_mix(0xffff, p->acc, 18));
+      draw_mz_rotation(frame, gfx_mix(0xffff, p->acc, 18));
       return;
-    case STI_WALL_INSTALL:
-      draw_install_wallpaper();
-      return;
-    case STI_WALL_IMAGE:
-      if (wall_ok) {
-        stimg_draw(&wall_img, 0, 0, SCREEN_W, SCREEN_H, 120);
-        return;
-      }
-      break;
-    case STI_WALL_LIVE:
-      if (live_active()) {
-        live_strip();
-        return;
-      }
-      break;
-    case STI_WALL_PLAIN:
-      v2_background();
+    case STI_WALL_CHESS:
+      draw_chess(frame);
       return;
     default:
-      break;
+      draw_install_wallpaper();
+      return;
   }
-  /* the whole screen's gradient: every primitive clips itself to the current strip */
-  gfx_vgrad(0, 0, SCREEN_W, SCREEN_H, gfx_lerp888(p->top888, p->bg888, p->light ? 120 : 170), p->bg888);
 }
 
 /* ------------------------------------------------------------------ modals */

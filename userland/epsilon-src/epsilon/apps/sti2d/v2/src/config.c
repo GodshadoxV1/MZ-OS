@@ -116,7 +116,8 @@ bool sti_v2_cfg_parse(sti_v2_cfg_t *c, const char *s, uint32_t n) {
   if (field_u(s, n, "E=", STI_ENV_COUNT - 1, &v)) c->env = (uint8_t)v, any = true;
   if (field_u(s, n, "A=", STI_ACCENT_COUNT - 1, &v)) c->accent = (uint8_t)v, any = true;
   if (field_u(s, n, "N=", 1, &v)) c->animations = (uint8_t)v, any = true;
-  if (field_u(s, n, "W=", STI_WALL_COUNT - 1, &v)) c->wallpaper = (uint8_t)v, any = true;
+  if (field_u(s, n, "W=", STI_WALL_COUNT - 1, &v) && sti_v2_wallpaper_available((int)v)) c->wallpaper = (uint8_t)v;
+  if (field_u(s, n, "W=", 0xFF, &v)) any = true;
   const char *img = field(s, n, "I=", &len);
   if (img && len < STI_IMG_NAME_MAX) {
     memcpy(c->wall_image, img, len);
@@ -125,7 +126,6 @@ bool sti_v2_cfg_parse(sti_v2_cfg_t *c, const char *s, uint32_t n) {
   if (field_u(s, n, "D=", 99991231u, &v) && (v == 0 || v >= 19000101u)) c->date = v;
   if (field_u(s, n, "M=", 24 * 60 - 1, &v)) c->minute_of_day = v;
   if (field_u(s, n, "S=", 0xFFFFFFFFu, &v)) c->set_millis = v;
-  if (c->wallpaper == STI_WALL_IMAGE && !c->wall_image[0]) c->wallpaper = STI_WALL_GRADIENT;
   return any;
 }
 
@@ -139,11 +139,10 @@ void sti_v2_load(void) {
       uint32_t previous;
       bool has_id = field_u(d, n, "K=", 0x7fffffffu, &previous);
       /* A new installation (other K=) starts on its own wallpaper and the MZ grid. A file
-       * without K= (portal export, older MZ) keeps its environment: only a wallpaper that is
-       * not a chosen image gives way to the installed one. */
+       * without K= (portal export, older MZ) keeps its environment; its wallpaper gives way
+       * to the installed one. */
       bool reinstalled = has_id && previous != sti_install_wallpaper_id();
-      bool use_default = has_id ? reinstalled
-                                : (tmp.wallpaper != STI_WALL_IMAGE || g_cfg.wallpaper == STI_WALL_MZ_ROTATION);
+      bool use_default = has_id ? reinstalled : true;
       if (use_default) tmp.wallpaper = g_cfg.wallpaper;
       if (reinstalled) tmp.env = STI_ENV_OS;
       g_cfg = tmp;

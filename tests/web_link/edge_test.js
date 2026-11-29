@@ -82,10 +82,12 @@ async function scenario(browser, init, run) {
         const bytes = new Uint8Array(await (await fetch("../userland/firmware/n0120/mz.A.dfu")).arrayBuffer());
         const el = window.MZInstaller.parseDfu(bytes)[0];
         const copy = el.data.slice();
-        window.MZInstaller.customize(copy, r, false);
+        window.MZInstaller.customize(copy, r, 0);
         const logo = el.data.slice();
-        window.MZInstaller.customize(logo, null, true);
-        return { resource: Array.from(r), patched: Array.from(copy), logo: Array.from(logo) };
+        window.MZInstaller.customize(logo, null, 1);
+        const chess = el.data.slice();
+        window.MZInstaller.customize(chess, null, 2);
+        return { resource: Array.from(r), patched: Array.from(copy), logo: Array.from(logo), chess: Array.from(chess) };
       }, text);
       const py = JSON.parse(execFileSync("python3", ["-c", `
 import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(ROOT, "userland/installer"))})
@@ -95,10 +97,11 @@ r = wallpaper.decode(text)
 d = open(${JSON.stringify(path.join(ROOT, "userland/firmware/n0120/mz.A.dfu"))}, "rb").read()
 size = int.from_bytes(d[289:293], "little")
 def element(img): return list(img[293:293 + size])
-print(json.dumps({"resource": list(r), "patched": element(wallpaper.customize(d, r, False)), "logo": element(wallpaper.customize(d, None, True))}))`], { input: text, maxBuffer: 1 << 26 }).toString());
+print(json.dumps({"resource": list(r), "patched": element(wallpaper.customize(d, r, 0)), "logo": element(wallpaper.customize(d, None, 1)), "chess": element(wallpaper.customize(d, None, 2))}))`], { input: text, maxBuffer: 1 << 26 }).toString());
       check(JSON.stringify(web.resource) === JSON.stringify(py.resource), "STIMG décodé comme wallpaper.py");
       check(JSON.stringify(web.patched) === JSON.stringify(py.patched), "fond importé placé dans MZ comme wallpaper.py");
       check(JSON.stringify(web.logo) === JSON.stringify(py.logo), "logo tournant activé comme wallpaper.py");
+      check(JSON.stringify(web.chess) === JSON.stringify(py.chess), "fond Chess activé comme wallpaper.py");
     });
   } finally {
     await browser.close();
