@@ -96,6 +96,17 @@ int sti_v2_sysinfo(char lines[][44], int max) {
   o = v2_put(o, sti_v2_target_name());
   v2_put(o, ")");
   LINE();
+  v2_put(o, "Mise a jour : 29/11/2026 (jeux de MZ Play)");
+  {
+    int games, n_apps = sti_pack_info(&games);
+    LINE();
+    o = v2_put(o, "Apps : ");
+    o = v2_put_uint(o, (uint32_t)n_apps);
+    o = v2_put(o, "   MZ Play : ");
+    if (games < 0) v2_put(o, "absent");
+    else v2_put(v2_put_uint(o, (uint32_t)games), " jeux");
+  }
+  LINE();
   o = v2_put(o, "Interface : ");
   v2_put(o, sti_v2_env_name(sti_v2_env()));
   const np_userland_t *u = np_userland();
