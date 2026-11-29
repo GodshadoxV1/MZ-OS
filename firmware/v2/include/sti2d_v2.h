@@ -52,13 +52,14 @@ typedef enum {
 } sti_env_t;
 
 #define STI_ACCENT_COUNT 9 /* 0 = colour of the theme */
-#define STI_WALL_PLAIN 0
-#define STI_WALL_GRADIENT 1
-#define STI_WALL_LIVE 2
-#define STI_WALL_IMAGE 3
-#define STI_WALL_INSTALL 4
-#define STI_WALL_MZ_ROTATION 5
-#define STI_WALL_COUNT 6
+/* Wallpapers of the MZ home screen. 0 to 3 (plain, gradient, animated styles, Gallery
+ * image) were removed: their numbers stay unused so that older sti2dos.py files fall back
+ * to the installed wallpaper. */
+#define STI_WALL_INSTALL 4     /* the installer's image (STIMG resource of the DFU) */
+#define STI_WALL_MZ_ROTATION 5 /* the MZ logo turning on black */
+#define STI_WALL_CHESS 6       /* the Chess video: two hands and a turning pawn */
+#define STI_WALL_COUNT 7
+bool sti_v2_wallpaper_available(int w);
 uint32_t sti_install_wallpaper_id(void);
 uint8_t sti_install_wallpaper_default(void);
 #define STI_IMG_NAME_MAX 24

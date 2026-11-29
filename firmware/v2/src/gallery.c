@@ -1,6 +1,6 @@
 /* MZ V2 — Gallery: the images on the calculator (stimg_*.py records,
- * made by the web portal: see stimg.c). List, preview, full screen, delete,
- * set as wallpaper. Importing happens from a computer or phone: the portal
+ * made by the web portal: see stimg.c). List, preview, full screen, delete.
+ * Importing happens from a computer or phone: the portal
  * exports the image as a Python script, sent like any script (the screen
  * explains how when the gallery is empty or on Toolbox). */
 #include <string.h>
@@ -64,7 +64,7 @@ static void gal_scene(void *ctx) {
     stimg_draw(&G.img, 0, 0, SCREEN_W, SCREEN_H, 0);
     if (gfx_y1 > 214) {
       gfx_fill_alpha(0, 214, SCREEN_W, 26, 0, 170);
-      gfx_text_center(&np_font_small, SCREEN_W / 2, 231, "Shift fond d'ecran   <- supprimer   Back", 0xFFFF, 256);
+      gfx_text_center(&np_font_small, SCREEN_W / 2, 231, "<- supprimer   Back", 0xFFFF, 256);
     }
     return;
   }
@@ -83,7 +83,6 @@ static void gal_scene(void *ctx) {
     v2_footer("Back retour");
     return;
   }
-  const char *wall = sti_v2_cfg()->wall_image;
   int rows = (V2_FOOT_Y - V2_HEAD_H - 8) / ROW_H;
   for (int i = 0; i < rows; i++) {
     int k = G.top + i;
@@ -95,8 +94,6 @@ static void gal_scene(void *ctx) {
     char name[STI_IMG_NAME_MAX];
     pretty(G.names[k], name, sizeof name);
     gfx_text(&np_font_body, 12, y + 15, name, sel ? p->dark : p->text, 256);
-    if (!strcmp(G.names[k], wall) && sti_v2_cfg()->wallpaper == STI_WALL_IMAGE)
-      gfx_circle(LIST_W - 10, y + ROW_H / 2, 3, sel ? p->dark : p->acc, 256);
   }
   int x = LIST_W + 8, w = SCREEN_W - x - 8, ih = w * 3 / 4, y = V2_HEAD_H + 8;
   if (G.img_ok) {
@@ -113,9 +110,8 @@ static void gal_scene(void *ctx) {
     gfx_text_center(&np_font_small, x + w / 2, y + ih / 2 + 4, "Image illisible", RGB(240, 80, 70), 256);
   }
   gfx_text(&np_font_small, x, y + ih + 38, "OK plein ecran", p->dim, 256);
-  gfx_text(&np_font_small, x, y + ih + 52, "Shift fond d'ecran", p->dim, 256);
-  gfx_text(&np_font_small, x, y + ih + 66, "<- supprimer", p->dim, 256);
-  gfx_text(&np_font_small, x, y + ih + 80, "Toolbox importer", p->dim, 256);
+  gfx_text(&np_font_small, x, y + ih + 52, "<- supprimer", p->dim, 256);
+  gfx_text(&np_font_small, x, y + ih + 66, "Toolbox importer", p->dim, 256);
   v2_footer("Haut/Bas choisir   Back retour");
 }
 
@@ -153,28 +149,11 @@ int sti_v2_gallery(void) {
         dirty = true;
       }
       if (v2_is_ok(p) && G.img_ok) G.full = !G.full, dirty = true;
-      if (p & V2_KB(eadk_key_shift)) {
-        if (G.img_ok) {
-          sti_v2_cfg_t *c = sti_v2_cfg_mut();
-          strcpy(c->wall_image, G.names[G.sel]);
-          c->wallpaper = STI_WALL_IMAGE;
-          sti_v2_save();
-          v2_message("Fond d'ecran", "Cette image est maintenant le fond de l'accueil MZ.", 0);
-          v2_keys_init(&k);
-        }
-        dirty = true;
-      }
       if (p & V2_KB(eadk_key_backspace)) {
         char name[STI_IMG_NAME_MAX], l1[48];
         pretty(G.names[G.sel], name, sizeof name);
         v2_put(v2_put(v2_put(l1, "Supprimer \""), name), "\" de la calculatrice ?");
         if (v2_confirm("Supprimer l'image", l1, "Cette action est definitive.")) {
-          sti_v2_cfg_t *c = sti_v2_cfg_mut();
-          if (!strcmp(c->wall_image, G.names[G.sel])) {
-            c->wall_image[0] = 0;
-            if (c->wallpaper == STI_WALL_IMAGE) c->wallpaper = STI_WALL_GRADIENT;
-            sti_v2_save();
-          }
           if (!np_storage_delete(G.names[G.sel])) v2_message("Echec", "L'image n'a pas pu etre supprimee.", 0);
           G.full = false;
           scan();

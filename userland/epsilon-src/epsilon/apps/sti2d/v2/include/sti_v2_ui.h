@@ -57,9 +57,10 @@ void v2_glyph(int id, int cx, int cy, color_t c);
 void v2_battery(int x, int y, color_t c); /* 22x10 */
 /* The home screen's wallpaper for the current strip (falls back to the gradient). */
 void v2_wallpaper(int rotation_frame);
-void v2_wallpaper_prepare(void);    /* before rendering: decodes the image wallpaper once */
+void v2_wallpaper_prepare(void);    /* nothing to prepare any more (kept for its callers) */
 void v2_wallpaper_invalidate(void); /* the scratch buffer was used by something else */
-void v2_live_restore(void);         /* the animated background chosen last (npbg.set) */
+int sti_v2_chess_frames(void);      /* the Chess wallpaper's frames, and the time of each */
+int sti_v2_chess_frame_ms(void);
 /* System information lines (Control Center > Informations systeme, terminal) */
 int sti_v2_sysinfo(char lines[][44], int max);
 /* A modal message, drawn over a dimmed scene; waits for OK/Back.

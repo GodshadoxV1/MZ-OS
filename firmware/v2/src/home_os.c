@@ -97,7 +97,10 @@ static void home_scene(void *ctx) {
     int a = (int)(256 * NP_CLAMP(st->intro * 1.6f - (float)tiles[t].row * 0.25f, 0.f, 1.f));
     if (a <= 0) continue;
     color_t fill = gfx_mix(gfx_rgb(0x20232c), p->acc, (int)(32 * s));
-    v2_hex(cx, cy, r, fill, a);
+    /* Chess: the tiles are glass, so that the pawn and the hands show through the grid;
+       the selected tile stays nearly opaque. The icons are drawn in full. */
+    int glass = sti_v2_cfg()->wallpaper == STI_WALL_CHESS ? 110 + (int)(120 * s) : 256;
+    v2_hex(cx, cy, r, fill, a * glass / 256);
     color_t g = s > 0.5f ? p->dark : p->text;
 #if STI_USERLAND
     gfx_mask(home_icons[t], 22, 22, cx-11, cy-11, g, a);
@@ -198,7 +201,6 @@ int sti_v2_home(bool returning) {
   }
   for (int t = 0; t < N_TILES; t++) h.s[t] = t == h.sel ? 1.f : 0.f;
   h.minute = -1;
-  if (sti_v2_cfg()->wallpaper == STI_WALL_LIVE) v2_live_restore();
   v2_keys_t keys;
   v2_keys_init(&keys);
   uint32_t last = np_millis();
@@ -238,7 +240,6 @@ int sti_v2_home(bool returning) {
       v2_keys_init(&keys);
       sti_v2_pi_reset();
       rotation_started = np_millis();
-      if (sti_v2_cfg()->wallpaper == STI_WALL_LIVE) v2_live_restore();
       dirty = true;
     }
     /* animation of the selection and of the opening */
@@ -256,16 +257,14 @@ int sti_v2_home(bool returning) {
     sti_datetime_t tm = sti_v2_now();
     int minute = tm.valid ? tm.hour * 60 + tm.minute : -1;
     if (minute != h.minute) h.minute = minute, dirty = true;
-    if (sti_v2_cfg()->wallpaper == STI_WALL_MZ_ROTATION) {
-      int frame = anim ? (int)(((np_millis() - rotation_started) / 80) & 63) : 0;
-      if (frame != h.rotation_frame) {
-        h.rotation_frame = frame;
-        dirty = true;
-      }
-    }
-    bool live = sti_v2_cfg()->wallpaper == STI_WALL_LIVE && live_active() && anim;
-    if (live) {
-      live_frame(now);
+    /* the animated wallpapers: the frame follows the clock, so the video keeps its speed
+       even when a frame takes longer to draw */
+    int wall = sti_v2_cfg()->wallpaper, frame = 0;
+    if (wall == STI_WALL_MZ_ROTATION && anim) frame = (int)(((np_millis() - rotation_started) / 80) & 63);
+    if (wall == STI_WALL_CHESS && anim)
+      frame = (int)(((np_millis() - rotation_started) / (uint32_t)sti_v2_chess_frame_ms()) % (uint32_t)sti_v2_chess_frames());
+    if (frame != h.rotation_frame) {
+      h.rotation_frame = frame;
       dirty = true;
     }
     if (dirty) {
