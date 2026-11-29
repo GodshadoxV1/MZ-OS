@@ -69,6 +69,7 @@ web-install-test:
 	node tests/web_link/install_test.js A
 	node tests/web_link/install_test.js B
 	node tests/web_link/install_test.js A pack
+	node tests/web_link/install_test.js B both
 	node tests/web_link/edge_test.js
 
 messaging-test:
