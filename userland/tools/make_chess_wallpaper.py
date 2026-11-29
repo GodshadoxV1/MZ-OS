@@ -30,8 +30,8 @@ OUT = PROJECT / "firmware" / "v2" / "src" / "chess_wallpaper.inc"
 SCREEN_W, SCREEN_H = 320, 240
 BAND_Y0, BAND_Y1 = 428, 602   # the band of the video with the hands and the pawn
 BLACK = 14                    # darker than this (luminance) is the black background
-STEPS = 64                    # angles of a turn
-TURN_MS = 3200                # one turn of the pawn
+STEPS = 128                   # angles of a turn
+TURN_MS = 8000                # one turn of the pawn (slow)
 
 
 def video_frames(video, tmp, fps=15):
