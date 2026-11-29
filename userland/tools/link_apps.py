@@ -27,16 +27,11 @@ EPSILON = ROOT / "epsilon"
 EADK_SRC = EPSILON / "eadk" / "src"
 SECTOR = 0x10000  # Config::ExternalAppsSectorUnit (all three models)
 
-# Config::TrampolineOrigin (the bootloader's table in internal flash) and the
-# CPU of each model (shared/ion/src/device/include/<model>/config/board.h,
-# haussmann/src/configs/<model>.mak)
+# The CPU of each model (haussmann/src/configs/<model>.mak)
 MODELS = {
-    "n0110": {"trampoline": 0x0020E000,
-              "cpu": ["-mcpu=cortex-m7", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv5-sp-d16"]},
-    "n0115": {"trampoline": 0x0020E000,
-              "cpu": ["-mcpu=cortex-m7", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv5-sp-d16"]},
-    "n0120": {"trampoline": 0x0807FC00,
-              "cpu": ["-mcpu=cortex-m7", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv5-d16"]},
+    "n0110": {"cpu": ["-mcpu=cortex-m7", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv5-sp-d16"]},
+    "n0115": {"cpu": ["-mcpu=cortex-m7", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv5-sp-d16"]},
+    "n0120": {"cpu": ["-mcpu=cortex-m7", "-mthumb", "-mfloat-abi=hard", "-mfpu=fpv5-d16"]},
 }
 
 
@@ -104,9 +99,19 @@ def area(userland_elf):
             (sym["_external_apps_RAM_start"] + 7) & ~7, sym["_external_apps_RAM_end"])
 
 
+def trampoline(userland_elf):
+    """The userland's table of functions for apps: EADK's trampoline.cpp calls entry 0 for
+    eadk_display_draw_string. It is the third word of the userland's InitialisationVector
+    (shared/ion/src/device/userland/boot/isr.cpp: stack, reset, Ion::Display::drawString).
+    Not Config::TrampolineOrigin, the bootloader's table: its entry 0 is Suspend, so every
+    app that draws text reset the calculator."""
+    return symbols(userland_elf)["InitialisationVector"] + 8
+
+
 def link(model, userland_elf, apps, out_bin=None, log=print):
     cfg = MODELS[model]
     area_start, area_end, ram_start, ram_end = area(userland_elf)
+    table = trampoline(userland_elf)
     image = bytearray()
     placed = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -116,7 +121,7 @@ def link(model, userland_elf, apps, out_bin=None, log=print):
             address = area_start + len(image)
             ld_path = os.path.join(tmp, "app.ld")
             Path(ld_path).write_text(linker_script(address, area_end - address, ram_start,
-                                                   ram_end - ram_start, cfg["trampoline"]))
+                                                   ram_end - ram_start, table))
             elf = os.path.join(tmp, "app.elf")
             binary = os.path.join(tmp, "app.bin")
             run(["arm-none-eabi-gcc", *cfg["cpu"], "-nostartfiles", "-nostdlib",
