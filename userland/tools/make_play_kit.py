@@ -11,7 +11,9 @@ Changes made to that kit:
   name.o  the app's name on the calculator: "MZ Play" (was "STI2D-Play")
   base.o  the launcher's title "MZ Play" and its "STI2D" theme named "MZ"; no Credits
           card in the carousel (4 cards instead of 5, see remove_credits_card). NumPlay's
-          author, source and version stay in Parametres > Manage games (GPLv3).
+          author, source and version stay in Parametres > Manage games (GPLv3). Its
+          settings and favourites go to mzplay.py: MZ keeps its own in sti2dplay.py
+          (both wrote sti2dplay.py, each erasing the other's favourites).
 
 Output, read by web/assets/js/installer.js:
   web/installer/n0120/play/play.json     linker script pieces, link options, games
@@ -126,7 +128,12 @@ def main():
     base, n_title = replace_cstring(base, b"STI2D-Play", b"MZ Play")
     base, n_theme = replace_cstring(base, b"STI2D", b"MZ")
     base, n_text = rewrite_inside(base, b"Installed next to STI2D-Play.", b"Installed next to MZ Play.")
-    assert (n_title, n_theme, n_text) == (1, 1, 1), (n_title, n_theme, n_text)
+    # the pack's own save file (theme, card, favourites), apart from MZ's sti2dplay.py
+    base, n_save = replace_cstring(base, b"sti2dplay.py", b"mzplay.py")
+    base, n_head = rewrite_inside(base, b"# STI2D-Play : sauvegarde", b"# MZ Play : sauvegarde")
+    base, n_foot = rewrite_inside(base, b"script sti2dplay.py", b"script mzplay.py")
+    assert (n_title, n_theme, n_text, n_save, n_head, n_foot) == (1, 1, 1, 1, 1, 1), \
+        (n_title, n_theme, n_text, n_save, n_head, n_foot)
     files["base.o"] = remove_credits_card(base)
 
     OUT.mkdir(parents=True, exist_ok=True)
