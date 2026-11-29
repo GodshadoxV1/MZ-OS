@@ -167,7 +167,14 @@ static int runOnce(sti_ul_request_t* request) {
   uint8_t* arena = reinterpret_cast<uint8_t*>(&_external_apps_RAM_start);
   uint32_t size = &_external_apps_RAM_end - &_external_apps_RAM_start;
   s_lastActivity = Ion::Timing::millis();
+  /* A cable already plugged must be reachable now: after a DFU session (the
+   * installer, my.numworks.com) the USB stack leaves the peripheral
+   * soft-disconnected, and booting with the cable in gives no USBPlug event.
+   * enable() only clears the soft-disconnect bit, so it is safe to repeat. */
   s_usbEnabled = Ion::USB::isPlugged();
+  if (s_usbEnabled) {
+    Ion::USB::enable();
+  }
   request->kind = STI_UL_NONE;
   Ion::CircuitBreaker::lock();
   s_inShell = true;

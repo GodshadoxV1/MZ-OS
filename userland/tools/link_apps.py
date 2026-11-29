@@ -63,19 +63,24 @@ def build_eadk(tmp, cpu):
                        ("svc.cpp", ["-std=c++20", "-fno-exceptions", "-fno-rtti"]),
                        ("trampoline.cpp", ["-std=c++20", "-fno-exceptions", "-fno-rtti"])):
         obj = os.path.join(tmp, src + ".o")
+        # -fno-tree-loop-distribute-patterns: recent GCC turns the copy loops of _start into
+        # memcpy/memset calls, which no app provides (undefined reference at link time).
         run(["arm-none-eabi-gcc", *cpu, "-Os", "-DPLATFORM_DEVICE=1", "-ffunction-sections",
-             "-fdata-sections", *extra, *inc, "-c", str(EADK_SRC / src), "-o", obj])
+             "-fdata-sections", "-fno-tree-loop-distribute-patterns", *extra, *inc,
+             "-c", str(EADK_SRC / src), "-o", obj])
         objs.append(obj)
+    # platform.c's _sbrk sets errno, i.e. calls newlib's __errno, that apps using malloc
+    # without the rest of newlib do not carry: a weak one, an app's own still wins.
+    stub = os.path.join(tmp, "errno.c")
+    Path(stub).write_text("__attribute__((weak)) int *__errno(void) { static int e; return &e; }\n")
+    run(["arm-none-eabi-gcc", *cpu, "-Os", "-ffunction-sections", "-c", stub, "-o", stub + ".o"])
+    objs.append(stub + ".o")
     return objs
 
 
-def linker_script(flash_start, flash_length, ram_start, ram_length, trampoline):
+def linker_template():
+    """EADK's linker.ld, its {{ placeholders }} kept (the browser installer fills them too)."""
     ld = (EADK_SRC / "linker.ld").read_text()
-    ld = (ld.replace("{{ flashStart }}", hex(flash_start))
-            .replace("{{ flashLength }}", hex(flash_length))
-            .replace("{{ ramStart }}", hex(ram_start))
-            .replace("{{ ramLength }}", hex(ram_length))
-            .replace("{{ trampolineStart }}", hex(trampoline)))
     # The app size stored in the header must cover the .data initial values
     # stored in flash after .rodata, otherwise the next app could overlap them.
     ld = ld.replace("    _eadk_app_end = .;\n", "")
@@ -83,6 +88,14 @@ def linker_script(flash_start, flash_length, ram_start, ram_length, trampoline):
            "_eadk_external_data_start = _eadk_app_end;\n"
            "_eadk_external_data_size = 0;\n")
     return ld
+
+
+def linker_script(flash_start, flash_length, ram_start, ram_length, trampoline):
+    return (linker_template().replace("{{ flashStart }}", hex(flash_start))
+            .replace("{{ flashLength }}", hex(flash_length))
+            .replace("{{ ramStart }}", hex(ram_start))
+            .replace("{{ ramLength }}", hex(ram_length))
+            .replace("{{ trampolineStart }}", hex(trampoline)))
 
 
 def area(userland_elf):
@@ -107,7 +120,7 @@ def link(model, userland_elf, apps, out_bin=None, log=print):
             elf = os.path.join(tmp, "app.elf")
             binary = os.path.join(tmp, "app.bin")
             run(["arm-none-eabi-gcc", *cfg["cpu"], "-nostartfiles", "-nostdlib",
-                 "-T", ld_path, "-Wl,--gc-sections", "-Wl,-e,_start",
+                 "-T", ld_path, "-Wl,--gc-sections", "-Wl,-e,_start", "-Wl,--allow-multiple-definition",
                  str(app), *eadk, "-lgcc", "-o", elf])
             run(["arm-none-eabi-objcopy", "-O", "binary", elf, binary])
             data = Path(binary).read_bytes()

@@ -35,6 +35,47 @@ sys.path.insert(0, str(USERLAND / "tools"))
 import link_apps  # noqa: E402
 
 PYTHON = sys.executable
+
+# PyUSB needs libusb. On Windows it is usually not installed: the pip package
+# "libusb-package" ships the DLL, its folder is added to PATH for dfu.py.
+try:
+    import libusb_package  # noqa: E402
+    _lib = libusb_package.get_library_path()
+    if _lib:
+        os.environ["PATH"] = str(Path(_lib).parent) + os.pathsep + os.environ.get("PATH", "")
+except Exception:
+    pass
+
+LAST_USB_ERROR = None
+LAST_USB_DETAIL = None
+
+
+def explain_usb_error(out):
+    """A sentence for the page from dfu.py's output when no calculator was read."""
+    if "No backend available" in out or "NoBackendError" in out:
+        return ("libusb est introuvable sur ce PC : la calculatrice ne peut pas être détectée. "
+                "Installe-le avec : py -3 -m pip install libusb-package  puis relance « Ouvrir le site MZ.bat ».")
+    if "No module named 'usb'" in out:
+        return "PyUSB est introuvable. Installe-le avec : py -3 -m pip install pyusb libusb-package"
+    if "Multiple DFU devices" in out:
+        return "Plusieurs calculatrices sont branchées : n’en laisse qu’une."
+    if "Access denied" in out or "LIBUSB_ERROR_ACCESS" in out or "Errno 13" in out:
+        return ("Accès USB refusé : ferme my.numworks.com et les autres onglets ou logiciels connectés "
+                "à la calculatrice, puis rebranche-la.")
+    if "Operation not supported" in out or "LIBUSB_ERROR_NOT_SUPPORTED" in out or "Entity not found" in out:
+        return ("Windows n’a pas associé le pilote WinUSB à la calculatrice. Débranche-la, rebranche-la "
+                "sur un autre port USB, ou installe le pilote NumWorks (my.numworks.com).")
+    if "Unknown model" in out or "Unhandled state" in out:
+        return "La calculatrice répond mais n’est pas sur le logiciel officiel : appuie sur Reset puis réessaie."
+    if "timed out" in out.lower():
+        return "La calculatrice ne répond pas par USB : débranche-la et rebranche-la."
+    if "No DFU device found" in out:
+        return ("Aucune calculatrice vue par USB. Elle doit afficher « La calculatrice est connectée » : "
+                "si elle est sur l’accueil MZ, débranche et rebranche le câble, ou appuie sur Reset au dos. "
+                "Essaie un autre câble (certains ne font que charger) et un autre port USB.")
+    return None
+
+
 DFU_UTIL = shutil.which("dfu-util") or "dfu-util"
 SLOT = {"A": 0x90000000, "B": 0x90400000}
 KERNEL_HEADER = 8          # Config::SignedPayloadLength: the kernel header follows
@@ -47,10 +88,23 @@ def run(cmd, timeout=600, cwd=EPSILON):
 
 
 def dfu_query(flag):
-    code, out = run([PYTHON, str(DFU_PY), flag], timeout=30)
+    global LAST_USB_ERROR, LAST_USB_DETAIL
+    try:
+        code, out = run([PYTHON, str(DFU_PY), flag], timeout=30)
+    except subprocess.TimeoutExpired:
+        LAST_USB_ERROR = explain_usb_error("timed out")
+        LAST_USB_DETAIL = "dfu.py n’a pas répondu en 30 s."
+        return None
+    except OSError as error:
+        LAST_USB_ERROR = f"Impossible de lancer Python pour l’USB : {error}"
+        LAST_USB_DETAIL = str(error)
+        return None
     lines = [l.strip() for l in out.strip().splitlines() if l.strip()]
     if code != 0 or not lines or "Error" in out:
+        LAST_USB_ERROR = explain_usb_error(out)
+        LAST_USB_DETAIL = (lines[-1] if lines else f"dfu.py a renvoyé le code {code}.")
         return None
+    LAST_USB_ERROR = LAST_USB_DETAIL = None
     return lines[-1]
 
 
@@ -104,7 +158,7 @@ def firmware_info(dfu, slot):
 def status():
     model = dfu_query("--model")
     if model is None:
-        return {"connected": False}
+        return {"connected": False, "usbError": LAST_USB_ERROR, "usbDetail": LAST_USB_DETAIL}
     inactive = dfu_query("--inactive_slot")
     active = {"A": "B", "B": "A"}.get(inactive)
     info = {"connected": True, "model": model, "inactiveSlot": inactive, "activeSlot": active,

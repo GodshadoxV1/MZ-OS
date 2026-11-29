@@ -13,9 +13,20 @@ Sur Windows, extrais le ZIP puis double-clique sur **Ouvrir le site MZ.bat**. Py
 Dans l’installateur, **Fond à installer** propose le fond « Touché du bout des doigts », le **logo MZ tournant sur fond noir** et l’import d’une image `#STIMG1` au format `.py`. L’accueil conserve ses onze tuiles hexagonales. Sur la calculatrice, le centre de contrôle permet de choisir **Installation** pour l’image ou **MZ rotation** pour le logo. Désactiver les animations immobilise le logo.
 
 1. Ouvre `Accueil-MZ.png` pour voir l’accueil testé sur ordinateur.
-2. Sur Windows, extrais le ZIP puis double-clique sur **Ouvrir le site MZ.bat**. Dans l’onglet qui vient de s’ouvrir, choisis **Installation → N0120 → Ouvrir l’installateur MZ**. Ce PC utilise le SDK du projet. Sur un autre PC, il faut Python 3, PyUSB, libusb et dfu-util. La préparation des jeux utilise aussi GNU Arm Embedded (GCC et binutils).
-3. Vérifie **N0120** au dos de la calculatrice et **26.3.0** dans les paramètres. Sauvegarde tes scripts et données avant tout transfert. Branche la calculatrice par USB sur le logiciel officiel et ferme les autres pages connectées à la calculatrice.
-4. Si l’installateur te demande la version, recopie celle affichée dans **Paramètres → À propos**. Coche les jeux et applications voulus, choisis ton fond, puis clique sur **Installer MZ avec ma sélection**. Pour installer uniquement le système et le fond, décoche toutes les applications et clique sur **Installer MZ seul**. Attends la fin du transfert avant de débrancher le câble.
+2. Sur Windows, extrais le ZIP **en entier**, puis double-clique sur **Ouvrir le site MZ.bat**. Dans l’onglet qui s’ouvre (Chrome ou Edge), choisis **Installation → N0120 → Ouvrir l’installateur MZ**. Sur macOS et Linux, lance **start-server.sh** puis ouvre `http://127.0.0.1:8000/web/installer.html`.
+3. Vérifie **N0120** au dos de la calculatrice et **26.3.0** dans **Paramètres → À propos**. Sauvegarde tes scripts et données avant tout transfert.
+4. Branche la calculatrice : elle doit afficher « La calculatrice est connectée ». Si elle est sur l’accueil MZ, appuie d’abord sur **Reset** au dos. Ferme my.numworks.com et les autres pages connectées à la calculatrice.
+5. Clique sur **Connecter la calculatrice** et choisis-la dans la fenêtre du navigateur.
+6. Choisis comment installer les jeux :
+   - **Choisir mes jeux** : coche les jeux et applications de la bibliothèque ; chacun s’installe comme une app séparée.
+   - **Pack MZ Play** : une seule app, MZ Play, qui regroupe les jeux cochés derrière son lanceur (35 jeux au choix).
+7. Choisis ton fond, puis clique sur **Installer MZ**. Laisse tout décoché pour installer MZ seul. Attends la fin du transfert avant de débrancher le câble.
+
+L’installateur du navigateur parle à la calculatrice par WebUSB et prépare les jeux dans la page (GNU ld en WebAssembly) : il n’a besoin ni de libusb, ni de dfu-util, ni de GNU Arm. L’ancien installateur Python (`userland/installer/server.py`) reste disponible ; il demande Python 3, PyUSB, libusb, dfu-util et GNU Arm Embedded pour les jeux.
+
+MZ Play est STI2D-Play renommé : ses jeux viennent du kit compilé de l’installateur STI2D-OS V2 (`userland/tools/make_play_kit.py`) ; son écran de crédits et la mention GPLv3 de NumPlay sont conservés.
+
+L’espace des apps de MZ fait 2,31 Mo par emplacement : les plus gros jeux (FNAF World, GTA, Happy Wheels, Super Mario 64) n’y rentrent pas.
 
 Les fichiers pour les deux emplacements se trouvent dans `userland/firmware/n0120`. La base Epsilon de l’archive correspond à la révision `ea4d93bac83ccdf2ab7bc562e994408f3be11d60`, avec la version de compilation ciblée 26.3.0. Les essais sur ordinateur vérifient la navigation. Le fonctionnement complet sur une N0120 physique reste à confirmer.
 

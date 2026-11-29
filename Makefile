@@ -9,6 +9,8 @@
 #   make emu-test     the ARM builds run in the project's Cortex-M7 emulator (Unicorn)
 #   make portal       web manifests and covers rebuilt from library/, JavaScript syntax check
 #   make bundle-test  resources, manifests, links, portal and releases checked
+#   make web-kit      kit of the browser installer (web/installer/n0120) from the userland build
+#   make web-install-test  browser installer on a simulated N0120, compared with the Python installer
 #   make test         host-test + arm-check + stimg cross-check + bundle-test (+ emu-test if Unicorn is there)
 #   make serve        the portal on http://localhost:8000/web/ (and the phone address)
 #
@@ -25,7 +27,7 @@ FW = firmware/sti2d-play-source-v1
 V2 = firmware/v2
 MODELS = n0110 n0115 n0120
 
-.PHONY: firmware $(MODELS) host-test arm-check emu-test portal bundle-test stimg-check messaging-test test serve clean
+.PHONY: firmware $(MODELS) host-test arm-check emu-test portal bundle-test stimg-check messaging-test web-kit play-kit web-install-test test serve clean
 
 firmware: $(MODELS)
 
@@ -55,6 +57,19 @@ portal:
 	$(PY) scripts/rebuild_manifests.py
 	for f in web/assets/js/*.js web/sw.js; do node --check $$f || exit 1; done
 	@echo "portail : manifestes, couvertures et syntaxe JavaScript OK"
+
+web-kit:
+	$(PY) userland/tools/make_web_kit.py n0120
+
+# MZ Play's pack kit, from the STI2D-OS V2 installer (STI2D_OS_V2=path/to/Installer-STI2D-OS-V2.html)
+play-kit:
+	$(PY) userland/tools/make_play_kit.py $(STI2D_OS_V2)
+
+web-install-test:
+	node tests/web_link/install_test.js A
+	node tests/web_link/install_test.js B
+	node tests/web_link/install_test.js A pack
+	node tests/web_link/edge_test.js
 
 messaging-test:
 	$(PY) -m unittest discover -s messaging/tests -v

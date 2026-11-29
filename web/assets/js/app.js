@@ -1233,6 +1233,9 @@
 
   /* ---------------------------------------------------------------- device */
   var usb = { device: null, error: "" };
+  /* the NumWorks software (0xa291) and the recovery / bootloader modes, as dfu.py */
+  var USB_IDS = [{ vendorId: 0x0483, productId: 0xa291 }, { vendorId: 0x0483, productId: 0xa51a }, { vendorId: 0x0483, productId: 0xdf11 }];
+  function isCalculator(x) { return USB_IDS.some(function (f) { return x.vendorId === f.vendorId && x.productId === f.productId; }); }
   function modelFromDevice(d) {
     if (!d) return "";
     var m = "n0" + d.deviceVersionMajor.toString(16) + d.deviceVersionMinor.toString(16) + d.deviceVersionSubminor.toString(16);
@@ -1274,7 +1277,7 @@
   function usbDetect() {
     if (!navigator.usb) return;
     usb.error = "";
-    navigator.usb.requestDevice({ filters: [{ vendorId: 0x0483, productId: 0xa291 }] }).then(function (d) {
+    navigator.usb.requestDevice({ filters: USB_IDS }).then(function (d) {
       usb.device = d;
       var m = modelFromDevice(d);
       if (m) {
@@ -1282,11 +1285,12 @@
         savePrefs();
         toast("Calculatrice " + MODELS[m].name + " détectée.");
       } else {
-        usb.error = "Calculatrice détectée, mais son modèle n'a pas pu être lu.";
+        usb.error = d.productId === 0xa291 ? "Calculatrice détectée, mais son modèle n'a pas pu être lu."
+          : "Calculatrice détectée en mode secours : appuie sur Reset au dos pour revenir au logiciel officiel.";
       }
       render();
     }).catch(function (e) {
-      if (e && e.name === "NotFoundError") usb.error = "Aucune calculatrice choisie. Vérifie le câble (certains ne font que charger) et que la calculatrice est allumée.";
+      if (e && e.name === "NotFoundError") usb.error = "Aucune calculatrice choisie. Vérifie le câble (certains ne font que charger), que la calculatrice affiche « La calculatrice est connectée » et ferme l’installateur MZ ou my.numworks.com s’ils sont ouverts. Si elle est sur l’accueil MZ, débranche puis rebranche le câble.";
       else if (e && e.name === "SecurityError") usb.error = "Le navigateur a refusé l'accès USB (page non sécurisée ou politique du navigateur).";
       else usb.error = "Détection impossible : " + (e && e.message ? e.message : "erreur inconnue") + ".";
       render();
@@ -1307,10 +1311,11 @@
           ? '<div class="note">' + icon("info") + '<span>Aucun firmware MZ disponible pour ' + MODELS[m].name + '.</span></div>'
           : '<section class="card"><div class="card-head"><h3>MZ-OS pour N0120</h3><span class="badge ok">Epsilon 26.3.0</span></div>' +
             '<p class="muted small">L’accueil MZ donne accès aux douze applications NumWorks, dont Calculs, Grapheur, Python et Paramètres, ainsi qu’aux jeux que tu choisis.</p>' +
-            '<ol class="steps"><li><span><a href="https://github.com/GodshadoxV1/MZ-OS/archive/refs/heads/main.zip">Télécharge le projet MZ</a> et extrais le ZIP.</span></li>' +
-            '<li><span>Sur Windows, lance <strong>Ouvrir le site MZ.bat</strong> depuis le dossier extrait et utilise l’onglet qui s’ouvre. Sur macOS ou Linux, lance <code>python3 userland/installer/server.py</code>.</span></li>' +
-            '<li><span>Vérifie la version 26.3.0 dans Paramètres, sauvegarde tes données, puis branche la N0120. Ouvre l’installateur local, choisis tes jeux et clique sur <strong>Installer MZ</strong>.</span></li></ol>' +
-            '<div class="page-actions"><a class="btn btn-primary" href="' + (document.documentElement.hasAttribute("data-local-installer") ? "/install" : "http://127.0.0.1:8766/install") + '">Ouvrir l’installateur MZ</a></div>' +
+            '<ol class="steps"><li><span>Sur la NumWorks, vérifie la version 26.3.0 dans Paramètres → À propos et sauvegarde tes scripts.</span></li>' +
+            '<li><span>Branche la N0120 : elle doit afficher « La calculatrice est connectée ». Si elle est sur MZ, appuie d’abord sur Reset au dos.</span></li>' +
+            '<li><span>Ouvre l’installateur dans <strong>Chrome ou Edge</strong>, clique sur <strong>Connecter la calculatrice</strong>, choisis tes jeux puis <strong>Installer MZ</strong>. Rien à installer sur l’ordinateur.</span></li></ol>' +
+            '<div class="page-actions"><a class="btn btn-primary" href="installer.html">Ouvrir l’installateur MZ</a>' +
+            '<a class="btn" href="' + (document.documentElement.hasAttribute("data-local-installer") ? "/install" : "http://127.0.0.1:8766/install") + '">Installateur Python (dfu-util)</a></div>' +
             '<p class="faint small">Fichiers DFU pour N0120 · <a download href="../userland/firmware/n0120/mz.A.dfu">Slot A</a> · <a download href="../userland/firmware/n0120/mz.B.dfu">Slot B</a></p></section>') +
       '<div class="note section' + (isIOS ? " warn" : "") + '">' + icon(isIOS ? "alert" : "info") + "<span><strong style=\"color:var(--text)\">iPhone et iPad :</strong> aucun navigateur iOS ne peut transférer une app vers la calculatrice (pas de WebUSB). Télécharge les fichiers ici, puis installe-les depuis un ordinateur.</span></div>" +
       '<div class="note section">' + icon("info") + "<span>Installer des apps efface les fichiers de la calculatrice sauf les scripts Python, et remplace les apps installées avant : ajoute ensemble toutes celles que tu veux garder. Les réglages de MZ-OS (<code>sti2dos.py</code>) sont conservés ; le code PIN (<code>sti2dos.pin</code>) est effacé.</span></div>"
@@ -1647,7 +1652,7 @@
     });
     if (navigator.usb && navigator.usb.getDevices) {
       navigator.usb.getDevices().then(function (ds) {
-        var d = ds.filter(function (x) { return x.vendorId === 0x0483 && x.productId === 0xa291; })[0];
+        var d = ds.filter(isCalculator)[0];
         if (d) usb.device = d;
       }).catch(function () {});
       navigator.usb.addEventListener && navigator.usb.addEventListener("disconnect", function (ev) {

@@ -33,12 +33,15 @@ def allowed(path):
         return parts[2].lower().endswith('.nwa')
     if parts[:3] == ['userland', 'firmware', 'n0120'] and len(parts) == 4:
         return parts[3] in ('mz.A.dfu', 'mz.B.dfu')
+    # GNU ld and objcopy as WebAssembly: the browser installer links the chosen apps
+    if parts[:4] == ['firmware', 'sti2d-play-source-v1', 'customize', 'ld'] and len(parts) == 5:
+        return parts[4] in ('ld.js', 'ld.wasm', 'objcopy.js', 'objcopy.wasm')
     return False
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map)
-    extensions_map.update({'.webmanifest': 'application/manifest+json', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.nwa': 'application/octet-stream', '.dfu': 'application/octet-stream', '.py': 'application/octet-stream'})
+    extensions_map.update({'.webmanifest': 'application/manifest+json', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.nwa': 'application/octet-stream', '.dfu': 'application/octet-stream', '.wasm': 'application/wasm', '.py': 'application/octet-stream'})
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
