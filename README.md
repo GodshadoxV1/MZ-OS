@@ -16,9 +16,15 @@ Dans l’installateur, **Fond à installer** propose le fond « Touché du bout 
 2. Sur Windows, extrais le ZIP **en entier**, puis double-clique sur **Ouvrir le site MZ.bat**. Dans l’onglet qui s’ouvre (Chrome ou Edge), choisis **Installation → N0120 → Ouvrir l’installateur MZ**. Sur macOS et Linux, lance **start-server.sh** puis ouvre `http://127.0.0.1:8000/web/installer.html`.
 3. Vérifie **N0120** au dos de la calculatrice et **26.3.0** dans **Paramètres → À propos**. Sauvegarde tes scripts et données avant tout transfert.
 4. Branche la calculatrice : elle doit afficher « La calculatrice est connectée ». Si elle est sur l’accueil MZ, appuie d’abord sur **Reset** au dos. Ferme my.numworks.com et les autres pages connectées à la calculatrice.
-5. Clique sur **Connecter la calculatrice**, choisis-la dans la fenêtre du navigateur, coche les jeux et applications voulus, choisis ton fond, puis clique sur **Installer MZ avec ma sélection** (ou **Installer MZ seul**). Attends la fin du transfert avant de débrancher le câble.
+5. Clique sur **Connecter la calculatrice** et choisis-la dans la fenêtre du navigateur.
+6. Choisis comment installer les jeux :
+   - **Choisir mes jeux** : coche les jeux et applications de la bibliothèque ; chacun s’installe comme une app séparée.
+   - **Pack MZ Play** : une seule app, MZ Play, qui regroupe les jeux cochés derrière son lanceur (35 jeux au choix).
+7. Choisis ton fond, puis clique sur **Installer MZ**. Laisse tout décoché pour installer MZ seul. Attends la fin du transfert avant de débrancher le câble.
 
 L’installateur du navigateur parle à la calculatrice par WebUSB et prépare les jeux dans la page (GNU ld en WebAssembly) : il n’a besoin ni de libusb, ni de dfu-util, ni de GNU Arm. L’ancien installateur Python (`userland/installer/server.py`) reste disponible ; il demande Python 3, PyUSB, libusb, dfu-util et GNU Arm Embedded pour les jeux.
+
+MZ Play est STI2D-Play renommé : ses jeux viennent du kit compilé de l’installateur STI2D-OS V2 (`userland/tools/make_play_kit.py`) ; son écran de crédits et la mention GPLv3 de NumPlay sont conservés.
 
 L’espace des apps de MZ fait 2,31 Mo par emplacement : les plus gros jeux (FNAF World, GTA, Happy Wheels, Super Mario 64) n’y rentrent pas.
 
