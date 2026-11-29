@@ -17,9 +17,9 @@ Dans l’installateur, **Fond à installer** propose **Chess** (par défaut : de
 3. Vérifie **N0120** au dos de la calculatrice et **26.3.0** dans **Paramètres → À propos**. Sauvegarde tes scripts et données avant tout transfert.
 4. Branche la calculatrice : elle doit afficher « La calculatrice est connectée ». Si elle est sur l’accueil MZ, appuie d’abord sur **Reset** au dos. Ferme my.numworks.com et les autres pages connectées à la calculatrice.
 5. Clique sur **Connecter la calculatrice** et choisis-la dans la fenêtre du navigateur.
-6. Choisis comment installer les jeux :
-   - **Choisir mes jeux** : coche les jeux et applications de la bibliothèque ; chacun s’installe comme une app séparée.
-   - **Pack MZ Play** : une seule app, MZ Play, qui regroupe les jeux cochés derrière son lanceur (35 jeux au choix).
+6. Coche tes jeux, dans un onglet ou les deux (ils s’installent ensemble) :
+   - **Jeux dans le menu** : chaque jeu coché s’installe à part ; il apparaît dans les onglets **Jeux** et **Favoris** (Shift sur un jeu) de l’accueil MZ et dans le carrousel MZ Play (double π).
+   - **Pack MZ Play (option)** : une app MZ Play qui regroupe les jeux cochés derrière son lanceur (35 jeux au choix). Ces jeux et leurs favoris restent dans l’app.
 7. Choisis ton fond, puis clique sur **Installer MZ**. Laisse tout décoché pour installer MZ seul. Attends la fin du transfert avant de débrancher le câble.
 
 L’installateur du navigateur parle à la calculatrice par WebUSB et prépare les jeux dans la page (GNU ld en WebAssembly) : il n’a besoin ni de libusb, ni de dfu-util, ni de GNU Arm. L’ancien installateur Python (`userland/installer/server.py`) reste disponible ; il demande Python 3, PyUSB, libusb, dfu-util et GNU Arm Embedded pour les jeux.
