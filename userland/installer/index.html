@@ -363,6 +363,19 @@ function renderCalc(c) {
     info.classList.add("hidden");
     note.textContent = c.usbError || "Branche la calculatrice en USB : elle doit afficher « La calculatrice est connectée ». Ferme my.numworks.com dans les autres onglets.";
     if (c.usbError) note.className = "note bad";
+    if (c.usbDetail) {
+      const detail = document.createElement("details");
+      const summary = document.createElement("summary");
+      const pre = document.createElement("pre");
+      summary.textContent = "Détail technique";
+      pre.textContent = c.usbDetail;
+      pre.style.whiteSpace = "pre-wrap";
+      pre.style.fontSize = "12px";
+      detail.open = usbDetailOpen;
+      detail.addEventListener("toggle", () => { usbDetailOpen = detail.open; });
+      detail.append(summary, pre);
+      note.append(detail);
+    }
     updateButton();
     return;
   }
@@ -397,6 +410,7 @@ function renderCalc(c) {
 }
 
 let refreshPending = false;
+let usbDetailOpen = false;
 async function refresh() {
   if (busy || refreshPending) return;
   refreshPending = true;

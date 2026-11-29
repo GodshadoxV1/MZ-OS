@@ -47,6 +47,7 @@ except Exception:
     pass
 
 LAST_USB_ERROR = None
+LAST_USB_DETAIL = None
 
 
 def explain_usb_error(out):
@@ -68,7 +69,13 @@ def explain_usb_error(out):
         return "La calculatrice répond mais n’est pas sur le logiciel officiel : appuie sur Reset puis réessaie."
     if "timed out" in out.lower():
         return "La calculatrice ne répond pas par USB : débranche-la et rebranche-la."
+    if "No DFU device found" in out:
+        return ("Aucune calculatrice vue par USB. Elle doit afficher « La calculatrice est connectée » : "
+                "si elle est sur l’accueil MZ, débranche et rebranche le câble, ou appuie sur Reset au dos. "
+                "Essaie un autre câble (certains ne font que charger) et un autre port USB.")
     return None
+
+
 DFU_UTIL = shutil.which("dfu-util") or "dfu-util"
 SLOT = {"A": 0x90000000, "B": 0x90400000}
 KERNEL_HEADER = 8          # Config::SignedPayloadLength: the kernel header follows
@@ -81,20 +88,23 @@ def run(cmd, timeout=600, cwd=EPSILON):
 
 
 def dfu_query(flag):
-    global LAST_USB_ERROR
+    global LAST_USB_ERROR, LAST_USB_DETAIL
     try:
         code, out = run([PYTHON, str(DFU_PY), flag], timeout=30)
     except subprocess.TimeoutExpired:
         LAST_USB_ERROR = explain_usb_error("timed out")
+        LAST_USB_DETAIL = "dfu.py n’a pas répondu en 30 s."
         return None
     except OSError as error:
         LAST_USB_ERROR = f"Impossible de lancer Python pour l’USB : {error}"
+        LAST_USB_DETAIL = str(error)
         return None
     lines = [l.strip() for l in out.strip().splitlines() if l.strip()]
     if code != 0 or not lines or "Error" in out:
         LAST_USB_ERROR = explain_usb_error(out)
+        LAST_USB_DETAIL = (lines[-1] if lines else f"dfu.py a renvoyé le code {code}.")
         return None
-    LAST_USB_ERROR = None
+    LAST_USB_ERROR = LAST_USB_DETAIL = None
     return lines[-1]
 
 
@@ -148,7 +158,7 @@ def firmware_info(dfu, slot):
 def status():
     model = dfu_query("--model")
     if model is None:
-        return {"connected": False, "usbError": LAST_USB_ERROR}
+        return {"connected": False, "usbError": LAST_USB_ERROR, "usbDetail": LAST_USB_DETAIL}
     inactive = dfu_query("--inactive_slot")
     active = {"A": "B", "B": "A"}.get(inactive)
     info = {"connected": True, "model": model, "inactiveSlot": inactive, "activeSlot": active,
