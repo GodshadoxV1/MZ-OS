@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """The "Chess" animated wallpaper of MZ, from a video (firmware/v2/assets/chess.mp4).
 
-The video is portrait (576x1024): two hands, still, on black, and a pawn turning between
-them. Its band with the hands and the pawn is kept at the screen's width, with its
-proportions (320 x 97), in the middle of the screen. The hands are stored once; the
-pawn's box, for each frame (15 per second, as long as the video). Everything shares one
-palette of 255 colours (index 0 is black, not stored).
+The video is portrait (576x1024): two hands, still, on black, and a pawn between them. Its
+band with the hands and the pawn is kept at the screen's width, with its proportions
+(320 x 97), in the middle of the screen. The hands are stored once, without the pawn. The
+pawn is stored once too, upright (the video's first frame), at twice the screen's resolution:
+the calculator turns it on itself, without end (firmware/v2/src/gfx_adapt.c, draw_chess), so
+the animation costs a few kilobytes instead of a copy of every frame.
 
-A row is stored as spans of non-black pixels: [number of spans] then for each span
-[x (2 bytes)] [length (1 byte)] [colour indices]. Each row's offset is in a table.
+The hands' rows are stored as spans of non-black pixels: [number of spans] then for each span
+[x (2 bytes)] [length (1 byte)] [colour indices]. The pawn is a plain grid of colour indices
+(0: nothing). One palette of 255 colours (index 0 is black) for both.
 
-Output: firmware/v2/src/chess_wallpaper.inc (and, with --preview DIR, a GIF of the
-320x240 result).
+Output: firmware/v2/src/chess_wallpaper.inc (and, with --preview DIR, a GIF of the 320x240
+result as the calculator draws it).
 
   python3 userland/tools/make_chess_wallpaper.py [video] [--preview DIR]
 """
 import argparse
+import math
 import subprocess
 import tempfile
 from pathlib import Path
@@ -26,19 +29,19 @@ PROJECT = Path(__file__).resolve().parents[2]
 OUT = PROJECT / "firmware" / "v2" / "src" / "chess_wallpaper.inc"
 SCREEN_W, SCREEN_H = 320, 240
 BAND_Y0, BAND_Y1 = 428, 602   # the band of the video with the hands and the pawn
-FPS = 15
 BLACK = 14                    # darker than this (luminance) is the black background
+STEPS = 64                    # angles of a turn
+TURN_MS = 3200                # one turn of the pawn
 
 
-def frames(video, tmp):
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"fps={FPS}", f"{tmp}/%04d.png"], check=True)
-    out = []
-    for f in sorted(Path(tmp).glob("*.png")):
-        im = Image.open(f).convert("RGB")
-        band = im.crop((0, BAND_Y0, im.width, BAND_Y1))
-        h = round(band.height * SCREEN_W / band.width)
-        out.append(band.resize((SCREEN_W, h), Image.LANCZOS))
-    return out
+def video_frames(video, tmp, fps=15):
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"fps={fps}", f"{tmp}/%04d.png"], check=True)
+    return [Image.open(f).convert("RGB") for f in sorted(Path(tmp).glob("*.png"))]
+
+
+def band(im, width):
+    b = im.crop((0, BAND_Y0, im.width, BAND_Y1))
+    return b.resize((width, round(b.height * width / b.width)), Image.LANCZOS)
 
 
 def moving_box(images):
@@ -47,17 +50,15 @@ def moving_box(images):
         d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 30 else 0).getbbox()
         if d:
             box = d if box is None else (min(box[0], d[0]), min(box[1], d[1]), max(box[2], d[2]), max(box[3], d[3]))
-    x0, y0, x1, y1 = box
-    return (max(0, x0 - 2), max(0, y0 - 2), min(images[0].width, x1 + 2), min(images[0].height, y1 + 2))
+    return box
 
 
 def rgb565(r, g, b):
     return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
 
 
-def encode_row(indices, width):
-    """Spans of non-zero indices of one row."""
-    spans, x = [], 0
+def encode_row(indices):
+    spans, x, width = [], 0, len(indices)
     while x < width:
         if indices[x] == 0:
             x += 1
@@ -66,10 +67,10 @@ def encode_row(indices, width):
         while x < width and indices[x] != 0 and x - start < 255:
             x += 1
         spans.append((start, indices[start:x]))
+    assert len(spans) < 256
     out = bytearray([len(spans)])
     for start, run in spans:
         out += start.to_bytes(2, "little") + bytes([len(run)]) + bytes(run)
-    assert len(spans) < 256
     return out
 
 
@@ -79,96 +80,103 @@ def main():
     ap.add_argument("--preview")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        images = frames(a.video, tmp)
-    band_w, band_h = images[0].size
-    box = moving_box(images)
-    px, py, pw, ph = box[0], box[1], box[2] - box[0], box[3] - box[1]
-    background = images[0].copy()
-    background.paste((0, 0, 0), box)  # the pawn's box is drawn by each frame
-    pawns = [im.crop(box) for im in images]
+        frames = video_frames(a.video, tmp)
+    small = [band(f, SCREEN_W) for f in frames]
+    band_w, band_h = small[0].size
+    x0, y0, x1, y1 = moving_box(small)  # where the pawn moves (screen scale)
 
-    # one palette for the whole animation: index 0 is black
-    sheet = Image.new("RGB", (band_w, band_h + ph * len(pawns)))
-    sheet.paste(background, (0, 0))
-    for i, p in enumerate(pawns):
-        sheet.paste(p, (0, band_h + i * ph))
+    # the hands, without the pawn
+    hands = small[0].copy()
+    hands.paste((0, 0, 0), (x0 - 2, y0 - 2, x1 + 2, y1 + 2))
+    # the upright pawn of the first frame, at twice the screen's scale
+    big = band(frames[0], 2 * SCREEN_W)
+    lum = big.convert("L").point(lambda v: 255 if v > BLACK else 0)
+    pawn_box = lum.crop((2 * x0 - 4, 2 * y0 - 4, 2 * x1 + 4, 2 * y1 + 4)).getbbox()
+    px0, py0 = 2 * x0 - 4 + pawn_box[0], 2 * y0 - 4 + pawn_box[1]
+    pawn = big.crop((px0, py0, 2 * x0 - 4 + pawn_box[2], 2 * y0 - 4 + pawn_box[3]))
+    sw, sh = pawn.size
+    # it turns around its middle: where it is on the screen (band coordinates)
+    cx, cy = round((px0 + sw / 2) / 2), round((py0 + sh / 2) / 2)
+    radius = math.ceil(math.hypot(sw, sh) / 4) + 1
+
+    # one palette for the hands and the pawn: index 0 is black
+    sheet = Image.new("RGB", (max(band_w, sw), band_h + sh))
+    sheet.paste(hands, (0, 0))
+    sheet.paste(pawn, (0, band_h))
     mask = sheet.convert("L").point(lambda v: 255 if v > BLACK else 0)
     lit = Image.new("RGB", sheet.size)
     lit.paste(sheet, (0, 0), mask)
     q = lit.quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     pal = q.getpalette()[:255 * 3]
-    # index i of q -> i + 1; black pixels -> 0
-    qi = bytearray(q.tobytes())
-    mi = mask.tobytes()
-    idx = bytes(0 if mi[k] == 0 else qi[k] + 1 for k in range(len(qi)))
+    qi, mi, sheet_w = q.tobytes(), mask.tobytes(), sheet.width
+    index = lambda x, y: 0 if mi[y * sheet_w + x] == 0 else qi[y * sheet_w + x] + 1
     palette = [0] + [rgb565(pal[3 * i], pal[3 * i + 1], pal[3 * i + 2]) for i in range(255)]
 
-    def rows(y0, x0, w, h):
-        return [encode_row(idx[(y0 + y) * band_w + x0:(y0 + y) * band_w + x0 + w], w) for y in range(h)]
-
-    data = bytearray()
-    bg_rows = []
-    for r in rows(0, 0, band_w, band_h):
-        bg_rows.append(len(data))
-        data += r
-    frame_starts, frame_rows = [], []
-    for f in range(len(pawns)):
-        frame_starts.append(len(data))
-        for r in rows(band_h + f * ph, 0, pw, ph):
-            frame_rows.append(len(data) - frame_starts[-1])
-            data += r
-    assert max(frame_rows) < 65536
+    data, rows = bytearray(), []
+    for y in range(band_h):
+        rows.append(len(data))
+        data += encode_row(bytes(index(x, y) for x in range(band_w)))
+    sprite = bytes(index(x, band_h + y) for y in range(sh) for x in range(sw))
+    sines = [round(16384 * math.sin(2 * math.pi * i / STEPS)) for i in range(STEPS)]
 
     band_y = (SCREEN_H - band_h) // 2
+    assert 0 <= cy - radius and cy + radius <= band_h, "the turning pawn leaves the band"
     lines = [
         "/* MZ's \"Chess\" animated wallpaper: made by userland/tools/make_chess_wallpaper.py",
         " * from firmware/v2/assets/chess.mp4. Do not edit. */",
         f"#define CHESS_W {band_w}",
         f"#define CHESS_H {band_h}",
         f"#define CHESS_Y {band_y}",
-        f"#define CHESS_PX {px}",
-        f"#define CHESS_PY {py}",
-        f"#define CHESS_PW {pw}",
-        f"#define CHESS_PH {ph}",
-        f"#define CHESS_FRAMES {len(pawns)}",
-        f"#define CHESS_FRAME_MS {round(1000 / FPS)}",
+        f"#define CHESS_CX {cx}          /* the pawn turns around (CHESS_CX, CHESS_CY) of the band */",
+        f"#define CHESS_CY {cy}",
+        f"#define CHESS_R {radius}           /* and stays within this distance of it */",
+        f"#define CHESS_SW {sw}          /* the pawn, upright, at twice the screen's scale */",
+        f"#define CHESS_SH {sh}",
+        f"#define CHESS_STEPS {STEPS}       /* angles of a turn */",
+        f"#define CHESS_STEP_MS {TURN_MS // STEPS}",
         "static const uint16_t chess_palette[256] = {" + ",".join(f"0x{c:04x}" for c in palette) + "};",
-        "static const uint32_t chess_bg_rows[CHESS_H] = {" + ",".join(map(str, bg_rows)) + "};",
-        "static const uint32_t chess_frames[CHESS_FRAMES] = {" + ",".join(map(str, frame_starts)) + "};",
-        "static const uint16_t chess_frame_rows[CHESS_FRAMES * CHESS_PH] = {",
+        "static const int16_t chess_sin[CHESS_STEPS] = {" + ",".join(map(str, sines)) + "};",
+        "static const uint16_t chess_rows[CHESS_H] = {" + ",".join(map(str, rows)) + "};",
+        f"static const uint8_t chess_hands[{len(data)}] = {{",
     ]
-    for i in range(0, len(frame_rows), 32):
-        lines.append(",".join(map(str, frame_rows[i:i + 32])) + ",")
-    lines.append("};")
-    lines.append(f"static const uint8_t chess_data[{len(data)}] = {{")
     for i in range(0, len(data), 40):
         lines.append(",".join(str(b) for b in data[i:i + 40]) + ",")
     lines.append("};")
+    lines.append("static const uint8_t chess_pawn[CHESS_SW * CHESS_SH] = {")
+    for i in range(0, len(sprite), 40):
+        lines.append(",".join(str(b) for b in sprite[i:i + 40]) + ",")
+    lines.append("};")
     OUT.write_text("\n".join(lines) + "\n")
-    size = len(data) + 512 + 4 * band_h + 4 * len(pawns) + 2 * len(frame_rows)
-    print(f"{OUT.relative_to(PROJECT)}: {len(pawns)} images à {FPS}/s, bande {band_w}x{band_h} à y={band_y}, "
-          f"pion {pw}x{ph} à ({px},{py}), {size // 1024} Ko")
+    size = 512 + 2 * STEPS + 2 * band_h + len(data) + len(sprite)
+    print(f"{OUT.relative_to(PROJECT)}: mains {band_w}x{band_h} à y={band_y} ({len(data)} octets), "
+          f"pion {sw}x{sh} tournant autour de ({cx},{cy}), rayon {radius}, {size} octets au total")
 
     if a.preview:
-        out = Path(a.preview)
-        out.mkdir(parents=True, exist_ok=True)
-        shots = []
+        # the same drawing as draw_chess() in C, for the GIF
         colors = [((c >> 11) << 3, ((c >> 5) & 63) << 2, (c & 31) << 3) for c in palette]
-        def draw(rows_offsets, base, x0, y0, w, h, img):
-            for y in range(h):
-                o = base + rows_offsets[y]
+        shots = []
+        for step in range(0, STEPS, 2):
+            img = Image.new("RGB", (SCREEN_W, SCREEN_H))
+            px = img.load()
+            for y in range(band_h):
+                o = rows[y]
                 n = data[o]; o += 1
                 for _ in range(n):
-                    x = data[o] | data[o + 1] << 8; k = data[o + 2]; o += 3
+                    x, k = data[o] | data[o + 1] << 8, data[o + 2]; o += 3
                     for j in range(k):
-                        img.putpixel((x0 + x + j, y0 + y), colors[data[o + j]])
+                        px[x + j, band_y + y] = colors[data[o + j]]
                     o += k
-        for f in range(0, len(pawns), 3):
-            img = Image.new("RGB", (SCREEN_W, SCREEN_H))
-            draw(bg_rows, 0, 0, band_y, band_w, band_h, img)
-            draw(frame_rows[f * ph:(f + 1) * ph], frame_starts[f], px, band_y + py, pw, ph, img)
+            s, c = sines[step], sines[(step + STEPS // 4) % STEPS]
+            for dy in range(-radius, radius + 1):
+                for dx in range(-radius, radius + 1):
+                    sx = ((c * dx + s * dy) >> 13) + sw // 2
+                    sy = ((-s * dx + c * dy) >> 13) + sh // 2
+                    if 0 <= sx < sw and 0 <= sy < sh and sprite[sy * sw + sx]:
+                        px[cx + dx, band_y + cy + dy] = colors[sprite[sy * sw + sx]]
             shots.append(img)
-        shots[0].save(out / "chess.gif", save_all=True, append_images=shots[1:], duration=round(3000 / FPS), loop=0)
+        out = Path(a.preview)
+        out.mkdir(parents=True, exist_ok=True)
+        shots[0].save(out / "chess.gif", save_all=True, append_images=shots[1:], duration=2 * TURN_MS // STEPS, loop=0)
         shots[0].save(out / "chess.png")
 
 
