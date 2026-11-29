@@ -51,6 +51,15 @@ class PackScan(unittest.TestCase):
             self.assertEqual([f[1] for f in found], [g["title"] for g in games])
             self.assertEqual([f[2] for f in found], [g["tagline"] for g in games])
             self.assertIn("favoris OK", run.stdout)
+            # MZ's compiled code, run on this flash: the Jeux and Favoris tiles
+            try:
+                import unicorn, elftools  # noqa: F401
+            except ImportError:
+                return
+            emu = subprocess.run([sys.executable, str(ROOT / "tests" / "pack_scan" / "emu_menu.py"), str(elf),
+                                  str(t / "image.bin"), hex(start)], capture_output=True, text=True, timeout=600)
+            self.assertIn(f"tuile Jeux : n = {len(games)} ", emu.stdout, emu.stdout + emu.stderr)
+            self.assertIn("tuile Favoris : n = 2 ", emu.stdout, emu.stdout + emu.stderr)
 
 
 if __name__ == "__main__":
