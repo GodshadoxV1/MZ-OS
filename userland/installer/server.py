@@ -33,17 +33,29 @@ MAX_UPLOAD = 6 * 1024 * 1024
 
 
 def app_name(path):
-    """The name the app shows (its .rodata.eadk_app_name), or None if not an EADK app."""
-    import subprocess
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        out = os.path.join(tmp, "n.bin")
-        p = subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", "--only-section=.rodata.eadk_app_name",
-                            str(path), out], capture_output=True)
-        if p.returncode or not os.path.exists(out):
+    """The name the app shows (its .rodata.eadk_app_name), or None if not an EADK app.
+
+    Read directly from the ELF section table, so that adding an app works without
+    GNU Arm installed (objcopy is only needed later, to link the chosen apps)."""
+    import struct
+    try:
+        data = Path(path).read_bytes()
+        if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
             return None
-        raw = Path(out).read_bytes().split(b"\0")[0]
-    return raw.decode("utf-8", "replace") or None
+        shoff, = struct.unpack_from("<I", data, 32)
+        shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 46)
+        if shentsize < 40 or not shnum or shstrndx >= shnum:
+            return None
+        sections = [struct.unpack_from("<IIIIII", data, shoff + i * shentsize) for i in range(shnum)]
+        names_offset = sections[shstrndx][4]
+        for name, kind, _, _, offset, size in sections:
+            end = data.index(b"\0", names_offset + name)
+            if data[names_offset + name:end] == b".rodata.eadk_app_name" and kind != 8:  # 8 = NOBITS
+                raw = data[offset:offset + size].split(b"\0")[0]
+                return raw.decode("utf-8", "replace") or None
+    except (OSError, struct.error, ValueError, IndexError):
+        return None
+    return None
 
 
 _names = {}
@@ -159,7 +171,9 @@ class Handler(BaseHTTPRequestHandler):
         safe = all(part and not part.startswith(".") and "\\" not in part and ":" not in part for part in parts)
         public = (parts[0] == "web"
                   or len(parts) == 3 and parts[:2] in (["library", "games"], ["library", "ai"]) and parts[-1].endswith(".nwa")
-                  or public_path in ("/tools/pdf_to_stidoc.py", "/userland/firmware/n0120/mz.A.dfu", "/userland/firmware/n0120/mz.B.dfu"))
+                  or public_path in ("/tools/pdf_to_stidoc.py", "/userland/firmware/n0120/mz.A.dfu", "/userland/firmware/n0120/mz.B.dfu")
+                  or public_path in tuple("/firmware/sti2d-play-source-v1/customize/ld/" + f
+                                          for f in ("ld.js", "ld.wasm", "objcopy.js", "objcopy.wasm")))
         if safe and public:
             resource = PROJECT.joinpath(*parts).resolve()
             if not resource.is_relative_to(PROJECT) or not resource.is_file():
@@ -173,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path in ("/install", "/index.html"):
+        if urlsplit(self.path).path in ("/install", "/index.html"):
             body = PAGE.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -194,7 +208,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.same_origin():
             return self.send_json({"error": "forbidden"}, 403)
-        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self.send_json({"error": "Longueur de requête invalide."}, 400)
         if self.path == "/api/wallpaper":
             if not 0 < length <= 65536:
                 return self.send_json({"error": "Choisis une image STIMG de 64 Ko maximum."}, 400)
@@ -217,6 +234,8 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, TypeError) as error:
                 return self.send_json({"error": str(error)}, 400)
             ids = request.get("apps", [])
+            if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+                return self.send_json({"error": "Liste d’apps invalide."}, 400)
             confirmed_version = request.get("confirmedVersion")
             if confirmed_version is not None and not isinstance(confirmed_version, str):
                 return self.send_json({"error": "Version Epsilon invalide."}, 400)
@@ -262,6 +281,14 @@ class Handler(BaseHTTPRequestHandler):
 class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
     allow_reuse_port = False
+
+    def handle_error(self, request, client_address):
+        # The browser closed the tab, reloaded or gave up while the calculator answered slowly:
+        # nothing to report, the next request starts again.
+        import sys
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
 
     def server_bind(self):
         if os.name == "nt":
