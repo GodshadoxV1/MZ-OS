@@ -1233,6 +1233,9 @@
 
   /* ---------------------------------------------------------------- device */
   var usb = { device: null, error: "" };
+  /* the NumWorks software (0xa291) and the recovery / bootloader modes, as dfu.py */
+  var USB_IDS = [{ vendorId: 0x0483, productId: 0xa291 }, { vendorId: 0x0483, productId: 0xa51a }, { vendorId: 0x0483, productId: 0xdf11 }];
+  function isCalculator(x) { return USB_IDS.some(function (f) { return x.vendorId === f.vendorId && x.productId === f.productId; }); }
   function modelFromDevice(d) {
     if (!d) return "";
     var m = "n0" + d.deviceVersionMajor.toString(16) + d.deviceVersionMinor.toString(16) + d.deviceVersionSubminor.toString(16);
@@ -1274,7 +1277,7 @@
   function usbDetect() {
     if (!navigator.usb) return;
     usb.error = "";
-    navigator.usb.requestDevice({ filters: [{ vendorId: 0x0483, productId: 0xa291 }] }).then(function (d) {
+    navigator.usb.requestDevice({ filters: USB_IDS }).then(function (d) {
       usb.device = d;
       var m = modelFromDevice(d);
       if (m) {
@@ -1282,11 +1285,12 @@
         savePrefs();
         toast("Calculatrice " + MODELS[m].name + " détectée.");
       } else {
-        usb.error = "Calculatrice détectée, mais son modèle n'a pas pu être lu.";
+        usb.error = d.productId === 0xa291 ? "Calculatrice détectée, mais son modèle n'a pas pu être lu."
+          : "Calculatrice détectée en mode secours : appuie sur Reset au dos pour revenir au logiciel officiel.";
       }
       render();
     }).catch(function (e) {
-      if (e && e.name === "NotFoundError") usb.error = "Aucune calculatrice choisie. Vérifie le câble (certains ne font que charger) et que la calculatrice est allumée.";
+      if (e && e.name === "NotFoundError") usb.error = "Aucune calculatrice choisie. Vérifie le câble (certains ne font que charger), que la calculatrice affiche « La calculatrice est connectée » et ferme l’installateur MZ ou my.numworks.com s’ils sont ouverts. Si elle est sur l’accueil MZ, débranche puis rebranche le câble.";
       else if (e && e.name === "SecurityError") usb.error = "Le navigateur a refusé l'accès USB (page non sécurisée ou politique du navigateur).";
       else usb.error = "Détection impossible : " + (e && e.message ? e.message : "erreur inconnue") + ".";
       render();
@@ -1647,7 +1651,7 @@
     });
     if (navigator.usb && navigator.usb.getDevices) {
       navigator.usb.getDevices().then(function (ds) {
-        var d = ds.filter(function (x) { return x.vendorId === 0x0483 && x.productId === 0xa291; })[0];
+        var d = ds.filter(isCalculator)[0];
         if (d) usb.device = d;
       }).catch(function () {});
       navigator.usb.addEventListener && navigator.usb.addEventListener("disconnect", function (ev) {
