@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Installateur MZ</title>
+<link rel="icon" href="assets/favicon.svg">
+<style>
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --bg: #0b0c0f; --surface: #14161b; --surface-2: #1a1d23; --surface-3: #22262e;
+  --line: rgba(255,255,255,.07); --line-2: rgba(255,255,255,.12);
+  --text: #eceef2; --text-2: #a3a9b4; --text-3: #6f7682;
+  --accent: #41c7b5; --accent-ink: #1a1206; --accent-soft: rgba(65,199,181,.12);
+  --ok: #3ccf8e; --ok-soft: rgba(60,207,142,.12); --danger: #ff6b5e; --danger-soft: rgba(255,107,94,.12);
+  --warn: #f5b84a; --warn-soft: rgba(245,184,74,.12);
+  --r: 14px; --ease: cubic-bezier(.2,.7,.2,1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+main { max-width: 980px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px 48px; }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+.mark { width: 40px; height: 40px; border-radius: 11px; background: var(--accent); color: var(--accent-ink);
+  display: grid; place-items: center; font-weight: 750; letter-spacing: -.02em; }
+h1 { font-size: 26px; letter-spacing: -.025em; margin: 0; font-weight: 650; }
+.sub { color: var(--text-2); margin: 2px 0 0; font-size: 14px; }
+.grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; }
+.card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--text-3); font-weight: 600; }
+.status { display: flex; gap: 12px; align-items: center; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); flex: none; }
+.dot.on { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.dot.err { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-soft); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 14px 0 0; font-size: 14px; }
+dt { color: var(--text-3); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.note { font-size: 13px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin-top: 14px; }
+.note.warn { background: var(--warn-soft); color: var(--warn); }
+.note.bad { background: var(--danger-soft); color: var(--danger); }
+.cap { margin: 4px 0 14px; }
+.bar { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .25s var(--ease); }
+.bar.over > i { background: var(--danger); }
+.cap small { display: flex; justify-content: space-between; color: var(--text-2); font-size: 12.5px; margin-top: 6px; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+input[type=search] { flex: 1; min-width: 160px; height: 40px; border-radius: 10px; border: 1px solid var(--line-2);
+  background: var(--surface-2); color: var(--text); padding: 0 12px; font: inherit; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+.seg button { border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; padding: 6px 12px; border-radius: 8px; cursor: pointer; min-height: 34px; }
+.seg button[aria-pressed=true] { background: var(--surface-3); color: var(--text); }
+ul.apps { list-style: none; margin: 0; padding: 0; max-height: 470px; overflow: auto; border-top: 1px solid var(--line); }
+ul.apps li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+ul.apps label { display: flex; align-items: center; gap: 12px; flex: 1; cursor: pointer; min-height: 32px; }
+ul.apps input { width: 18px; height: 18px; accent-color: var(--accent); }
+.name { font-weight: 550; } .meta { color: var(--text-3); font-size: 12.5px; }
+.tag { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--surface-3); color: var(--text-2); }
+.tag.ai { background: var(--accent-soft); color: var(--accent); }
+.size { margin-left: auto; color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+button.primary { width: 100%; height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink);
+  font: inherit; font-weight: 650; font-size: 16px; cursor: pointer; margin-top: 16px; transition: transform var(--ease) .12s, opacity .2s; }
+button.primary:disabled { opacity: .4; cursor: not-allowed; }
+button.primary:not(:disabled):active { transform: scale(.985); }
+button.ghost { border: 1px solid var(--line-2); background: none; color: var(--text-2); border-radius: 10px; height: 40px; padding: 0 12px; font: inherit; font-size: 14px; cursor: pointer; }
+button.icon { border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: 18px; width: 32px; height: 32px; border-radius: 8px; }
+button.icon:hover { background: var(--surface-3); color: var(--danger); }
+ol.steps { list-style: none; padding: 0; margin: 0; }
+ol.steps li { display: flex; gap: 10px; align-items: center; padding: 6px 0; color: var(--text-2); font-size: 14px; }
+ol.steps li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+ol.steps li.running { color: var(--text); } ol.steps li.running::before { background: var(--accent); animation: pulse 1s infinite; }
+ol.steps li.done::before { background: var(--ok); } ol.steps li.error { color: var(--danger); } ol.steps li.error::before { background: var(--danger); }
+@keyframes pulse { 50% { opacity: .3; } }
+pre { font: 12px/1.5 var(--mono); color: var(--text-2); background: var(--bg); border-radius: 10px; padding: 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 12px 0 0; }
+.hidden { display: none !important; }
+footer { margin-top: 30px; color: var(--text-3); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+footer a { color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+footer a:hover { color: var(--text); }
+:root { --accent:#b494ff; --accent-soft:#332941; --accent-ink:#201429; --text-3:#a1a5b0; }
+main {max-width:1220px;padding-top:36px}
+header {padding-bottom:22px;border-bottom:1px solid var(--line-2)}
+h1 {font-size:34px;line-height:1.15}
+.mark {width:52px;height:52px;font-size:21px}
+.grid {grid-template-columns:minmax(290px, .85fr) minmax(0,1.8fr);gap:24px}
+.card {padding:22px}
+.card h2 {text-transform:none;letter-spacing:-.02em;color:var(--text);font-size:20px}
+#apps-card {background:transparent;border:0;padding:6px 0}
+#apps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:62vh;border:0;scrollbar-color:#555261 transparent}
+#apps li {padding:11px 9px;border:1px solid var(--line-2);background:var(--surface);border-radius:10px;min-width:0}
+#apps li:has(:checked) {border-color:var(--accent)}
+#apps label {gap:8px;min-width:0}
+#apps label>input {flex:none;width:15px}
+.app-art {width:42px;height:42px;object-fit:contain;flex:none;border-radius:8px;background:var(--surface-3);display:grid;place-items:center;font-weight:650}
+.app-copy {min-width:0;flex:1}
+.name,.meta {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#apps .tag {display:none}
+#confirm-version input {display:block;margin:7px 0;width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}#apps{max-height:65vh}}
+@media(max-width:600px){main{padding:18px 12px}.card{padding:16px}#apps{grid-template-columns:1fr}h1{font-size:28px}.tools input[type=search]{flex-basis:100%}}
+#wall-mode {display:block;width:100%;margin:8px 0;padding:9px;color:var(--text);background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;font:inherit}
+#mz-motion-preview {width:160px;height:120px;background:#000;display:grid;place-items:center;border-radius:8px;margin:10px 0;overflow:hidden}
+#mz-motion-preview span {font-size:38px;letter-spacing:-.06em;font-weight:800;color:#fff;animation:mz-turn 5s linear infinite}
+@keyframes mz-turn {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#mz-motion-preview span{animation:none}}
+</style>
+<style>
+#connect { margin-top: 14px; }
+.progress { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin-top: 14px; }
+.progress > i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .2s var(--ease); }
+.note a { color: inherit; }
+.too-big { opacity: .55; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark">MZ</div>
+    <div>
+      <h1>Installateur MZ</h1>
+      <p class="sub">Installe MZ sur ta NumWorks N0120 depuis Chrome ou Edge, sans rien installer sur l’ordinateur.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="t-calc">
+      <h2 id="t-calc">Calculatrice</h2>
+      <div class="status"><span class="dot" id="dot"></span><strong id="calc-title">Pas encore connectée</strong></div>
+      <dl id="calc-info" class="hidden">
+        <dt>Modèle</dt><dd id="i-model"></dd>
+        <dt>Logiciel officiel</dt><dd id="i-official"></dd>
+        <dt>MZ compilé pour</dt><dd id="i-ours"></dd>
+        <dt>Slot qui sera écrit</dt><dd id="i-slot"></dd>
+      </dl>
+      <p class="note" id="calc-note">Branche la calculatrice avec un câble de données : elle doit afficher « La calculatrice est connectée ». Si elle est sur l’accueil MZ, appuie d’abord sur Reset au dos. Ferme my.numworks.com et les autres pages connectées à la calculatrice.</p>
+      <button class="ghost" id="connect" type="button">Connecter la calculatrice</button>
+      <div id="confirm-version" class="hidden">
+        <label for="epsilon-version">Version lue dans Paramètres → À propos</label>
+        <input id="epsilon-version" type="text" placeholder="Ex. 26.3.0" autocomplete="off" spellcheck="false" aria-describedby="version-hint">
+        <small id="version-hint" aria-live="polite"></small>
+      </div>
+      <div class="cap">
+        <h2 style="margin-top:18px">Espace des apps</h2>
+        <div class="bar" id="bar"><i></i></div>
+        <small><span id="cap-used">0 Ko</span><span id="cap-total">—</span></small>
+      </div>
+      <section aria-labelledby="wall-title">
+        <h2 id="wall-title">Fond d’écran de l’accueil</h2>
+        <label for="wall-mode">Fond à installer</label>
+        <select id="wall-mode">
+          <option value="image">Touché du bout des doigts</option>
+          <option value="logo">Logo MZ tournant sur fond noir</option>
+          <option value="import">Image STIMG personnalisée</option>
+        </select>
+        <div class="hidden" id="mz-motion-preview" aria-label="Logo MZ tournant sur fond noir"><span>MZ</span></div>
+        <canvas id="wall-preview" width="160" height="120" aria-label="Aperçu du fond d’écran" style="display:block;width:160px;background:#000 url('assets/fond-doigts.png') center/cover;border-radius:8px;margin:10px 0"></canvas>
+        <div id="wall-picker" class="hidden"><label for="wall-file">Importer une image STIMG (.py)</label>
+        <input id="wall-file" type="file" accept=".py" style="display:block;max-width:100%;margin:8px 0"></div>
+        <small id="wall-state" role="status">Fond inclus · Touché du bout des doigts</small>
+      </section>
+      <button class="primary" id="install" disabled>Installer MZ</button>
+      <div id="job" class="hidden" style="margin-top:16px">
+        <ol class="steps" id="steps"></ol>
+        <div class="progress"><i id="progress"></i></div>
+        <pre id="log"></pre>
+      </div>
+      <p class="note">Le logiciel officiel reste dans l’autre slot. Reset (au dos) revient toujours au système officiel ; MZ se relance avec cet installateur. Sauvegarde tes scripts avant d’installer.</p>
+    </section>
+
+    <section class="card" id="apps-card" aria-labelledby="t-apps">
+      <h2 id="t-apps">Bibliothèque d’applications</h2>
+      <div class="tools">
+        <input type="search" id="q" placeholder="Rechercher une app" aria-label="Rechercher une app">
+        <div class="seg" role="group" aria-label="Filtre">
+          <button data-f="all" aria-pressed="true">Toutes</button>
+          <button data-f="ai" aria-pressed="false">IA</button>
+          <button data-f="game" aria-pressed="false">Jeux</button>
+          <button data-f="mine" aria-pressed="false">Ajoutées</button>
+        </div>
+        <button class="ghost" id="add">+ Ajouter un .nwa</button>
+        <input type="file" id="file" class="hidden" accept=".nwa" multiple>
+      </div>
+      <ul class="apps" id="apps"></ul>
+      <p class="note" id="apps-note">Coche les jeux et les applications à installer. Laisse tout décoché pour installer MZ seul.</p>
+    </section>
+  </div>
+
+  <footer><a href="index.html">Configuration de MZ</a>
+    <span>MZ · projet communautaire, non affilié à NumWorks</span>
+  </footer>
+</main>
+<script src="data/games.js"></script>
+<script src="data/ai.js"></script>
+<script src="assets/js/nwa.js"></script>
+<script src="assets/js/mzlink.js"></script>
+<script src="assets/js/installer.js"></script>
+</body>
+</html>

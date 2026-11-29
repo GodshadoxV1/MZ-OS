@@ -1311,10 +1311,11 @@
           ? '<div class="note">' + icon("info") + '<span>Aucun firmware MZ disponible pour ' + MODELS[m].name + '.</span></div>'
           : '<section class="card"><div class="card-head"><h3>MZ-OS pour N0120</h3><span class="badge ok">Epsilon 26.3.0</span></div>' +
             '<p class="muted small">L’accueil MZ donne accès aux douze applications NumWorks, dont Calculs, Grapheur, Python et Paramètres, ainsi qu’aux jeux que tu choisis.</p>' +
-            '<ol class="steps"><li><span><a href="https://github.com/GodshadoxV1/MZ-OS/archive/refs/heads/main.zip">Télécharge le projet MZ</a> et extrais le ZIP.</span></li>' +
-            '<li><span>Sur Windows, lance <strong>Ouvrir le site MZ.bat</strong> depuis le dossier extrait et utilise l’onglet qui s’ouvre. Sur macOS ou Linux, lance <code>python3 userland/installer/server.py</code>.</span></li>' +
-            '<li><span>Vérifie la version 26.3.0 dans Paramètres, sauvegarde tes données, puis branche la N0120. Ouvre l’installateur local, choisis tes jeux et clique sur <strong>Installer MZ</strong>.</span></li></ol>' +
-            '<div class="page-actions"><a class="btn btn-primary" href="' + (document.documentElement.hasAttribute("data-local-installer") ? "/install" : "http://127.0.0.1:8766/install") + '">Ouvrir l’installateur MZ</a></div>' +
+            '<ol class="steps"><li><span>Sur la NumWorks, vérifie la version 26.3.0 dans Paramètres → À propos et sauvegarde tes scripts.</span></li>' +
+            '<li><span>Branche la N0120 : elle doit afficher « La calculatrice est connectée ». Si elle est sur MZ, appuie d’abord sur Reset au dos.</span></li>' +
+            '<li><span>Ouvre l’installateur dans <strong>Chrome ou Edge</strong>, clique sur <strong>Connecter la calculatrice</strong>, choisis tes jeux puis <strong>Installer MZ</strong>. Rien à installer sur l’ordinateur.</span></li></ol>' +
+            '<div class="page-actions"><a class="btn btn-primary" href="installer.html">Ouvrir l’installateur MZ</a>' +
+            '<a class="btn" href="' + (document.documentElement.hasAttribute("data-local-installer") ? "/install" : "http://127.0.0.1:8766/install") + '">Installateur Python (dfu-util)</a></div>' +
             '<p class="faint small">Fichiers DFU pour N0120 · <a download href="../userland/firmware/n0120/mz.A.dfu">Slot A</a> · <a download href="../userland/firmware/n0120/mz.B.dfu">Slot B</a></p></section>') +
       '<div class="note section' + (isIOS ? " warn" : "") + '">' + icon(isIOS ? "alert" : "info") + "<span><strong style=\"color:var(--text)\">iPhone et iPad :</strong> aucun navigateur iOS ne peut transférer une app vers la calculatrice (pas de WebUSB). Télécharge les fichiers ici, puis installe-les depuis un ordinateur.</span></div>" +
       '<div class="note section">' + icon("info") + "<span>Installer des apps efface les fichiers de la calculatrice sauf les scripts Python, et remplace les apps installées avant : ajoute ensemble toutes celles que tu veux garder. Les réglages de MZ-OS (<code>sti2dos.py</code>) sont conservés ; le code PIN (<code>sti2dos.pin</code>) est effacé.</span></div>"
