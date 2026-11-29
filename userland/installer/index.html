@@ -361,7 +361,8 @@ function renderCalc(c) {
   if (!c.connected) {
     $("calc-title").textContent = "Aucune calculatrice";
     info.classList.add("hidden");
-    note.textContent = "Branche la calculatrice en USB : elle doit afficher « La calculatrice est connectée ». Ferme my.numworks.com dans les autres onglets.";
+    note.textContent = c.usbError || "Branche la calculatrice en USB : elle doit afficher « La calculatrice est connectée ». Ferme my.numworks.com dans les autres onglets.";
+    if (c.usbError) note.className = "note bad";
     updateButton();
     return;
   }
