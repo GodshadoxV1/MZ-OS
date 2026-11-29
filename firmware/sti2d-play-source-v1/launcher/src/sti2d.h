@@ -8,6 +8,7 @@ typedef struct {
   const char *name;
   void (*entry)(void);
   uint32_t size;
+  uint32_t start; /* where the app is in flash (0 in host tests) */
 } sti_app_t;
 #define STI_MAX_APPS 32
 int sti_apps_scan(sti_app_t *out, int max);

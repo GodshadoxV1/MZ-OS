@@ -384,6 +384,55 @@ static sti_app_t apps[STI_MAX_APPS];
 static int apps_n;
 void (*sti_external)(void);
 
+#include "pack.h"
+#define PACK_ITEM 1000 /* list items from PACK_ITEM are the games of MZ Play, the pack app */
+#if STI_USERLAND
+/* MZ Play, the pack app: one app with its games. MZ lists them in Jeux and Favoris and
+ * shares their favourites with it (mzplay.py). They are read in its flash, again only
+ * when another pack is installed. Opening one opens MZ Play on its Jeux or Favoris card:
+ * the pack has no way to start on a given game. */
+static pack_game_t pack[PACK_MAX];
+static const char *pack_ids[PACK_MAX];
+static bool pack_fav[PACK_MAX];
+static int pack_n, pack_app = -1;
+static uint32_t pack_start, pack_size;
+
+static const uint8_t *pack_mem(void) { return (const uint8_t *)(uintptr_t)pack_start; }
+static const char *pack_title(int k) { return pack_str(pack_mem(), pack_start, pack[k].title); }
+static const char *pack_tagline(int k) { return pack_str(pack_mem(), pack_start, pack[k].tagline); }
+
+/* after each scan of the apps: the pack's games (if it changed) and its favourites */
+static void pack_refresh(void) {
+  pack_app = -1;
+  for (int i = 0; i < apps_n; i++)
+    if (!strcmp(apps[i].name, PACK_APP_NAME) && apps[i].start) pack_app = i;
+  if (pack_app < 0) {
+    pack_n = 0, pack_start = 0, pack_size = 0;
+    return;
+  }
+  if (apps[pack_app].start != pack_start || apps[pack_app].size != pack_size) {
+    pack_start = apps[pack_app].start;
+    pack_size = apps[pack_app].size;
+    pack_n = pack_find_games(pack_mem(), pack_start, pack_size, pack, PACK_MAX);
+    for (int k = 0; k < pack_n; k++) pack_ids[k] = pack_str(pack_mem(), pack_start, pack[k].id);
+  }
+  uint32_t n = 0;
+  const char *s = (const char *)np_file_read(PACK_SAVE, &n);
+  pack_parse_favs(s, n, pack_ids, pack_n, pack_fav);
+}
+
+/* mzplay.py with MZ's favourites of the pack's games, and the card MZ Play opens on (-1: kept) */
+static void pack_save(int card) {
+  static char buf[512], old[512];
+  uint32_t n = 0;
+  const char *s = (const char *)np_file_read(PACK_SAVE, &n);
+  if (n > sizeof old) n = sizeof old;
+  if (s) memcpy(old, s, n);
+  int len = pack_write_save(buf, sizeof buf, s ? old : 0, s ? n : 0, card, pack_ids, pack_n, pack_fav);
+  np_file_write(PACK_SAVE, buf, (uint32_t)len);
+}
+#endif
+
 /* ------------------------------------------------------------------ accueil */
 
 #if STI_USERLAND
@@ -405,8 +454,11 @@ static int count_games(bool favs) {
   int n = 0;
 #if STI_USERLAND
   apps_n = sti_apps_scan(apps, STI_MAX_APPS);
+  pack_refresh();
   for (int i = 0; i < apps_n; i++)
     if (is_catalog_game_app(apps[i].name) && (!favs || app_is_fav(apps[i].name))) n++;
+  for (int k = 0; k < pack_n; k++)
+    if (!favs || pack_fav[k]) n++;
   return n;
 #endif
   for (int i = 0; i < np_game_count; i++)
@@ -524,7 +576,7 @@ typedef struct {
   bool apps;            /* les apps installees, sinon les jeux */
   bool favs;
   int8_t only;          /* userland: 0 jeux fournis, 1 apps personnelles, 2 IA */
-  int item[NP_MAX_GAMES > STI_MAX_APPS ? NP_MAX_GAMES : STI_MAX_APPS], n;
+  int item[(NP_MAX_GAMES > STI_MAX_APPS ? NP_MAX_GAMES : STI_MAX_APPS) + PACK_MAX], n;
   int sel, top;
   char query[16];
   int qn;
@@ -549,6 +601,9 @@ static bool match(const char *name, const char *q, int qn) {
 }
 
 static const char *item_name(list_t *l, int k) {
+#if STI_USERLAND
+  if (l->apps && l->item[k] >= PACK_ITEM) return pack_title(l->item[k] - PACK_ITEM);
+#endif
   return l->apps ? apps[l->item[k]].name : np_games[l->item[k]].title;
 }
 
@@ -564,6 +619,12 @@ static void build_list(list_t *l) {
 #endif
       if (match(apps[i].name, l->query, l->qn)) l->item[l->n++] = i;
     }
+#if STI_USERLAND
+    /* the games of MZ Play, after the games installed on their own */
+    if (l->only == 0)
+      for (int k = 0; k < pack_n; k++)
+        if ((!l->favs || pack_fav[k]) && match(pack_title(k), l->query, l->qn)) l->item[l->n++] = PACK_ITEM + k;
+#endif
   } else {
     for (int i = 0; i < np_game_count; i++)
       if (listed(i) && (!l->favs || cfg.fav[i]) && match(np_games[i].title, l->query, l->qn)) l->item[l->n++] = i;
@@ -579,6 +640,20 @@ static void preview(list_t *l) {
   if (!l->n) return;
   int k = l->item[l->sel];
   char line[48];
+#if STI_USERLAND
+  if (l->apps && k >= PACK_ITEM) {
+    k -= PACK_ITEM;
+    card(x, y, w, ih, 10, 0);
+    gfx_icon(&sti_icon_gamepad, x + (w - sti_icon_gamepad.w) / 2, y + (ih - sti_icon_gamepad.h) / 2, 0xFFFF, 235);
+    gfx_corners(x, y, w, ih, 10, c_bg);
+    int b = gfx_paragraph(&np_font_small, x + w / 2, y + ih + 16, w, 13, pack_tagline(k), c_text, 256);
+    gfx_paragraph(&np_font_small, x + w / 2, b + 4, w, 13,
+                  pack_fav[k] ? "Dans MZ Play. Favori. OK ouvre MZ Play, Shift le retire."
+                              : "Dans MZ Play. OK ouvre MZ Play, Shift : favori.",
+                  c_dim, 230);
+    return;
+  }
+#endif
   if (l->apps) {
     card(x, y, w, ih, 10, 0);
     gfx_icon(&sti_icon_gamepad, x + (w - sti_icon_gamepad.w) / 2, y + (ih - sti_icon_gamepad.h) / 2, 0xFFFF, 235);
@@ -638,7 +713,7 @@ static void list_scene(void *ctx) {
     color_t fg = sel ? C_DARK : c_text;
     int idx = l->item[k];
 #if STI_USERLAND
-    bool fav = l->apps && app_is_fav(apps[idx].name);
+    bool fav = l->apps && (idx >= PACK_ITEM ? pack_fav[idx - PACK_ITEM] : app_is_fav(apps[idx].name));
 #else
     bool fav = !l->apps && cfg.fav[idx];
 #endif
@@ -701,6 +776,15 @@ static int run_list_kind(bool apps_list, bool favs, int only) {
       if (p & KB(eadk_key_right)) l.sel = NP_MIN(l.sel + rows, l.n - 1), dirty = true;
       int idx = l.item[l.sel];
       if (is_ok(p)) {
+#if STI_USERLAND
+        if (l.apps && idx >= PACK_ITEM) {
+          /* MZ Play opens on its Favoris or Jeux card */
+          if (pack_app < 0) return -1;
+          pack_save(l.favs ? PACK_CARD_FAV : PACK_CARD_GAMES);
+          sti_external = apps[pack_app].entry;
+          return STI_EXTERNAL;
+        }
+#endif
         if (l.apps) {
           sti_external = apps[idx].entry;
           return STI_EXTERNAL;
@@ -709,8 +793,13 @@ static int run_list_kind(bool apps_list, bool favs, int only) {
       }
 #if STI_USERLAND
       if (l.apps && l.only == 0 && (p & KB(eadk_key_shift))) {
-        app_fav_toggle(apps[idx].name);
-        save();
+        if (idx >= PACK_ITEM) {
+          pack_fav[idx - PACK_ITEM] ^= 1;
+          pack_save(-1);
+        } else {
+          app_fav_toggle(apps[idx].name);
+          save();
+        }
         if (l.favs) build_list(&l);
         dirty = true;
       }
@@ -750,6 +839,7 @@ static int run_list(bool apps_list, bool favs) {
 #if STI_USERLAND
   /* Epsilon scans all installed NWA files; each view filters by the generated catalogue. */
   apps_n = sti_apps_scan(apps, STI_MAX_APPS);
+  pack_refresh();
   return run_list_kind(true, favs, apps_list ? 1 : 0);
 #else
   return run_list_kind(apps_list, favs, 0);
