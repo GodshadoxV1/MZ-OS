@@ -428,10 +428,15 @@
       await connect(d);
     } catch (e) {
       forget();
+      var raw = "Message du navigateur : " + (e && e.name ? e.name + " — " : "") + (e && e.message ? e.message : String(e));
       if (e && e.name === "NotFoundError") setNote("Aucune calculatrice choisie. Vérifie qu’elle affiche « La calculatrice est connectée » ; si elle n’apparaît pas dans la liste, essaie un autre câble (certains ne font que charger) ou un autre port USB.", "warn");
       else if (e && (e.name === "SecurityError" || e.name === "NetworkError" || /claim|Unable to/i.test(e.message || "")))
         setNote("La calculatrice est déjà utilisée par une autre page ou un autre logiciel (my.numworks.com, l’installateur Python…). Ferme-les, débranche et rebranche la calculatrice, puis réessaie.", "bad");
       else setNote(e && e.message ? e.message : String(e), "bad");
+      var small = document.createElement("small");
+      small.style.cssText = "display:block;margin-top:6px;opacity:.8;word-break:break-word";
+      small.textContent = raw;
+      $("calc-note").appendChild(small);
     }
   }
 
