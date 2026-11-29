@@ -203,7 +203,7 @@ static void test_cfg(void) {
   sti_v2_cfg_defaults(&d);
   const char *bad = "E=9\nA=77\nN=1\nW=2\nD=abc\n";
   CHECK(sti_v2_cfg_parse(&d, bad, (uint32_t)strlen(bad)));
-  CHECK(d.env == STI_ENV_OS && d.accent == 0 && d.wallpaper == STI_WALL_LIVE);
+  CHECK(d.env == STI_ENV_OS && d.accent == 6 && d.wallpaper == STI_WALL_LIVE);
   /* the exact file the web portal exports (Profils > sti2dos.py), with and without the record's flag byte */
   static const char portal[] = "# MZ V2 : reglages (ne pas modifier a la main)\nE=1\nA=4\nN=1\nW=3\nI=stimg_coucher_de_sol.py\n";
   for (int flag = 0; flag < 2; flag++) {
@@ -214,6 +214,25 @@ static void test_cfg(void) {
     CHECK(sti_v2_cfg_parse(&d, rec, (uint32_t)(sizeof portal - 1 + flag)));
     CHECK(d.env == STI_ENV_CLASSIC && d.accent == 4 && d.animations == 1 && d.wallpaper == STI_WALL_IMAGE);
     CHECK(!strcmp(d.wall_image, "stimg_coucher_de_sol.py"));
+  }
+  /* a portal file without K= and without an image keeps its environment and accent;
+   * only the wallpaper gives way to the installed one */
+  {
+    static const char gradient[] = "# MZ-OS V2 : reglages (ne pas modifier a la main)\nE=1\nA=3\nN=0\nW=1\nI=\n";
+    mock_fs_reset();
+    CHECK(np_file_write("sti2dos.py", gradient, sizeof gradient - 1));
+    sti_v2_load();
+    sti_v2_cfg_defaults(&d);
+    CHECK(sti_v2_cfg()->env == STI_ENV_CLASSIC && sti_v2_cfg()->accent == 3 && sti_v2_cfg()->animations == 0);
+    CHECK(sti_v2_cfg()->wallpaper == d.wallpaper);
+    /* a file written by another installation (other K=) starts again on the MZ grid */
+    static const char other[] = "E=1\nA=3\nN=1\nW=2\nK=1\n";
+    mock_fs_reset();
+    CHECK(np_file_write("sti2dos.py", other, sizeof other - 1));
+    sti_v2_load();
+    CHECK(sti_v2_cfg()->env == STI_ENV_OS && sti_v2_cfg()->accent == 3 && sti_v2_cfg()->wallpaper == d.wallpaper);
+    mock_fs_reset();
+    sti_v2_load();
   }
   /* calendar maths */
   CHECK(sti_v2_days_in_month(2024, 2) == 29 && sti_v2_days_in_month(2026, 2) == 28 && sti_v2_days_in_month(2000, 2) == 29);
@@ -420,12 +439,12 @@ static void scenario_control_center(void) {
   wait_ms(200);
   snap("06_control_center");
   key_n(eadk_key_down, 3); /* Accent */
-  key(eadk_key_right);     /* Orange */
-  key(eadk_key_right);     /* Rose */
+  key(eadk_key_right);     /* Violet -> Rouge */
+  key(eadk_key_right);     /* Or */
   key(eadk_key_down);      /* Animations */
   key(eadk_key_ok);        /* off */
   key(eadk_key_down);      /* Fond d'ecran */
-  key(eadk_key_left);      /* Degrade -> Uni */
+  key(eadk_key_left);      /* Installation -> Anime (Image needs a Gallery choice) */
   wait_ms(150);
   snap("07_control_center_changed");
   key_n(eadk_key_down, 3); /* Informations systeme */
@@ -438,9 +457,9 @@ static void scenario_control_center(void) {
   snap("09_home_after_cc");
   run();
   const char *t = rec_text("sti2dos.py");
-  CHECK(strstr(t, "A=2") != 0);
+  CHECK(strstr(t, "A=8") != 0);
   CHECK(strstr(t, "N=0") != 0);
-  CHECK(strstr(t, "W=0") != 0);
+  CHECK(strstr(t, "W=2") != 0);
   /* theme row changes the shared STI2D-Play theme (sti2dplay.py) */
   script_reset();
   wait_ms(100);

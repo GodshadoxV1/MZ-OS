@@ -138,12 +138,14 @@ void sti_v2_load(void) {
     if (sti_v2_cfg_parse(&tmp, d, n)) {
       uint32_t previous;
       bool has_id = field_u(d, n, "K=", 0x7fffffffu, &previous);
-      bool use_default = has_id ? previous != sti_install_wallpaper_id()
+      /* A new installation (other K=) starts on its own wallpaper and the MZ grid. A file
+       * without K= (portal export, older MZ) keeps its environment: only a wallpaper that is
+       * not a chosen image gives way to the installed one. */
+      bool reinstalled = has_id && previous != sti_install_wallpaper_id();
+      bool use_default = has_id ? reinstalled
                                 : (tmp.wallpaper != STI_WALL_IMAGE || g_cfg.wallpaper == STI_WALL_MZ_ROTATION);
-      if (use_default) {
-        tmp.wallpaper = g_cfg.wallpaper;
-        tmp.env = STI_ENV_OS;
-      }
+      if (use_default) tmp.wallpaper = g_cfg.wallpaper;
+      if (reinstalled) tmp.env = STI_ENV_OS;
       g_cfg = tmp;
     }
   }
