@@ -2,13 +2,12 @@
  *
  * Every row acts and is saved at once (sti2dos.py for the V2 preferences,
  * sti2dplay.py for the theme shared with MZ Classic):
- *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran, Style anime,
+ *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran (Installation, MZ rotation, Chess),
  *   Code PIN (screen), Informations systeme (screen), Parametres avances
  *   (MZ's reset / uninstall screen). */
 #include <string.h>
 #include "sti_v2_ui.h"
 #include "sys.h"
-#include "live.h"
 #if STI_USERLAND
 #include "sti_userland.h"
 #endif
@@ -16,11 +15,11 @@
 #if STI_USERLAND
 /* userland: the official settings (language, exam mode, brightness...) are one row away */
 enum {
-  R_ENV, R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_LIVE, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
+  R_ENV, R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
 };
 #else
 enum {
-  R_ENV, R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_LIVE, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
+  R_ENV, R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
 };
 #endif
 #define ROW_H 24
@@ -33,7 +32,7 @@ typedef struct {
 
 static const char *row_label(int r) {
   static const char *const l[N_ROWS] = {"Interface", "Theme", "Mode", "Accent", "Animations",
-                                        "Fond d'ecran", "Style anime", "Code PIN", "Informations systeme",
+                                        "Fond d'ecran", "Code PIN", "Informations systeme",
 #if STI_USERLAND
                                         "Parametres NumWorks",
 #endif
@@ -51,7 +50,6 @@ static const char *row_value(int r, bool *arrows) {
     case R_ACCENT: return sti_v2_accent_name(c->accent);
     case R_ANIM: return c->animations ? "Oui" : "Non";
     case R_WALL: return sti_v2_wallpaper_name(c->wallpaper);
-    case R_LIVE: return live_ready() ? live_name(live_mode() < LIVE_COUNT ? live_mode() : 0) : "-";
     case R_PIN: *arrows = false; return sti_v2_pin_enabled() ? "Actif  >" : "Inactif  >";
     case R_SYSTEM: *arrows = false; return ">";
 #if STI_USERLAND
@@ -231,24 +229,12 @@ static int change(int r, int d) {
       int w = c->wallpaper;
       for (int i = 0; i < STI_WALL_COUNT; i++) {
         w = (w + d + STI_WALL_COUNT) % STI_WALL_COUNT;
-        if (w != STI_WALL_IMAGE || c->wall_image[0]) break; /* Image: chosen in the Gallery */
+        if (sti_v2_wallpaper_available(w)) break;
       }
       c->wallpaper = (uint8_t)w;
       sti_v2_save();
       break;
     }
-    case R_LIVE:
-      if (live_ready()) {
-        int m = live_mode() < LIVE_COUNT ? live_mode() : 0;
-        m = (m + d + LIVE_COUNT) % LIVE_COUNT;
-        live_set(m);
-        np_bg_save(m);
-        if (c->wallpaper != STI_WALL_LIVE) {
-          c->wallpaper = STI_WALL_LIVE;
-          sti_v2_save();
-        }
-      }
-      break;
     default: break;
   }
   return 0;
@@ -266,12 +252,12 @@ int sti_v2_control_center(void) {
     if (p & V2_KB(eadk_key_up)) s.row = (s.row + N_ROWS - 1) % N_ROWS, dirty = true;
     if (p & V2_KB(eadk_key_down)) s.row = (s.row + 1) % N_ROWS, dirty = true;
     int d = (p & V2_KB(eadk_key_left)) ? -1 : (p & V2_KB(eadk_key_right)) ? 1 : 0;
-    if (!d && v2_is_ok(p) && s.row <= R_LIVE) d = 1;
-    if (d && s.row <= R_LIVE) {
+    if (!d && v2_is_ok(p) && s.row <= R_WALL) d = 1;
+    if (d && s.row <= R_WALL) {
       if (change(s.row, d) == STI_V2_SWITCH_ENV) return STI_V2_SWITCH_ENV;
       dirty = true;
     }
-    if (v2_is_ok(p) && s.row > R_LIVE) {
+    if (v2_is_ok(p) && s.row > R_WALL) {
       int r = STI_V2_BACK;
       if (s.row == R_PIN) r = sti_v2_pin_settings();
       else if (s.row == R_SYSTEM) r = system_screen();

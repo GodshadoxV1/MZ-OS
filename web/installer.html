@@ -148,10 +148,12 @@ h1 {font-size:34px;line-height:1.15}
         <h2 id="wall-title">Fond d’écran de l’accueil</h2>
         <label for="wall-mode">Fond à installer</label>
         <select id="wall-mode">
+          <option value="chess">Chess (animé)</option>
           <option value="image">Touché du bout des doigts</option>
           <option value="logo">Logo MZ tournant sur fond noir</option>
           <option value="import">Image STIMG personnalisée</option>
         </select>
+        <img class="hidden" id="chess-preview" src="assets/chess.gif" width="160" height="120" alt="Chess : deux mains et un pion qui tourne" style="display:block;border-radius:8px;margin:10px 0;background:#000">
         <div class="hidden" id="mz-motion-preview" aria-label="Logo MZ tournant sur fond noir"><span>MZ</span></div>
         <canvas id="wall-preview" width="160" height="120" aria-label="Aperçu du fond d’écran" style="display:block;width:160px;background:#000 url('assets/fond-doigts.png') center/cover;border-radius:8px;margin:10px 0"></canvas>
         <div id="wall-picker" class="hidden"><label for="wall-file">Importer une image STIMG (.py)</label>

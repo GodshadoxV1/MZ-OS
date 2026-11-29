@@ -189,7 +189,7 @@ static void test_cfg(void) {
   printf("preferences\n");
   sti_v2_cfg_t c, d;
   sti_v2_cfg_defaults(&c);
-  c.env = STI_ENV_CLASSIC, c.accent = 4, c.animations = 0, c.wallpaper = STI_WALL_IMAGE;
+  c.env = STI_ENV_CLASSIC, c.accent = 4, c.animations = 0, c.wallpaper = STI_WALL_CHESS;
   strcpy(c.wall_image, "stimg_cat.py");
   c.date = 20261119, c.minute_of_day = 870, c.set_millis = 123456;
   char buf[256];
@@ -197,13 +197,23 @@ static void test_cfg(void) {
   CHECK(buf[0] == 0);
   sti_v2_cfg_defaults(&d);
   CHECK(sti_v2_cfg_parse(&d, buf, (uint32_t)n));
-  CHECK(d.env == STI_ENV_CLASSIC && d.accent == 4 && d.animations == 0 && d.wallpaper == STI_WALL_IMAGE);
+  CHECK(d.env == STI_ENV_CLASSIC && d.accent == 4 && d.animations == 0 && d.wallpaper == STI_WALL_CHESS);
   CHECK(!strcmp(d.wall_image, "stimg_cat.py") && d.date == 20261119 && d.minute_of_day == 870 && d.set_millis == 123456);
   /* out of range values are ignored, the rest is kept */
   sti_v2_cfg_defaults(&d);
   const char *bad = "E=9\nA=77\nN=1\nW=2\nD=abc\n";
   CHECK(sti_v2_cfg_parse(&d, bad, (uint32_t)strlen(bad)));
-  CHECK(d.env == STI_ENV_OS && d.accent == 6 && d.wallpaper == STI_WALL_LIVE);
+  /* W=2 was the animated styles, removed: the installed wallpaper stays */
+  CHECK(d.env == STI_ENV_OS && d.accent == 6 && d.wallpaper == sti_install_wallpaper_default());
+  for (int w = 0; w < 4; w++) {
+    char old[8] = "W=0\n";
+    old[2] = (char)('0' + w);
+    sti_v2_cfg_defaults(&d);
+    CHECK(sti_v2_cfg_parse(&d, old, 4) && d.wallpaper == sti_install_wallpaper_default());
+  }
+  CHECK(sti_install_wallpaper_default() == STI_WALL_CHESS); /* Chess unless the installer chose another */
+  CHECK(sti_v2_wallpaper_available(STI_WALL_INSTALL) && sti_v2_wallpaper_available(STI_WALL_MZ_ROTATION) &&
+        sti_v2_wallpaper_available(STI_WALL_CHESS) && !sti_v2_wallpaper_available(0) && !sti_v2_wallpaper_available(3));
   /* the exact file the web portal exports (Profils > sti2dos.py), with and without the record's flag byte */
   static const char portal[] = "# MZ V2 : reglages (ne pas modifier a la main)\nE=1\nA=4\nN=1\nW=3\nI=stimg_coucher_de_sol.py\n";
   for (int flag = 0; flag < 2; flag++) {
@@ -212,7 +222,7 @@ static void test_cfg(void) {
     memcpy(rec + flag, portal, sizeof portal);
     sti_v2_cfg_defaults(&d);
     CHECK(sti_v2_cfg_parse(&d, rec, (uint32_t)(sizeof portal - 1 + flag)));
-    CHECK(d.env == STI_ENV_CLASSIC && d.accent == 4 && d.animations == 1 && d.wallpaper == STI_WALL_IMAGE);
+    CHECK(d.env == STI_ENV_CLASSIC && d.accent == 4 && d.animations == 1 && d.wallpaper == sti_install_wallpaper_default());
     CHECK(!strcmp(d.wall_image, "stimg_coucher_de_sol.py"));
   }
   /* a portal file without K= and without an image keeps its environment and accent;
@@ -444,10 +454,10 @@ static void scenario_control_center(void) {
   key(eadk_key_down);      /* Animations */
   key(eadk_key_ok);        /* off */
   key(eadk_key_down);      /* Fond d'ecran */
-  key(eadk_key_left);      /* Installation -> Anime (Image needs a Gallery choice) */
+  key(eadk_key_left);      /* Chess (default) -> MZ rotation (Uni, Degrade, Anime and Image were removed) */
   wait_ms(150);
   snap("07_control_center_changed");
-  key_n(eadk_key_down, 3); /* Informations systeme */
+  key_n(eadk_key_down, 2); /* Informations systeme */
   key(eadk_key_ok);
   wait_ms(200);
   snap("08_system_info");
@@ -459,7 +469,7 @@ static void scenario_control_center(void) {
   const char *t = rec_text("sti2dos.py");
   CHECK(strstr(t, "A=8") != 0);
   CHECK(strstr(t, "N=0") != 0);
-  CHECK(strstr(t, "W=2") != 0);
+  CHECK(strstr(t, "W=5") != 0);
   /* theme row changes the shared STI2D-Play theme (sti2dplay.py) */
   script_reset();
   wait_ms(100);
@@ -484,7 +494,7 @@ static void goto_pin_settings(void) {
   key(eadk_key_down);
   key(eadk_key_down);
   key(eadk_key_ok);        /* Centre */
-  key_n(eadk_key_down, 7); /* Code PIN */
+  key_n(eadk_key_down, 6); /* Code PIN (the "Style anime" row was removed) */
   key(eadk_key_ok);
   wait_ms(150);
 }
@@ -677,7 +687,7 @@ static void scenario_calendar(void) {
 }
 
 static void scenario_gallery(void) {
-  printf("scenario: Gallery and wallpaper\n");
+  printf("scenario: Gallery (no wallpaper from it any more)\n");
   static char img[8192];
   int n = make_stimg(img, 160, 120);
   CHECK(np_file_write("stimg_rayures.py", img, (uint32_t)n));
@@ -694,17 +704,15 @@ static void scenario_gallery(void) {
   wait_ms(100);
   snap("33_gallery_full");
   key(eadk_key_back);
-  key(eadk_key_shift); /* wallpaper */
-  key(eadk_key_ok);    /* closes the message */
+  int before = sti_v2_cfg()->wallpaper;
+  key(eadk_key_shift); /* used to set the wallpaper: nothing now */
   key(eadk_key_back);
   wait_ms(600);
-  snap("34_home_image_wallpaper");
+  snap("34_home_after_gallery");
   run();
-  CHECK(sti_v2_cfg()->wallpaper == STI_WALL_IMAGE);
-  const char *wall = sti_v2_cfg()->wall_image;
-  CHECK(!strcmp(wall, "stimg_rayures.py") || !strcmp(wall, "stimg_petit_logo.py"));
+  CHECK(sti_v2_cfg()->wallpaper == before && sti_v2_wallpaper_available(before));
   char chosen[32];
-  strcpy(chosen, wall);
+  strcpy(chosen, "stimg_rayures.py"); /* the first in the list */
   script_reset();
   wait_ms(250);
   key(eadk_key_down);
@@ -717,8 +725,7 @@ static void scenario_gallery(void) {
   wait_ms(100);
   snap("36_gallery_after_delete");
   run();
-  CHECK(np_file_read(chosen, 0) == 0);
-  CHECK(sti_v2_cfg()->wallpaper != STI_WALL_IMAGE);
+  CHECK(np_file_read(chosen, 0) == 0 || np_file_read("stimg_petit_logo.py", 0) == 0);
   /* empty gallery explains how to import */
   mock_fs_reset();
   sti_v2_load();

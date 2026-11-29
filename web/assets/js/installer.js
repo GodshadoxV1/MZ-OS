@@ -229,13 +229,14 @@
     return -1;
   }
   /* as userland/installer/wallpaper.py customize(), on the userland element */
-  function customize(userland, resource, rotating) {
+  var WALL_MODES = { image: 0, logo: 1, chess: 2 };  /* the byte after END (wallpaper.py MODES) */
+  function customize(userland, resource, mode) {
     var start = indexOf(userland, MARK);
     if (start < 0 || indexOf(userland, MARK, start + 1) >= 0) throw new Error("Cette version de MZ ne contient pas la ressource de fond attendue.");
     var pos = start + MARK.length, end = pos + RESOURCE_SIZE;
-    if (indexOf(userland, END, end) !== end || userland[end + END.length] > 1) throw new Error("Cette version de MZ ne contient pas la ressource de fond attendue.");
+    if (indexOf(userland, END, end) !== end || userland[end + END.length] > 2) throw new Error("Cette version de MZ ne contient pas la ressource de fond attendue.");
     if (resource) userland.set(resource, pos);
-    userland[end + END.length] = rotating ? 1 : 0;
+    userland[end + END.length] = mode;
   }
   /* as wallpaper.py decode(): a STIMG1 file -> palette (32 bytes) + 160x120 pixels, 4 bits each */
   function decodeStimg(text) {
@@ -520,7 +521,7 @@
       var userland = elements.filter(function (e) { return e.address === target.userland; })[0];
       if (!userland) throw new Error("Fichier MZ du slot " + slot + " invalide.");
       var wallMode = $("wall-mode").value;
-      if (wallMode !== "image" || wallpaperResource) customize(userland.data, wallMode === "import" ? wallpaperResource : null, wallMode === "logo");
+      customize(userland.data, wallMode === "import" ? wallpaperResource : null, WALL_MODES[wallMode === "import" ? "image" : wallMode]);
 
       var list = [];
       if (mode === "pack" && play && packChosen.size) {
@@ -586,13 +587,15 @@
     wallpaperReady = wallMode !== "import";
     $("wall-file").value = "";
     $("wall-preview").getContext("2d").clearRect(0, 0, 160, 120);
-    $("wall-preview").classList.toggle("hidden", wallMode === "logo");
+    $("wall-preview").classList.toggle("hidden", wallMode !== "image" && wallMode !== "import");
+    $("chess-preview").classList.toggle("hidden", wallMode !== "chess");
     $("mz-motion-preview").classList.toggle("hidden", wallMode !== "logo");
     $("wall-picker").classList.toggle("hidden", wallMode !== "import");
-    $("wall-state").textContent = wallMode === "logo" ? "Fond animé intégré à MZ." : wallMode === "import" ? "Sélectionne le fichier .py exporté par le portail." : "Fond inclus · Touché du bout des doigts";
+    $("wall-state").textContent = wallMode === "chess" ? "Fond animé · Chess" : wallMode === "logo" ? "Fond animé intégré à MZ." : wallMode === "import" ? "Sélectionne le fichier .py exporté par le portail." : "Fond inclus · Touché du bout des doigts";
     updateButton();
   }
   $("wall-mode").addEventListener("change", selectWallpaper);
+  selectWallpaper();
   $("wall-file").addEventListener("change", async function (ev) {
     var file = ev.target.files[0];
     wallpaperResource = null;

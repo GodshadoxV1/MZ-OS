@@ -1143,11 +1143,9 @@
   }
   /* the preferences file the firmware reads (firmware/v2/src/config.c): no PIN, no date */
   function calcPrefsFile() {
-    var w = currentWall();
-    var file = w && conv.result ? conv.result.filename : "";
+    /* no W=: the wallpaper is chosen at installation (Chess, Installation or MZ rotation) */
     return "# MZ-OS V2 : reglages (ne pas modifier a la main)\n" +
-      "E=" + prefs.calcEnv + "\nA=" + prefs.accent + "\nN=" + (prefs.calcAnim ? 1 : 0) + "\n" +
-      "W=" + (file ? 3 : 1) + "\nI=" + file + "\n";
+      "E=" + prefs.calcEnv + "\nA=" + prefs.accent + "\nN=" + (prefs.calcAnim ? 1 : 0) + "\n";
   }
 
   function bytesToHex(bytes) {
@@ -1225,7 +1223,7 @@
       '<div class="page-actions" style="margin-top:14px"><button class="btn btn-primary" id="pin-export" type="button" data-act="pin-export">' + icon("check") + 'Générer le fichier de configuration PIN</button></div>' +
       '<p class="faint small" style="margin-top:10px">Le PIN ne sera pas inclus dans les profils ni dans les codes de partage. Le code de récupération sera affiché une seule fois.</p></section>' +
       '<section class="card section"><div class="card-head"><h3>Réglages pour la calculatrice</h3><span class="badge accent">sti2dos.py</span></div>' +
-      '<p class="muted small" style="margin-bottom:12px">MZ-OS lit ses préférences dans le script <code>sti2dos.py</code>. Ce fichier reprend l\'interface, la couleur, les animations' + (currentWall() ? " et le fond exporté" : "") + ". Envoie-le comme un script Python (my.numworks.com ou nwlink). Le PIN se configure séparément avec le fichier sti2dos-pin-setup.py.</p>" +
+      '<p class="muted small" style="margin-bottom:12px">MZ-OS lit ses préférences dans le script <code>sti2dos.py</code>. Ce fichier reprend l\'interface, la couleur et les animations (le fond se choisit à l\'installation). Envoie-le comme un script Python (my.numworks.com ou nwlink). Le PIN se configure séparément avec le fichier sti2dos-pin-setup.py.</p>' +
       '<pre class="code-box" style="margin:0">' + esc(calcPrefsFile()) + "</pre>" +
       '<div class="page-actions" style="margin-top:14px"><button class="btn" type="button" data-act="calc-prefs">' + icon("download") + "Télécharger sti2dos.py</button></div></section>"
     );
