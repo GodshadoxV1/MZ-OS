@@ -360,33 +360,42 @@ void v2_wallpaper_invalidate(void) {}
 #include "chess_wallpaper.inc"
 
 /* One row of spans (see userland/tools/make_chess_wallpaper.py) into the strip. */
-static void chess_row(const uint8_t *r, color_t *dst, int x0) {
+static void chess_row(const uint8_t *r, color_t *dst) {
   int n = *r++;
   while (n--) {
     int x = r[0] | (r[1] << 8), len = r[2];
     r += 3;
-    color_t *d = dst + x0 + x;
+    color_t *d = dst + x;
     for (int i = 0; i < len; i++) d[i] = chess_palette[r[i]];
     r += len;
   }
 }
 
-/* The hands, still, and the pawn of the given frame, in the middle of a black screen. */
-static void draw_chess(int frame) {
+/* The hands, still, and the pawn turned by step / CHESS_STEPS of a turn around its middle,
+ * in the middle of a black screen. The pawn is stored once, upright, at twice the screen's
+ * scale: each pixel of its disc takes the pawn's pixel it comes from (Q14 sine table). */
+static void draw_chess(int step) {
   gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, 0);
-  if (frame < 0 || frame >= CHESS_FRAMES) frame = 0;
+  step = ((step % CHESS_STEPS) + CHESS_STEPS) % CHESS_STEPS;
+  int32_t sn = chess_sin[step], cs = chess_sin[(step + CHESS_STEPS / 4) % CHESS_STEPS];
   int y0 = NP_MAX(gfx_y0, CHESS_Y), y1 = NP_MIN(gfx_y1, CHESS_Y + CHESS_H);
   for (int y = y0; y < y1; y++) {
     color_t *dst = gfx_buf + (y - gfx_y0) * SCREEN_W;
     int by = y - CHESS_Y;
-    chess_row(chess_data + chess_bg_rows[by], dst, 0);
-    int py = by - CHESS_PY;
-    if (py >= 0 && py < CHESS_PH)
-      chess_row(chess_data + chess_frames[frame] + chess_frame_rows[frame * CHESS_PH + py], dst, CHESS_PX);
+    chess_row(chess_hands + chess_rows[by], dst);
+    int dy = by - CHESS_CY;
+    if (dy < -CHESS_R || dy > CHESS_R) continue;
+    for (int dx = -CHESS_R; dx <= CHESS_R; dx++) {
+      int sx = ((cs * dx + sn * dy) >> 13) + CHESS_SW / 2;
+      int sy = ((-sn * dx + cs * dy) >> 13) + CHESS_SH / 2;
+      if (sx < 0 || sx >= CHESS_SW || sy < 0 || sy >= CHESS_SH) continue;
+      uint8_t c = chess_pawn[sy * CHESS_SW + sx];
+      if (c) dst[CHESS_CX + dx] = chess_palette[c];
+    }
   }
 }
-int sti_v2_chess_frames(void) { return CHESS_FRAMES; }
-int sti_v2_chess_frame_ms(void) { return CHESS_FRAME_MS; }
+int sti_v2_chess_frames(void) { return CHESS_STEPS; }
+int sti_v2_chess_frame_ms(void) { return CHESS_STEP_MS; }
 
 /* One revolution is 64 frames. The logo fits beside the middle row of apps. */
 static int logo_sine(int frame) {
@@ -415,7 +424,7 @@ static void draw_mz_rotation(int frame, color_t ink) {
   }
 }
 
-/* frame: the animation's frame (MZ rotation: 0..63, Chess: 0..CHESS_FRAMES-1) */
+/* frame: the animation's step (MZ rotation: 0..63, Chess: 0..CHESS_STEPS-1, the pawn's angle) */
 void v2_wallpaper(int frame) {
   const sti_palette_t *p = sti_palette();
   switch (sti_v2_cfg()->wallpaper) {
