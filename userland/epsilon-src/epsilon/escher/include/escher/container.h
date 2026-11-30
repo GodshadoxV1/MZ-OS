@@ -34,6 +34,8 @@ class Container : public RunLoop {
  protected:
   static App* activeApp() { return s_activeApp; }
   virtual Window* window() = 0;
+  int animationPeriod() override;
+  void animationFrame() override;
 
  private:
   int numberOfTimers() override;

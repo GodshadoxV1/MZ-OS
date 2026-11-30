@@ -1,3 +1,5 @@
+#include <stdlib.h>
+#include <ion/circuit_breaker.h> // DSOS_TEST_HOOK
 #include "events.h"
 
 #include <SDL.h>
@@ -131,6 +133,21 @@ Event getEvent(int* timeout) {
   if (nextEvent == Ion::Events::Timeout) {
     *timeout = 0;
     nextEvent = Ion::Events::None;
+  }
+  /* DSOS_TEST_HOOK: behave like the device kernel on Home */
+  if (getenv("SIM_KERNEL_HOME") && nextEvent == Ion::Events::Home &&
+      Ion::CircuitBreaker::hasCheckpoint(
+          Ion::CircuitBreaker::CheckpointType::Home)) {
+    Ion::CircuitBreaker::loadCheckpoint(
+        Ion::CircuitBreaker::CheckpointType::Home);
+  }
+  /* DSOS_TEST_HOOK: worst case for On/Off, wake up through the Home
+   * checkpoint */
+  if (getenv("SIM_KERNEL_ONOFF") && nextEvent == Ion::Events::OnOff &&
+      Ion::CircuitBreaker::hasCheckpoint(
+          Ion::CircuitBreaker::CheckpointType::Home)) {
+    Ion::CircuitBreaker::loadCheckpoint(
+        Ion::CircuitBreaker::CheckpointType::Home);
   }
   return nextEvent;
 }

@@ -30,6 +30,10 @@ L’espace des apps de MZ fait 2,31 Mo par emplacement : les plus gros jeux (FNA
 
 Les fichiers pour les deux emplacements se trouvent dans `userland/firmware/n0120`. La base Epsilon de l’archive correspond à la révision `ea4d93bac83ccdf2ab7bc562e994408f3be11d60`, avec la version de compilation ciblée 26.3.0. Les essais sur ordinateur vérifient la navigation. Le fonctionnement complet sur une N0120 physique reste à confirmer.
 
+## LED (NUMLED)
+
+Sur l’accueil MZ, la tuile **LED** ouvre l’app de [NUMLED](https://github.com/derim00/numled) par derim00 : des effets pour la LED RGB de la calculatrice (menu lumineux, couleur fixe, arc-en-ciel, respiration, gyrophare, feu, disco, Morse, éteinte ; **+** et **−** pour la luminosité) et deux jeux, **Simon** et **Réflexes**. L’effet choisi continue dans toutes les apps et sur l’accueil MZ. NUMLED est sous licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (usage non commercial, même licence pour ses modifications) : voir `userland/epsilon-src/epsilon/apps/led/LICENSE-NUMLED`.
+
 ## Sources
 
 Les écrans de la grille sont dans `firmware/v2/src`. Le carrousel et le thème sont dans `firmware/sti2d-play-source-v1/launcher/src/sti2d.c`. Les conditions de l’archive et des composants tiers sont conservées dans les sources. Voir `BUILD.md` pour la reconstruction.

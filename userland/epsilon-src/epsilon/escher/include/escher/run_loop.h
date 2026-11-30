@@ -16,6 +16,10 @@ class RunLoop {
   virtual int numberOfTimers();
   virtual Timer* timerAtIndex(int i);
   virtual void listenToExternalEvents() = 0;
+  /* Userland animations: when animationPeriod() > 0 (in ms), events are waited
+   * for at most that long and animationFrame() is called on every step. */
+  virtual int animationPeriod() { return 0; }
+  virtual void animationFrame() {}
 
  private:
   // Returns true while the Termination event is not fired.

@@ -1,0 +1,26 @@
+The LED app (apps/led), the LED effects engine and the related changes to apps_container,
+home/controller, escher (run loop, container, app) and the simulator's events come from NUMLED
+by derim00 (https://github.com/derim00/numled, commit 94e2718), applied to MZ's Epsilon tree.
+Changes made for MZ: the apps/module.mak line, no version change in the Makefile, the
+duplicate checkpoint reset of AppsContainer::run removed, and apps/sti2d/host.cpp ticks the
+engine while the MZ shell runs. Its licence:
+
+NUMLED is licensed under the Creative Commons Attribution-NonCommercial-
+ShareAlike 4.0 International License (CC BY-NC-SA 4.0).
+
+You may copy, redistribute, remix, transform and build upon this material for
+non-commercial purposes, provided that you give appropriate credit, indicate if
+changes were made, and distribute your contributions under the same license.
+
+Full legal text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+Summary:         https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+This repository does not contain NumWorks Epsilon. The patch
+(patches/numled-epsilon.patch) applies to NumWorks' own source code, which
+each user downloads from https://github.com/numworks/epsilon. Epsilon is
+copyright NumWorks, all rights reserved, and is not covered by this license.
+NumWorks is a registered trademark of NumWorks.
+
+NUMLED is an unofficial fan project, not affiliated with or endorsed by
+NumWorks. The LED app icon is an original drawing (apps/led/gen_icon.py in
+the patch).
