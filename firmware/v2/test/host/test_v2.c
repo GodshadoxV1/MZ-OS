@@ -687,57 +687,50 @@ static void scenario_calendar(void) {
   CHECK(strstr(rec_text("stical.py"), "controle") == 0);
 }
 
-static void scenario_gallery(void) {
-  printf("scenario: Gallery (no wallpaper from it any more)\n");
-  static char img[8192];
-  int n = make_stimg(img, 160, 120);
-  CHECK(np_file_write("stimg_rayures.py", img, (uint32_t)n));
-  n = make_stimg(img, 80, 60);
-  CHECK(np_file_write("stimg_petit_logo.py", img, (uint32_t)n));
-  script_reset();
-  wait_ms(200);
-  key(eadk_key_down);
-  key_n(eadk_key_right, 2); /* Galerie */
-  key(eadk_key_ok);
-  wait_ms(200);
-  snap("32_gallery");
-  key(eadk_key_ok);
-  wait_ms(100);
-  snap("33_gallery_full");
-  key(eadk_key_back);
-  int before = sti_v2_cfg()->wallpaper;
-  key(eadk_key_shift); /* used to set the wallpaper: nothing now */
-  key(eadk_key_back);
-  wait_ms(600);
-  snap("34_home_after_gallery");
-  run();
-  CHECK(sti_v2_cfg()->wallpaper == before && sti_v2_wallpaper_available(before));
-  char chosen[32];
-  strcpy(chosen, "stimg_rayures.py"); /* the first in the list */
-  script_reset();
-  wait_ms(250);
-  key(eadk_key_down);
-  key_n(eadk_key_right, 2);
-  key(eadk_key_ok);
-  key(eadk_key_backspace);
-  wait_ms(100);
-  snap("35_gallery_delete_confirm");
-  key(eadk_key_ok);
-  wait_ms(100);
-  snap("36_gallery_after_delete");
-  run();
-  CHECK(np_file_read(chosen, 0) == 0 || np_file_read("stimg_petit_logo.py", 0) == 0);
-  /* empty gallery explains how to import */
+static void scenario_banner(void) {
+  printf("scenario: Texte defilant (in the Gallery's place)\n");
   mock_fs_reset();
   sti_v2_load();
   script_reset();
-  wait_ms(250);
+  wait_ms(200);
+  key(eadk_key_down);
+  key_n(eadk_key_right, 2); /* Texte defilant */
+  key(eadk_key_ok);
+  wait_ms(150);
+  snap("32_banner_empty");
+  /* "bonjour", letters with Alpha locked: b=ln o=9 n=8 j=pi u=x r=4 */
+  static const uint8_t word[] = {eadk_key_ln, eadk_key_nine, eadk_key_eight, eadk_key_pi,
+                                 eadk_key_nine, eadk_key_multiplication, eadk_key_four};
+  for (unsigned i = 0; i < sizeof word; i++) key(word[i]);
+  key(eadk_key_down);       /* Taille 4 */
+  key_n(eadk_key_right, 2); /* 6 */
+  key(eadk_key_down);       /* Couleur Blanc */
+  key(eadk_key_right);      /* Rouge */
+  wait_ms(100);
+  snap("33_banner_settings");
+  key(eadk_key_ok);         /* the text scrolls */
+  wait_ms(1500);
+  snap("34_banner_scrolling");
+  key(eadk_key_back);       /* back to the settings */
+  wait_ms(100);
+  key(eadk_key_back);       /* back home: saved */
+  wait_ms(200);
+  run();
+  const char *t = rec_text("mztexte.py");
+  CHECK(strstr(t, "T=bonjour\n") != 0);
+  CHECK(strstr(t, "S=6\n") != 0);
+  CHECK(strstr(t, "C=1\n") != 0);
+  /* opened again: the same text and settings */
+  script_reset();
+  wait_ms(200);
   key(eadk_key_down);
   key_n(eadk_key_right, 2);
   key(eadk_key_ok);
-  wait_ms(100);
-  snap("37_gallery_empty");
+  wait_ms(150);
+  snap("35_banner_again");
+  key(eadk_key_back);
   run();
+  CHECK(strstr(rec_text("mztexte.py"), "T=bonjour\n") != 0);
 }
 
 int main(int argc, char **argv) {
@@ -756,7 +749,7 @@ int main(int argc, char **argv) {
   scenario_terminal();
   scenario_clock();
   scenario_calendar();
-  scenario_gallery();
+  scenario_banner();
   printf("\n%d checks passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;
 }

@@ -259,7 +259,7 @@ int main(int argc, char **argv) {
   script_reset();
   wait_ms(150);
   key(eadk_key_down); /* Mes apps */
-  key(eadk_key_down); /* Galerie */
+  key(eadk_key_down); /* Texte defilant */
   key_n(eadk_key_right, 3); /* Fichiers */
   key(eadk_key_ok);
   wait_ms(120);

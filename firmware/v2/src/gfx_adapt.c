@@ -267,13 +267,13 @@ void v2_glyph(int id, int cx, int cy, color_t c) {
       for (int j = 0; j < 2; j++)
         for (int i = 0; i < 3; i++) gfx_fill(cx - 7 + i * 6, cy + 1 + j * 5, 3, 3, c);
       break;
-    case V2_GLYPH_GALLERY:
+    case V2_GLYPH_TEXT: /* a line of text and an arrow: the text scrolls to the left */
       gfx_rrect_outline(cx - 13, cy - 10, 26, 20, 4, 2, c, 256);
-      v2_line(cx - 9, cy + 6, cx - 3, cy - 1, 2, c);
-      v2_line(cx - 3, cy - 1, cx + 2, cy + 4, 2, c);
-      v2_line(cx + 2, cy + 4, cx + 5, cy + 1, 2, c);
-      v2_line(cx + 5, cy + 1, cx + 9, cy + 6, 2, c);
-      gfx_circle(cx + 5, cy - 4, 2, c, 256);
+      v2_line(cx - 4, cy - 5, cx + 6, cy - 5, 2, c);
+      v2_line(cx + 1, cy - 5, cx + 1, cy + 2, 2, c);
+      v2_line(cx - 8, cy + 5, cx + 8, cy + 5, 2, c);
+      v2_line(cx - 8, cy + 5, cx - 5, cy + 2, 2, c);
+      v2_line(cx - 8, cy + 5, cx - 5, cy + 8, 2, c);
       break;
     case V2_GLYPH_TERMINAL:
       gfx_rrect_outline(cx - 13, cy - 10, 26, 20, 4, 2, c, 256);
