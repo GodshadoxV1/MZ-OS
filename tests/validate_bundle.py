@@ -88,7 +88,7 @@ for m in ("n0110", "n0115", "n0120"):
 
 src = ROOT / "firmware/v2/src"
 for f in ["config.c", "pin.c", "crypto.c", "control_center.c", "clock.c", "terminal.c", "input_pi.c", "pin_screen.c",
-          "gfx_adapt.c", "home_os.c", "gallery.c", "calendar.c", "stimg.c"]:
+          "gfx_adapt.c", "home_os.c", "banner.c", "calendar.c", "stimg.c"]:
     check((src / f).is_file(), f"module V2 : {f}")
 mk = (ROOT / "firmware/sti2d-play-source-v1/Makefile").read_text()
 check("../v2/src/*.c" in mk and "sti2dos-n0110" in mk and "sti2dos-n0120" in mk, "Makefile : modules V2 dans LAUNCHER_SRC, cibles par modèle")

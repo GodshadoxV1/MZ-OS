@@ -2,13 +2,13 @@
  *
  * App build (.nwa):
  *   row 0      Jeux    Favoris   Matrices IA
- *   row 1   Mes apps  Horloge  Calendrier  Galerie
+ *   row 1   Mes apps  Horloge  Calendrier  Texte defilant
  *   row 2      Terminal  Centre   Fichiers
  *
  * Userland build (STI_USERLAND, the calculator's home screen):
  *   row 0   Calculatrice  Jeux  Favoris  Matrices IA
  *   row 1        Mes apps  Horloge  Calendrier
- *   row 2   Galerie  Terminal  Centre  Fichiers
+ *   row 2   Texte defilant  Terminal  Centre  Fichiers
  *
  * Arrows move between the cells (up/down go to the nearest cell of the row
  * above/below), OK opens, Back or Home quits to the calculator. Two presses of
@@ -19,11 +19,11 @@
 
 #if STI_USERLAND
 enum {
-  T_MATHS, T_GAMES, T_FAVS, T_AI, T_APPS, T_CLOCK, T_CAL, T_GALLERY, T_TERM, T_CONTROL, T_FILES, N_TILES
+  T_MATHS, T_GAMES, T_FAVS, T_AI, T_APPS, T_CLOCK, T_CAL, T_TEXT, T_TERM, T_CONTROL, T_FILES, N_TILES
 };
 #else
 enum {
-  T_GAMES, T_FAVS, T_AI, T_APPS, T_CLOCK, T_CAL, T_GALLERY, T_TERM, T_CONTROL, T_FILES, N_TILES
+  T_GAMES, T_FAVS, T_AI, T_APPS, T_CLOCK, T_CAL, T_TEXT, T_TERM, T_CONTROL, T_FILES, N_TILES
 };
 #endif
 
@@ -40,7 +40,7 @@ static const struct {
     {"Mes apps", "Applications ajoutees par toi", V2_GLYPH_APPS, 1, -2},
     {"Horloge", "Heure, chrono, minuteur", V2_GLYPH_CLOCK, 1, 0},
     {"Calendrier", "Mois et evenements", V2_GLYPH_CALENDAR, 1, 2},
-    {"Galerie", "Images et fond d'ecran", V2_GLYPH_GALLERY, 2, -3},
+    {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 2, -3},
     {"Terminal", "Diagnostic du systeme", V2_GLYPH_TERMINAL, 2, -1},
     {"Centre de controle", "Theme, PIN, systeme", V2_GLYPH_CONTROL, 2, 1},
     {"Fichiers", "Lire les documents importes", V2_GLYPH_FILES, 2, 3},
@@ -51,7 +51,7 @@ static const struct {
     {"Mes apps", "Apps installees a cote", V2_GLYPH_APPS, 1, -3},
     {"Horloge", "Heure, chrono, minuteur", V2_GLYPH_CLOCK, 1, -1},
     {"Calendrier", "Mois et evenements", V2_GLYPH_CALENDAR, 1, 1},
-    {"Galerie", "Images et fond d'ecran", V2_GLYPH_GALLERY, 1, 3},
+    {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 1, 3},
     {"Terminal", "Diagnostic du systeme", V2_GLYPH_TERMINAL, 2, -2},
     {"Centre de controle", "Theme, PIN, systeme", V2_GLYPH_CONTROL, 2, 0},
     {"Fichiers", "Lire les documents importes", V2_GLYPH_FILES, 2, 2},
@@ -174,7 +174,7 @@ static int open_tile(int t) {
       break;
     case T_CLOCK: r = sti_v2_clock(); break;
     case T_CAL: r = sti_v2_calendar(); break;
-    case T_GALLERY: r = sti_v2_gallery(); break;
+    case T_TEXT: r = sti_v2_banner(); break;
     case T_TERM: r = sti_v2_terminal(); break;
     case T_CONTROL: r = sti_v2_control_center(); break;
     case T_FILES: r = sti_v2_files(); break;
