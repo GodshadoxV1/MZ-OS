@@ -30,8 +30,9 @@ static int passed, failed;
 /* ------------------------------------------------------------------ host */
 static const char *const builtin[] = {"Calculs", "Grapheur", "Python", "Statistiques", "Probabilites",
                                       "Inference", "Equations", "Suites", "Regressions", "Elements",
-                                      "Finance", "Parametres"};
-#define N_BUILTIN 12
+                                      "Finance", "LED", "Parametres"}; /* LED: NUMLED's app */
+#define N_BUILTIN 13
+#define LED_INDEX 11
 static bool exam;
 static bool demo_exam_led;
 static bool demo_exam_led_was_enabled;
@@ -250,25 +251,17 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == -1);
   CHECK(sti_v2_env() == STI_ENV_OS);
 
-  printf("userland: Files reads a transferred text document without executing it\n");
+  printf("userland: the LED tile opens NUMLED's LED app (in the place of Files)\n");
   fresh();
-  {
-    static const char document[] = "# coding: utf-8\n# STI2D-DOC-V1\n# TITLE: Document de test\n#|Premiere ligne du document\n#|Deuxieme ligne\n";
-    CHECK(np_file_write("stidoc_test.py", document, sizeof document - 1));
-  }
   script_reset();
   wait_ms(150);
   key(eadk_key_down); /* Mes apps */
   key(eadk_key_down); /* Texte defilant */
-  key_n(eadk_key_right, 3); /* Fichiers */
+  key_n(eadk_key_right, 3); /* LED */
+  wait_ms(250);
+  snap("ul_led_tile");
   key(eadk_key_ok);
-  wait_ms(120);
-  key(eadk_key_ok); /* open the transferred text file */
-  wait_ms(180);
-  snap("ul_file_reader");
-  key(eadk_key_back); /* back to the files list */
-  wait_ms(180);
-  CHECK(shell(false) == -1);
+  CHECK(shell(false) == STI_UL_BUILTIN && req.index == LED_INDEX);
 
   printf("userland: Classic exam mode is a non-restrictive demo with LED cleanup\n");
   fresh();

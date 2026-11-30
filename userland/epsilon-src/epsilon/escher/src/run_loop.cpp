@@ -36,6 +36,10 @@ bool RunLoop::step() {
 
   // Fetch the event, if any
   int eventDuration = Timer::TickDuration;
+  int animation = animationPeriod();
+  if (animation > 0 && animation < eventDuration) {
+    eventDuration = animation;
+  }
   int timeout = eventDuration;
 
   Ion::Events::Event event = Ion::Events::getEvent(&timeout);
@@ -83,6 +87,10 @@ bool RunLoop::step() {
 #endif
 
     dispatchEvent(event);
+  }
+
+  if (animation > 0 && event != Ion::Events::Termination) {
+    animationFrame();
   }
 
   return event != Ion::Events::Termination;

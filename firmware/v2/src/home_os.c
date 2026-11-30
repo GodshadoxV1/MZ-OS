@@ -8,7 +8,7 @@
  * Userland build (STI_USERLAND, the calculator's home screen):
  *   row 0   Calculatrice  Jeux  Favoris  Matrices IA
  *   row 1        Mes apps  Horloge  Calendrier
- *   row 2   Texte defilant  Terminal  Centre  Fichiers
+ *   row 2   Texte defilant  Terminal  Centre  LED (NUMLED)
  *
  * Arrows move between the cells (up/down go to the nearest cell of the row
  * above/below), OK opens, Back or Home quits to the calculator. Two presses of
@@ -16,6 +16,9 @@
 #include <string.h>
 #include "sti_v2_ui.h"
 #include "live.h"
+#if STI_USERLAND
+#include "sti_userland.h"
+#endif
 
 #if STI_USERLAND
 enum {
@@ -43,7 +46,7 @@ static const struct {
     {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 2, -3},
     {"Terminal", "Diagnostic du systeme", V2_GLYPH_TERMINAL, 2, -1},
     {"Centre de controle", "Theme, PIN, systeme", V2_GLYPH_CONTROL, 2, 1},
-    {"Fichiers", "Lire les documents importes", V2_GLYPH_FILES, 2, 3},
+    {"LED", "Effets lumineux, Simon, Reflexes", V2_GLYPH_FILES, 2, 3},
 #else
     {"Jeux", "La bibliotheque MZ", V2_GLYPH_GAMES, 0, -2},
     {"Favoris", "Tes jeux preferes", V2_GLYPH_STAR, 0, 0},
@@ -146,6 +149,20 @@ static int move(int sel, uint64_t p) {
 }
 
 /* opens a cell: a game index, STI_QUIT, STI_EXTERNAL, STI_V2_SWITCH_ENV, or -1 to stay */
+#if STI_USERLAND
+/* NUMLED's LED app (github.com/derim00/numled), one of Epsilon's apps in this userland */
+static int led_app(void) {
+  for (int i = 0; i < sti_host_builtin_count(); i++)
+    if (!strcmp(sti_host_builtin_name(i), "LED")) {
+      if (sti_host_builtin_allowed(i)) return STI_BUILTIN_BASE - i;
+      v2_message("LED", "Le mode examen garde la LED.", 0);
+      return -1;
+    }
+  v2_message("LED", "L'app LED n'est pas dans ce systeme.", 0);
+  return -1;
+}
+#endif
+
 static int open_tile(int t) {
   int r = -1;
   switch (t) {
@@ -177,7 +194,11 @@ static int open_tile(int t) {
     case T_TEXT: r = sti_v2_banner(); break;
     case T_TERM: r = sti_v2_terminal(); break;
     case T_CONTROL: r = sti_v2_control_center(); break;
+#if STI_USERLAND
+    case T_FILES: r = led_app(); break; /* the LED app of NUMLED (an Epsilon app) */
+#else
     case T_FILES: r = sti_v2_files(); break;
+#endif
     default: break;
   }
   if (r == STI_V2_QUIT) return STI_QUIT;
