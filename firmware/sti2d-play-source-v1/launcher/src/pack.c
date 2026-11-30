@@ -85,7 +85,7 @@ static char *put(char *o, char *end, const char *s) {
 }
 
 int pack_write_save(char *out, int cap, const char *old, uint32_t old_n, int card,
-                    const char *const *ids, int count, const bool *fav) {
+                    const char *const *ids, int count, const bool *fav, const char *launch) {
   char *o = out, *end = out + cap - 2;
   int t = old ? digit_after(old, old_n, "T=") : -1, m = old ? digit_after(old, old_n, "M=") : -1;
   if (card < 0) card = old ? digit_after(old, old_n, "C=") : -1;
@@ -106,6 +106,11 @@ int pack_write_save(char *out, int cap, const char *old, uint32_t old_n, int car
     first = false;
   }
   o = put(o, end, "\"\n");
+  if (launch) {
+    o = put(o, end, "G=\"");
+    o = put(o, end, launch);
+    o = put(o, end, "\"\n");
+  }
   *o++ = 0;
   return (int)(o - out);
 }

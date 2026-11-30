@@ -10,6 +10,9 @@ typedef struct {
   uint32_t size;
   uint32_t start; /* where the app is in flash (0 in host tests) */
 } sti_app_t;
+#ifndef STI_PACK
+#define STI_PACK 0 /* 1: MZ Play, the pack app (userland/tools/make_play_kit.py) */
+#endif
 #define STI_MAX_APPS 32
 int sti_apps_scan(sti_app_t *out, int max);
 /* Remet a neuf la RAM de l'app (apres une app lancee, ou np_session_end) */
@@ -48,9 +51,14 @@ int sti_pack_info(int *pack_games);
 /* MZ Play in orbit (orbit.c): the games, their favourites, and opening one */
 #define STI_ORBIT_CARDS (-60) /* the orbit asks for the cards of MZ Play */
 #define STI_ORBIT_BACK (-61)  /* the cards go back to the orbit */
+#define STI_ORBIT_NONE (-62)  /* nothing to start */
+/* The games in orbit (orbit.c): in MZ (STI_USERLAND) the games installed and those of the MZ Play
+ * pack app; in the pack app itself (STI_PACK) its own games. */
 int sti_orbit_items(const char **names, bool *favs, int max);
 bool sti_orbit_in_pack(int j);
-bool sti_orbit_open(int j);
+const char *sti_orbit_sub(int j); /* the panel's second line, or NULL */
+/* starts game j: a game index (STI_PACK), STI_EXTERNAL (sti_external set), or STI_ORBIT_NONE */
+int sti_orbit_open(int j);
 void sti_orbit_fav(int j);
 int sti_run_settings(void);
 int sti_matrices_game(void);          /* l'IA Matrices, ou -1 */

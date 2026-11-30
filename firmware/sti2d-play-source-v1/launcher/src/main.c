@@ -90,7 +90,9 @@ int main(void) {
     sti_v2_load();
     sti_load();
     ui_init();
+#if !STI_PACK /* (MZ Play, the pack app: MZ's own lock screen keeps the calculator) */
     if (sti_v2_pin_unlock() != 0) return np_session_end();
+#endif
     np_wait_release();
     bool returning = false;
     int r;

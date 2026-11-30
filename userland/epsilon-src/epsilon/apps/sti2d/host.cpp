@@ -49,12 +49,166 @@ void setBlinking(uint16_t periodInMilliseconds, float dutyCycle);
 void setLock(bool locked);
 } }
 
+#if STI_SIMULATOR
+/* The MZ simulator (make PLATFORM=linux epsilon.bin, see userland/simulator.md): the shell's
+ * device code runs on the computer. The flash and the file system are mapped where they are
+ * on an N0120 (the shell keeps addresses in 32 bits): the apps area of slot A (0x90190000)
+ * (MZ_SIM_APPS: an apps image, as the installer writes it), and a file system of its own at
+ * 0x24000000 (MZ_SIM_FILES: a file of `name<TAB>content` lines with \n escapes). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <unistd.h>
+static char s_simArena[256 * 1024];
+#define _external_apps_RAM_start (s_simArena[0])
+#define _external_apps_RAM_end (s_simArena[sizeof(s_simArena)])
+#define USERLAND_ORIGIN (*Sti2d::SimHeader())
+namespace Sti2d {
+static constexpr uint32_t k_simAppsStart = 0x90190000, k_simAppsEnd = 0x90400000;
+static constexpr uint32_t k_simStorage = 0x24000000, k_simStorageSize = 0x8000;
+static void simPut(uint8_t*& o, const char* name, const char* content, uint32_t len) {
+  uint32_t nlen = strlen(name) + 1, total = 2 + nlen + len;
+  o[0] = total, o[1] = total >> 8;
+  memcpy(o + 2, name, nlen);
+  memcpy(o + 2 + nlen, content, len);
+  o += total;
+}
+static const char* SimHeader() {
+  static uint32_t header[12];
+  if (header[0]) return reinterpret_cast<const char*>(header);
+  void* flash = mmap(reinterpret_cast<void*>(0x90000000), 0x800000, PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+  void* ram = mmap(reinterpret_cast<void*>(0x24000000), 0x40000, PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+  if (flash != reinterpret_cast<void*>(0x90000000) || ram != reinterpret_cast<void*>(0x24000000)) {
+    fprintf(stderr, "MZ simulator: cannot map the flash and the RAM\n");
+    abort();
+  }
+  memset(flash, 0xFF, 0x800000);
+  if (const char* path = getenv("MZ_SIM_APPS")) {
+    FILE* f = fopen(path, "rb");
+    if (!f) { fprintf(stderr, "MZ simulator: %s?\n", path); abort(); }
+    size_t n = fread(reinterpret_cast<void*>(k_simAppsStart), 1, k_simAppsEnd - k_simAppsStart, f);
+    fclose(f);
+    fprintf(stderr, "MZ simulator: %zu bytes of apps at %08x\n", n, k_simAppsStart);
+  }
+  /* the file system: magic, records, a zero size, magic, then Epsilon's lookup cache (size, 0, 0) */
+  uint8_t* fs = reinterpret_cast<uint8_t*>(k_simStorage);
+  uint32_t magic = 0xEE0BDDBA;
+  memcpy(fs, &magic, 4);
+  uint8_t* o = fs + 4;
+  if (const char* path = getenv("MZ_SIM_FILES")) {
+    FILE* f = fopen(path, "rb");
+    static char line[8192], body[8192];
+    while (f && fgets(line, sizeof line, f)) {
+      char* tab = strchr(line, '\t');
+      if (!tab) continue;
+      *tab = 0;
+      uint32_t n = 0;
+      body[n++] = 0;  // Python's auto-import flag
+      for (char* c = tab + 1; *c && *c != '\n'; c++) body[n++] = (c[0] == '\\' && c[1] == 'n') ? (c++, '\n') : *c;
+      body[n++] = 0;
+      simPut(o, line, body, n);
+    }
+    if (f) fclose(f);
+  }
+  o[0] = o[1] = 0;
+  memcpy(fs + 4 + k_simStorageSize, &magic, 4);
+  uint32_t cache[3] = {k_simStorageSize, 0, 0};
+  memcpy(fs + 8 + k_simStorageSize + 4, cache, sizeof cache);
+  header[0] = 0xDEC0EDFE;
+  memcpy(&header[1], "26.3.0", 7);
+  header[3] = k_simStorage, header[4] = k_simStorageSize;
+  header[5] = k_simAppsStart, header[6] = k_simAppsEnd;
+  header[7] = 0x24080000, header[8] = 0x24100000;
+  header[11] = 0xDEC0EDFE;
+  return reinterpret_cast<const char*>(header);
+}
+}  // namespace Sti2d
+static uint32_t simCrc(uint32_t crc, uint8_t byte) {
+  crc ^= static_cast<uint32_t>(byte) << 24;
+  for (int i = 0; i < 8; i++) crc = crc & 0x80000000 ? (crc << 1) ^ 0x04C11DB7 : crc << 1;
+  return crc;
+}
+extern "C" uint32_t sti_sim_svc(int n, uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) {
+  switch (n) {
+    case 3: return Ion::Battery::isCharging();
+    case 4: return static_cast<uint32_t>(Ion::Battery::level());
+    case 15: case 16: {  // Ion::crc32Byte, Ion::crc32Word (the STM32's CRC unit)
+      uint32_t crc = 0xFFFFFFFF;
+      const uint8_t* p = reinterpret_cast<const uint8_t*>(a);
+      if (n == 15) for (uintptr_t i = 0; i < b; i++) crc = simCrc(crc, p[i]);
+      else for (uintptr_t i = 0; i < 4 * b; i += 4) for (int k = 3; k >= 0; k--) crc = simCrc(crc, p[i + k]);
+      return crc;
+    }
+    case 30: fprintf(stderr, "MZ simulator: erase sector %d\n", static_cast<int>(a)); return 1;
+    case 32: memcpy(reinterpret_cast<void*>(a), reinterpret_cast<const void*>(b), c); return 1;
+    default: return 0;
+  }
+}
+/* MZ_SIM_SCRIPT: a test script, one command per line, run from the start:
+ *   wait <ms>            key <name> [<ms held>]     shot <file.ppm>     quit
+ * key names: left up down right ok back home shift alpha toolbox pi exe zero..nine (as EADK) */
+static const char* const k_simKeys[] = {"left", "up", "down", "right", "ok", "back", "home", "", "onoff",
+  "", "", "", "shift", "alpha", "xnt", "var", "toolbox", "backspace", "exp", "ln", "log", "i", "comma",
+  "power", "sin", "cos", "tan", "pi", "sqrt", "square", "seven", "eight", "nine", "(", ")", "", "four",
+  "five", "six", "mul", "div", "", "one", "two", "three", "plus", "minus", "", "zero", "dot", "ee", "ans", "exe"};
+static void simShot(const char* path) {
+  static KDColor px[Ion::Display::Width * Ion::Display::Height];
+  Ion::Display::pullRect(KDRect(0, 0, Ion::Display::Width, Ion::Display::Height), px);
+  FILE* f = fopen(path, "wb");
+  if (!f) return;
+  fprintf(f, "P6\n%d %d\n255\n", Ion::Display::Width, Ion::Display::Height);
+  for (KDColor c : px) {
+    uint8_t rgb[3] = {c.red(), c.green(), c.blue()};
+    fwrite(rgb, 1, 3, f);
+  }
+  fclose(f);
+  fprintf(stderr, "MZ simulator: %s\n", path);
+}
+extern "C" uint64_t mz_sim_script_scan(uint64_t held) {
+  static FILE* script = nullptr;
+  static bool started = false, done = false;
+  static uint64_t until = 0, keys = 0;
+  if (!started) {
+    started = true;
+    const char* path = getenv("MZ_SIM_SCRIPT");
+    script = path ? fopen(path, "r") : nullptr;
+    if (!script) done = true;
+    until = Ion::Timing::millis() + 1500;
+  }
+  if (done) return held;
+  uint64_t now = Ion::Timing::millis();
+  while (now >= until) {
+    if (keys) {  // a key was held: let it go, then a pause
+      keys = 0;
+      until = now + 150;
+      continue;
+    }
+    char line[256], cmd[32] = "", arg[200] = "";
+    int ms = 0;
+    if (!fgets(line, sizeof line, script)) { done = true; break; }
+    if (sscanf(line, "%31s %199s %d", cmd, arg, &ms) < 1 || cmd[0] == '#') continue;
+    if (!strcmp(cmd, "wait")) until = now + atoi(arg);
+    else if (!strcmp(cmd, "shot")) simShot(arg);
+    else if (!strcmp(cmd, "quit")) { fprintf(stderr, "MZ simulator: end of the script\n"); fflush(stderr); _exit(0); }
+    else if (!strcmp(cmd, "key")) {
+      for (unsigned i = 0; i < sizeof k_simKeys / sizeof k_simKeys[0]; i++)
+        if (!strcmp(k_simKeys[i], arg)) keys = 1ull << i;
+      if (!keys) fprintf(stderr, "MZ simulator: unknown key %s\n", arg);
+      until = now + (ms ? ms : 100);
+    }
+  }
+  return held | keys;
+}
+#else
 extern "C" {
 extern char _external_apps_RAM_start;
 extern char _external_apps_RAM_end;
 /* The userland header sits at the start of the userland (userland_shared.ld) */
 extern const char USERLAND_ORIGIN;
 }
+#endif
 
 namespace Sti2d {
 
@@ -439,7 +593,11 @@ void eadk_display_draw_string(const char* text, eadk_point_t point,
                    .font = large_font ? KDFont::Size::Large : KDFont::Size::Small});
 }
 
+#if STI_SIMULATOR
+void eadk_timing_usleep(uint32_t us) { Ion::Timing::msleep((us + 999) / 1000); }
+#else
 void eadk_timing_usleep(uint32_t us) { Ion::Timing::usleep(us); }
+#endif
 void eadk_timing_msleep(uint32_t ms) { Ion::Timing::msleep(ms); }
 uint64_t eadk_timing_millis() { return Ion::Timing::millis(); }
 

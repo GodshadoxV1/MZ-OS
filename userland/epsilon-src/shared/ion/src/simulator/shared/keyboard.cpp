@@ -97,6 +97,8 @@ static void setHeldKeysInState(Ion::Keyboard::State& state,
   }
 }
 
+extern "C" uint64_t mz_sim_script_scan(uint64_t held) __attribute__((weak));
+
 namespace Ion {
 namespace Keyboard {
 
@@ -140,6 +142,11 @@ State scan(bool forPython) {
   if (forPython) {
     setHeldKeysInState(state, SDLstate, sKeyPairsPythonAddon,
                        sNumberOfKeyPairsPython);
+  }
+
+  /* MZ simulator: the keys of a test script (apps/sti2d/host.cpp), if any */
+  if (mz_sim_script_scan) {
+    state = State(mz_sim_script_scan(static_cast<uint64_t>(state)));
   }
 
   keyboardWasScanned(state);

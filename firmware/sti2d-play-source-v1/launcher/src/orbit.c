@@ -10,14 +10,19 @@
  *
  * Keys: < > planet, ^ v orbit (and page), OK/EXE take off, Shift favourite, 2 speed (pause,
  * x1, x4), 4 a comet, 5 the angle of view, Back the first planet, Toolbox the cards of
- * MZ Play (Calculatrice, Parametres...), pi pi MZ. */
+ * MZ Play (Calculatrice, Parametres...), pi pi MZ.
+ *
+ * Two builds: in MZ (STI_USERLAND, pi pi from MZ's home) the games installed and those of the
+ * MZ Play pack app, a pack game starting the pack on it; in the pack app itself (STI_PACK,
+ * opened from the apps) its own games, started at once; there Back on the first planet and
+ * Home leave the app. */
 #include <string.h>
 #include "ui.h"
 #include "sti2d.h"
 #include "sti2d_v2.h"
 #include "sti_v2_ui.h"
 
-#if STI_USERLAND
+#if STI_USERLAND || STI_PACK
 #define MAX_GAMES (STI_MAX_APPS + 40)
 #define PER_PAGE 12
 #define SUN_X 160
@@ -148,7 +153,6 @@ static void planet(const orbit_t *o, int k, spot_t p, bool chosen) {
   if (ini[0] >= 'a' && ini[0] <= 'z') ini[0] = (char)(ini[0] - 32);
   if (p.r >= 9) gfx_text_center(&np_font_body, p.x, p.y + 5, ini, 0xFFFF, 235);
   if (o->fav[k]) gfx_icon(&np_icon_heart, p.x + p.r - 4, p.y - p.r - 2, gfx_rgb(0xFF5C93), 256);
-  if (chosen) gfx_text_center(&np_font_body, p.x, p.y + p.r + 18, o->name[k], gfx_rgb(0xF5C542), 256);
 }
 
 static void comet(uint32_t now, uint32_t start) {
@@ -173,10 +177,10 @@ static void panel(const orbit_t *o) {
   int k = o->sel, orb, j;
   slot(k, &orb, &j);
   gfx_text(&np_font_body, 16, y + 16, o->name[k], gfx_rgb(0xF5C542), 256);
-  gfx_text(&np_font_small, 16, y + 31,
-           sti_orbit_in_pack(k) ? (o->fav[k] ? "Dans le pack MZ Play - favori" : "Dans le pack MZ Play")
-                                : (o->fav[k] ? "Jeu installe - favori" : "Jeu installe"),
-           gfx_rgb(0xC8CEE8), 220);
+  const char *sub = sti_orbit_sub(k);
+  if (!sub) sub = sti_orbit_in_pack(k) ? (o->fav[k] ? "Dans le pack MZ Play - favori" : "Dans le pack MZ Play")
+                                       : (o->fav[k] ? "Jeu installe - favori" : "Jeu installe");
+  gfx_text(&np_font_small, 16, y + 31, sub, gfx_rgb(0xC8CEE8), 220);
   char line[16];
   strcpy(line, "orbite ");
   line[7] = (char)('1' + orb), line[8] = 0;
@@ -229,6 +233,13 @@ static void orbit_scene(void *ctx) {
     }
     for (int i = 0; i < m; i++) planet(o, order[i], sp[i], order[i] == o->sel && o->launch < 0);
   }
+  /* the chosen planet's name, over every planet */
+  if (o->n && o->launch < 0 && o->sel >= first && o->sel < last) {
+    spot_t p = spot(o, o->sel);
+    int w = gfx_text_width(&np_font_body, o->name[o->sel]);
+    gfx_rrect(p.x - w / 2 - 5, p.y + p.r + 5, w + 10, 17, 6, gfx_rgb(0x05070F), 190);
+    gfx_text_center(&np_font_body, p.x, p.y + p.r + 18, o->name[o->sel], gfx_rgb(0xF5C542), 256);
+  }
   if (o->launch >= 0 && o->n) {
     /* take-off: the planet comes to the middle and fills the screen */
     spot_t p = spot(o, o->sel);
@@ -278,10 +289,14 @@ int sti_orbit(bool returning) {
     o.t += (float)(now - last) / 1000.f * (float)speeds[o.speed];
     last = now;
     uint64_t p = v2_poll(&k);
+#if STI_PACK
+    if (v2_is_home(p) || (v2_is_back(p) && o.sel == 0)) return STI_QUIT;
+#else
     if (sti_v2_pi_feed((p & V2_KB(eadk_key_pi)) != 0, now)) {
       sti_v2_set_env(STI_ENV_OS);
       return STI_V2_SWITCH_ENV;
     }
+#endif
     if (p & V2_KB(eadk_key_toolbox)) return STI_ORBIT_CARDS;
     if (o.n) {
       int page = page_of(o.sel);
@@ -312,7 +327,8 @@ int sti_orbit(bool returning) {
           np_sleep(90);
         }
         o.launch = -1, o.flash = false;
-        if (sti_orbit_open(o.sel)) return STI_EXTERNAL;
+        int r = sti_orbit_open(o.sel);
+        if (r != STI_ORBIT_NONE) return r;
         v2_keys_init(&k);
       }
     }

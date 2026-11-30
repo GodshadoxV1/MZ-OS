@@ -37,7 +37,7 @@ int main(int argc, char **argv) {
   if (tetris < 0 || snake < 0 || !fav[tetris] || fav[snake]) return 4;
   fav[snake] = true;
   char out[512];
-  int w = pack_write_save(out, sizeof out, pack_file, sizeof pack_file - 1, PACK_CARD_FAV, ids, n, fav);
+  int w = pack_write_save(out, sizeof out, pack_file, sizeof pack_file - 1, PACK_CARD_FAV, ids, n, fav, 0);
   if (out[0] != 0 || out[w - 1] != 0) return 5;
   if (!strstr(out + 1, "T=3\nM=1\nC=2\n")) return 6; /* the pack's theme and mode are kept */
   bool again[PACK_MAX];
@@ -45,8 +45,11 @@ int main(int argc, char **argv) {
   for (int k = 0; k < n; k++)
     if (again[k] != (k == tetris || k == snake)) return 7;
   /* no file yet: defaults, card kept as asked */
-  w = pack_write_save(out, sizeof out, 0, 0, -1, ids, n, fav);
-  if (!strstr(out + 1, "T=0\nM=0\nC=1\n")) return 8;
+  w = pack_write_save(out, sizeof out, 0, 0, -1, ids, n, fav, 0);
+  if (!strstr(out + 1, "T=0\nM=0\nC=1\n") || strstr(out + 1, "G=")) return 8;
+  /* MZ starts a game of the pack: G="id", read by the pack's launcher (STI_PACK) */
+  w = pack_write_save(out, sizeof out, 0, 0, PACK_CARD_GAMES, ids, n, fav, ids[snake]);
+  if (!strstr(out + 1, "\"\nG=\"snake\"\n") || out[w - 1] != 0) return 9;
   puts("favoris OK");
   return 0;
 }
