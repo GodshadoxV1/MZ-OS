@@ -58,7 +58,8 @@ typedef enum {
 #define STI_WALL_INSTALL 4     /* the installer's image (STIMG resource of the DFU) */
 #define STI_WALL_MZ_ROTATION 5 /* the MZ logo turning on black */
 #define STI_WALL_CHESS 6       /* the Chess video: two hands and a turning pawn */
-#define STI_WALL_COUNT 7
+#define STI_WALL_MZ_HANDS 7    /* the same hands, the MZ logo turning between them */
+#define STI_WALL_COUNT 8
 bool sti_v2_wallpaper_available(int w);
 uint32_t sti_install_wallpaper_id(void);
 uint8_t sti_install_wallpaper_default(void);

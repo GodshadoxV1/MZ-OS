@@ -7,7 +7,7 @@
   "A": {
    "dfu": "../userland/firmware/n0120/mz.A.dfu",
    "userland": 2415984640,
-   "size": 1533000,
+   "size": 1546304,
    "version": "26.3.0",
    "appsStart": 2417557504,
    "appsEnd": 2420047872,
@@ -18,7 +18,7 @@
   "B": {
    "dfu": "../userland/firmware/n0120/mz.B.dfu",
    "userland": 2420178944,
-   "size": 1533000,
+   "size": 1546304,
    "version": "26.3.0",
    "appsStart": 2421751808,
    "appsEnd": 2424242176,

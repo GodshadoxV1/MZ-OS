@@ -37,7 +37,7 @@ def decode(text):
     return palette + bytes(a << 4 | b for a,b in zip(scaled[::2], scaled[1::2]))
 
 
-MODES = {"image": 0, "logo": 1, "chess": 2}  # the byte after END: the home screen's wallpaper
+MODES = {"image": 0, "logo": 1, "chess": 2, "mzhands": 3}  # the byte after END: the home screen's wallpaper
 
 
 def customize(image, resource=None, mode=0):

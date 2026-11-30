@@ -2,7 +2,7 @@
  *
  * Every row acts and is saved at once (sti2dos.py for the V2 preferences,
  * sti2dplay.py for the theme shared with MZ Classic):
- *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran (Installation, MZ rotation, Chess),
+ *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran (Installation, MZ rotation, Chess, Mains MZ),
  *   Code PIN (screen), Informations systeme (screen), Parametres avances
  *   (MZ's reset / uninstall screen). */
 #include <string.h>
