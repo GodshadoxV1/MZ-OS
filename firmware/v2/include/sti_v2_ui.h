@@ -50,7 +50,7 @@ void v2_line(int x0, int y0, int x1, int y1, int t, color_t c);
 /* Homogeneous 2-px line glyphs for the V2 apps, about 26 px wide. */
 enum {
   V2_GLYPH_GAMES, V2_GLYPH_STAR, V2_GLYPH_AI, V2_GLYPH_APPS, V2_GLYPH_CLOCK, V2_GLYPH_CALENDAR,
-  V2_GLYPH_GALLERY, V2_GLYPH_TERMINAL, V2_GLYPH_CONTROL, V2_GLYPH_INFO, V2_GLYPH_LOCK, V2_GLYPH_MATHS,
+  V2_GLYPH_TEXT, V2_GLYPH_TERMINAL, V2_GLYPH_CONTROL, V2_GLYPH_INFO, V2_GLYPH_LOCK, V2_GLYPH_MATHS,
   V2_GLYPH_FILES, V2_GLYPH_COUNT
 };
 void v2_glyph(int id, int cx, int cy, color_t c);

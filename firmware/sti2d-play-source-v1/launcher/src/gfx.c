@@ -321,6 +321,43 @@ int gfx_text(const np_font_t *f, int x, int baseline, const char *s, color_t c, 
   return x;
 }
 
+/* Text `scale` times bigger: each pixel of the glyphs is a scale x scale block. Returns the
+ * x after the text. Only the blocks in the current strip are drawn. */
+int gfx_text_scaled(const np_font_t *f, int x, int baseline, const char *s, color_t c, int scale) {
+  if (scale < 1) scale = 1;
+  int top = baseline - f->ascent * scale, bottom = baseline + f->descent * scale;
+  bool visible = bottom > gfx_y0 && top < gfx_y1;
+  while (*s) {
+    uint32_t cp;
+    const np_glyph_t *g = glyph_at(f, &s, &cp);
+    if (!g) {
+      x += np_xadvance(cp, xscale(f)) * scale;
+      continue;
+    }
+    int gx = x + g->x * scale, gy = baseline + g->y * scale;
+    if (visible && g->w && gx < SCREEN_W && gx + g->w * scale > 0) {
+      const uint8_t *mask = f->data + g->offset;
+      int j0 = NP_MAX(0, (gfx_y0 - gy) / scale), j1 = NP_MIN(g->h, (gfx_y1 - gy + scale - 1) / scale);
+      for (int j = j0; j < j1; j++)
+        for (int i = 0; i < g->w; i++) {
+          int n = j * g->w + i, cov = (mask[n >> 1] >> ((n & 1) * 4)) & 15;
+          if (!cov) continue;
+          int bx = gx + i * scale, by = gy + j * scale;
+          int ya = NP_MAX(by, gfx_y0), yb = NP_MIN(by + scale, gfx_y1);
+          int xa = NP_MAX(bx, 0), xb = NP_MIN(bx + scale, SCREEN_W);
+          int k = NP_MIN((cov * 256 + 60) / 120, 32); /* as gfx_mask, full opacity */
+          for (int yy = ya; yy < yb; yy++)
+            for (int xx = xa; xx < xb; xx++) {
+              color_t *q = px_at(xx, yy);
+              *q = gfx_mix(*q, c, k);
+            }
+        }
+    }
+    x += g->advance * scale;
+  }
+  return x;
+}
+
 static int advance_at(const np_font_t *f, const char **s) {
   uint32_t cp;
   const np_glyph_t *g = glyph_at(f, s, &cp);
