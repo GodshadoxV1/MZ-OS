@@ -211,7 +211,8 @@ static void test_cfg(void) {
     sti_v2_cfg_defaults(&d);
     CHECK(sti_v2_cfg_parse(&d, old, 4) && d.wallpaper == sti_install_wallpaper_default());
   }
-  CHECK(sti_install_wallpaper_default() == STI_WALL_CHESS); /* Chess unless the installer chose another */
+  CHECK(sti_install_wallpaper_default() == STI_WALL_MZ_HANDS); /* Mains MZ unless the installer chose another */
+  CHECK(sti_v2_wallpaper_available(STI_WALL_MZ_HANDS) && !strcmp(sti_v2_wallpaper_name(STI_WALL_MZ_HANDS), "Mains MZ"));
   CHECK(sti_v2_wallpaper_available(STI_WALL_INSTALL) && sti_v2_wallpaper_available(STI_WALL_MZ_ROTATION) &&
         sti_v2_wallpaper_available(STI_WALL_CHESS) && !sti_v2_wallpaper_available(0) && !sti_v2_wallpaper_available(3));
   /* the exact file the web portal exports (Profils > sti2dos.py), with and without the record's flag byte */
@@ -454,7 +455,7 @@ static void scenario_control_center(void) {
   key(eadk_key_down);      /* Animations */
   key(eadk_key_ok);        /* off */
   key(eadk_key_down);      /* Fond d'ecran */
-  key(eadk_key_left);      /* Chess (default) -> MZ rotation (Uni, Degrade, Anime and Image were removed) */
+  key(eadk_key_left);      /* Mains MZ (default) -> Chess (Uni, Degrade, Anime and Image were removed) */
   wait_ms(150);
   snap("07_control_center_changed");
   key_n(eadk_key_down, 2); /* Informations systeme */
@@ -469,7 +470,7 @@ static void scenario_control_center(void) {
   const char *t = rec_text("sti2dos.py");
   CHECK(strstr(t, "A=8") != 0);
   CHECK(strstr(t, "N=0") != 0);
-  CHECK(strstr(t, "W=5") != 0);
+  CHECK(strstr(t, "W=6") != 0);
   /* theme row changes the shared STI2D-Play theme (sti2dplay.py) */
   script_reset();
   wait_ms(100);
