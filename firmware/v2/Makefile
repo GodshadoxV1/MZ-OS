@@ -21,7 +21,7 @@ B = build
 V2_SRC = $(wildcard src/*.c)
 HOST_LAUNCHER = $(LAUNCHER)/main.c $(LAUNCHER)/sti2d.c $(LAUNCHER)/sti2d_assets.c $(LAUNCHER)/gfx.c \
   $(LAUNCHER)/ui.c $(LAUNCHER)/inflate.c $(LAUNCHER)/live.c $(LAUNCHER)/icons.c $(LAUNCHER)/font_data.c \
-  $(LAUNCHER)/platform.c $(LAUNCHER)/sys.c $(LAUNCHER)/apps.c $(LAUNCHER)/xfont.c $(LAUNCHER)/pack.c
+  $(LAUNCHER)/platform.c $(LAUNCHER)/sys.c $(LAUNCHER)/apps.c $(LAUNCHER)/xfont.c $(LAUNCHER)/pack.c $(LAUNCHER)/orbit.c
 HOST_CFLAGS = -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-deprecated-declarations -Wno-comment \
   -DNP_SIMULATOR=1 -DNP_VERSION='"host"' -DSTI_TARGET=0 $(EADK_INC) -Iinclude -I$(LAUNCHER) -Itest/host \
   -fsanitize=address,undefined -fno-omit-frame-pointer

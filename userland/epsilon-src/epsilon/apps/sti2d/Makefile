@@ -4,7 +4,7 @@
 # sources build the .nwa app and this userland (STI_USERLAND=1).
 
 _sti2d_launcher := apps.c compat.c flash.c font_data.c games.c gfx.c home.c \
-  icons.c inflate.c live.c main.c matrices.c pack.c platform.c settings.c sti2d.c \
+  icons.c inflate.c live.c main.c matrices.c orbit.c pack.c platform.c settings.c sti2d.c \
   sti2d_assets.c storage.c sys.c ui.c xfont.c
 _sti2d_v2 := calendar.c clock.c config.c control_center.c crypto.c files.c \
   gfx_adapt.c home_os.c input_pi.c maths.c pin.c pin_screen.c stimg.c terminal.c banner.c

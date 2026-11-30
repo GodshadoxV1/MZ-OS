@@ -373,6 +373,16 @@ bool sti_host_builtin_allowed(int i) {
            (name == I18n::Message::SolverApp && examMode.forbidSolverApp()));
 }
 
+/* NUMLED's LED app, found by its message (not by its translated name) */
+int sti_host_builtin_led(void) {
+  for (int i = 0; i < sti_host_builtin_count(); i++) {
+    if (builtinDescriptor(i)->name() == I18n::Message::LedApp) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 int sti_host_builtin_settings(void) {
   for (int i = 0; i < sti_host_builtin_count(); i++) {
     if (builtinDescriptor(i)->name() == I18n::Message::SettingsApp) {

@@ -36,6 +36,7 @@ const void *sti_host_userland_header(void);
 int sti_host_builtin_count(void);
 const char *sti_host_builtin_name(int i); /* in the calculator's language */
 bool sti_host_builtin_allowed(int i);     /* false when the exam mode forbids it */
+int sti_host_builtin_led(void);           /* NUMLED's LED app, -1 if it is not in the userland */
 void sti_host_demo_exam_led(bool enabled); /* visual-demo LED only; never changes Epsilon exam mode */
 int sti_host_builtin_settings(void);      /* index of the Settings app, or -1 */
 
