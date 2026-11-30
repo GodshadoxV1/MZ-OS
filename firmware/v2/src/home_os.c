@@ -99,7 +99,8 @@ static void home_scene(void *ctx) {
     color_t fill = gfx_mix(gfx_rgb(0x20232c), p->acc, (int)(32 * s));
     /* Chess: the tiles are glass, so that the pawn and the hands show through the grid;
        the selected tile stays nearly opaque. The icons are drawn in full. */
-    int glass = sti_v2_cfg()->wallpaper == STI_WALL_CHESS ? 110 + (int)(120 * s) : 256;
+    int wall = sti_v2_cfg()->wallpaper;
+    int glass = wall == STI_WALL_CHESS || wall == STI_WALL_MZ_HANDS ? 110 + (int)(120 * s) : 256;
     v2_hex(cx, cy, r, fill, a * glass / 256);
     color_t g = s > 0.5f ? p->dark : p->text;
 #if STI_USERLAND
@@ -261,7 +262,7 @@ int sti_v2_home(bool returning) {
        even when a frame takes longer to draw */
     int wall = sti_v2_cfg()->wallpaper, frame = 0;
     if (wall == STI_WALL_MZ_ROTATION && anim) frame = (int)(((np_millis() - rotation_started) / 80) & 63);
-    if (wall == STI_WALL_CHESS && anim)
+    if ((wall == STI_WALL_CHESS || wall == STI_WALL_MZ_HANDS) && anim)
       frame = (int)(((np_millis() - rotation_started) / (uint32_t)sti_v2_chess_frame_ms()) % (uint32_t)sti_v2_chess_frames());
     if (frame != h.rotation_frame) {
       h.rotation_frame = frame;

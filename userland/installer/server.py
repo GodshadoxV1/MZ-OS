@@ -228,8 +228,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(request, dict):
                     raise ValueError("Demande invalide.")
                 background = wallpaper.decode(request["wallpaper"]) if request.get("wallpaper") is not None else None
-                # "image" (the included or imported STIMG), "logo" (MZ turning) or "chess"
-                choice = request.get("wallpaperMode", "chess" if background is None else "image")
+                # "image" (the included or imported STIMG), "logo" (MZ turning), "chess" or "mzhands"
+                choice = request.get("wallpaperMode", "mzhands" if background is None else "image")
                 if choice not in wallpaper.MODES or (choice != "image" and background is not None):
                     raise ValueError("Choisis un seul fond d’écran pour l’installation.")
                 mode = wallpaper.MODES[choice]

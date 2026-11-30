@@ -232,12 +232,12 @@
     return -1;
   }
   /* as userland/installer/wallpaper.py customize(), on the userland element */
-  var WALL_MODES = { image: 0, logo: 1, chess: 2 };  /* the byte after END (wallpaper.py MODES) */
+  var WALL_MODES = { image: 0, logo: 1, chess: 2, mzhands: 3 };  /* the byte after END (wallpaper.py MODES) */
   function customize(userland, resource, mode) {
     var start = indexOf(userland, MARK);
     if (start < 0 || indexOf(userland, MARK, start + 1) >= 0) throw new Error("Cette version de MZ ne contient pas la ressource de fond attendue.");
     var pos = start + MARK.length, end = pos + RESOURCE_SIZE;
-    if (indexOf(userland, END, end) !== end || userland[end + END.length] > 2) throw new Error("Cette version de MZ ne contient pas la ressource de fond attendue.");
+    if (indexOf(userland, END, end) !== end || userland[end + END.length] > 3) throw new Error("Cette version de MZ ne contient pas la ressource de fond attendue.");
     if (resource) userland.set(resource, pos);
     userland[end + END.length] = mode;
   }
@@ -592,9 +592,10 @@
     $("wall-preview").getContext("2d").clearRect(0, 0, 160, 120);
     $("wall-preview").classList.toggle("hidden", wallMode !== "image" && wallMode !== "import");
     $("chess-preview").classList.toggle("hidden", wallMode !== "chess");
+    $("mzhands-preview").classList.toggle("hidden", wallMode !== "mzhands");
     $("mz-motion-preview").classList.toggle("hidden", wallMode !== "logo");
     $("wall-picker").classList.toggle("hidden", wallMode !== "import");
-    $("wall-state").textContent = wallMode === "chess" ? "Fond animé · Chess" : wallMode === "logo" ? "Fond animé intégré à MZ." : wallMode === "import" ? "Sélectionne le fichier .py exporté par le portail." : "Fond inclus · Touché du bout des doigts";
+    $("wall-state").textContent = wallMode === "mzhands" ? "Fond animé · Mains MZ" : wallMode === "chess" ? "Fond animé · Chess" : wallMode === "logo" ? "Fond animé intégré à MZ." : wallMode === "import" ? "Sélectionne le fichier .py exporté par le portail." : "Fond inclus · Touché du bout des doigts";
     updateButton();
   }
   $("wall-mode").addEventListener("change", selectWallpaper);
