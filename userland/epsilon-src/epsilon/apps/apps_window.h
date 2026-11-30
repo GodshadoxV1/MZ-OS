@@ -16,6 +16,7 @@ class AppsWindow : public Escher::Window {
   void reloadTitleBarView();
   bool updateAlphaLock();
   void hideTitleBarView(bool hide);
+  bool titleBarViewIsHidden() const { return m_hideTitleBarView; }
   void updateBatteryAnimation();
 
  private:

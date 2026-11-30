@@ -89,6 +89,9 @@ class App : public Responder {
   virtual bool canStoreLayout() const { return false; }
   virtual void storeLayout(const Poincare::Layout& layout = {}) {}
   virtual int numberOfTimers() { return 0; }
+  // Userland animations, see RunLoop. Return true to redraw the window.
+  virtual int animationPeriod() { return 0; }
+  virtual bool animationFrame() { return false; }
   virtual Timer* timerAtIndex(int i) {
     assert(false);
     return nullptr;

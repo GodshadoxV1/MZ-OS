@@ -1,5 +1,7 @@
 #include "apps_container.h"
 
+#include <apps/led/engine.h>
+
 #include <escher/clipboard.h>
 #include <ion.h>
 #include <omg/unreachable.h>
@@ -160,6 +162,8 @@ bool AppsContainer::dispatchEvent(Ion::Events::Event event) {
   if (event == Ion::Events::USBEnumeration || event == Ion::Events::USBPlug ||
       event == Ion::Events::BatteryCharging) {
     Ion::LED::updateColorWithPlugAndCharge();
+    // NUMLED: put the chosen effect back
+    Led::Engine::restore();
   }
 
   bool didProcessEvent = Container::dispatchEvent(event);
@@ -251,14 +255,29 @@ void AppsContainer::switchToBuiltinApp(App::Snapshot* snapshot) {
   if (activeApp() && snapshot != activeApp()->snapshot()) {
     resetShiftAlphaStatus();
   }
-  if (snapshot == hardwareTestAppSnapshot() ||
+  bool hideTitleBar = snapshot == hardwareTestAppSnapshot() ||
 #ifdef HARDWARE_CHECKUP
-      snapshot == hardwareCheckupAppSnapshot() ||
+                      snapshot == hardwareCheckupAppSnapshot() ||
 #endif
-      snapshot == onBoardingAppSnapshot()) {
-    m_window.hideTitleBarView(true);
-  } else {
-    m_window.hideTitleBarView(false);
+                      snapshot == onBoardingAppSnapshot();
+  if (hideTitleBar != m_window.titleBarViewIsHidden() && activeApp() &&
+      snapshot != activeApp()->snapshot()) {
+    /* Fix for the Home / On-Off crash (from Windows-OS): showing or hiding the title
+     * bar relayouts the views of the app that is still active. When Home was
+     * pressed, the kernel jumped to the Home checkpoint and that app's views
+     * may hold layouts whose pool objects were rolled back: relayouting them
+     * dereferences dangling handles (a HardFault on the calculator, which then
+     * reboots on the official software). Leave the old app first. */
+    Container::switchToBuiltinApp(nullptr);
+  }
+  if (!activeApp()) {
+    // The window must not relayout the views of an app that is gone.
+    m_window.setContentView(nullptr);
+  }
+  m_window.hideTitleBarView(hideTitleBar);
+  if (snapshot && snapshot != homeAppSnapshot()) {
+    // NUMLED: in "Menu lumineux", the LED takes the colour of the open app
+    Led::Engine::menuApp(snapshot->descriptor()->name(), false);
   }
   if (snapshot) {
     m_window.setTitle(snapshot->descriptor()->upperName());
@@ -279,6 +298,7 @@ void AppsContainer::switchToExternalApp(Ion::ExternalApps::App app) {
    * external app */
   Internal::TreeStack::SharedTreeStack.deinit();
   Pool::sharedPool.deinit();
+  Led::Engine::menuGame(app.name(), false);
   ExternalAppMain appStart =
       reinterpret_cast<ExternalAppMain>(app.entryPoint());
   if (appStart) {
@@ -534,6 +554,7 @@ void AppsContainer::openDFU(bool blocking) {
   }
   // Update LED when exiting DFU mode
   Ion::LED::updateColorWithPlugAndCharge();
+  Led::Engine::restore();
   /* Do not switch back to the previous app if the USB connected screen is not
    * active, as a special command may have switched app. */
   if (activeApp()->snapshot() == usbConnectedAppSnapshot()) {
@@ -545,4 +566,18 @@ void AppsContainer::ShowCursor() {
   AppsContainer* container = sharedAppsContainer();
   container->m_blinkTimer.forceCursorVisible();
   container->window()->redraw();
+}
+
+int AppsContainer::animationPeriod() {
+  int app = Container::animationPeriod();
+  int led = Led::Engine::period();
+  if (app <= 0) {
+    return led;
+  }
+  return led > 0 && led < app ? led : app;
+}
+
+void AppsContainer::animationFrame() {
+  Led::Engine::frame();
+  Container::animationFrame();
 }
