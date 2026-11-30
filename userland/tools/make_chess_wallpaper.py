@@ -12,10 +12,14 @@ The hands' rows are stored as spans of non-black pixels: [number of spans] then 
 [x (2 bytes)] [length (1 byte)] [colour indices]. The pawn is a plain grid of colour indices
 (0: nothing). One palette of 255 colours (index 0 is black) for both.
 
-Output: firmware/v2/src/chess_wallpaper.inc (and, with --preview DIR, a GIF of the 320x240
-result as the calculator draws it).
+The "Mains MZ" wallpaper is the same hands with the MZ logo (firmware/v2/assets/mz-logo.png,
+glowing white on black) turning in the pawn's place, as big as the room between the hands
+allows.
 
-  python3 userland/tools/make_chess_wallpaper.py [video] [--preview DIR]
+Output: firmware/v2/src/chess_wallpaper.inc (and, with --preview DIR, GIFs of the 320x240
+results as the calculator draws them: chess.gif, mz-hands.gif).
+
+  python3 userland/tools/make_chess_wallpaper.py [video] [--logo PNG] [--preview DIR]
 """
 import argparse
 import math
@@ -77,6 +81,7 @@ def encode_row(indices):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video", nargs="?", default=str(PROJECT / "firmware" / "v2" / "assets" / "chess.mp4"))
+    ap.add_argument("--logo", default=str(PROJECT / "firmware" / "v2" / "assets" / "mz-logo.png"))
     ap.add_argument("--preview")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -99,10 +104,27 @@ def main():
     cx, cy = round((px0 + sw / 2) / 2), round((py0 + sh / 2) / 2)
     radius = math.ceil(math.hypot(sw, sh) / 4) + 1
 
-    # one palette for the hands and the pawn: index 0 is black
-    sheet = Image.new("RGB", (max(band_w, sw), band_h + sh))
+    # the room around (cx, cy): up to the hands, inside the band
+    lit_hands = hands.convert("L").load()
+    room = min(cy, band_h - 1 - cy)
+    for y in range(band_h):
+        for x in range(band_w):
+            if lit_hands[x, y] > BLACK:
+                room = min(room, int(math.hypot(x - cx, y - cy)) - 2)
+    # the MZ logo with its glow, at twice the screen's scale, its diagonal within the room
+    logo = Image.open(a.logo).convert("RGB")
+    logo = logo.crop(logo.convert("L").point(lambda v: 255 if v > BLACK else 0).getbbox())
+    k = 4 * (room - 1) / math.hypot(*logo.size)
+    logo = logo.resize((max(1, int(logo.width * k)), max(1, int(logo.height * k))), Image.LANCZOS)
+    lw, lh = logo.size
+    logo_radius = math.ceil(math.hypot(lw, lh) / 4) + 1
+    assert logo_radius <= room + 1, (logo_radius, room)
+
+    # one palette for the hands, the pawn and the logo: index 0 is black
+    sheet = Image.new("RGB", (max(band_w, sw, lw), band_h + sh + lh))
     sheet.paste(hands, (0, 0))
     sheet.paste(pawn, (0, band_h))
+    sheet.paste(logo, (0, band_h + sh))
     mask = sheet.convert("L").point(lambda v: 255 if v > BLACK else 0)
     lit = Image.new("RGB", sheet.size)
     lit.paste(sheet, (0, 0), mask)
@@ -117,13 +139,14 @@ def main():
         rows.append(len(data))
         data += encode_row(bytes(index(x, y) for x in range(band_w)))
     sprite = bytes(index(x, band_h + y) for y in range(sh) for x in range(sw))
+    logo_sprite = bytes(index(x, band_h + sh + y) for y in range(lh) for x in range(lw))
     sines = [round(16384 * math.sin(2 * math.pi * i / STEPS)) for i in range(STEPS)]
 
     band_y = (SCREEN_H - band_h) // 2
     assert 0 <= cy - radius and cy + radius <= band_h, "the turning pawn leaves the band"
     lines = [
-        "/* MZ's \"Chess\" animated wallpaper: made by userland/tools/make_chess_wallpaper.py",
-        " * from firmware/v2/assets/chess.mp4. Do not edit. */",
+        "/* MZ's \"Chess\" and \"Mains MZ\" animated wallpapers: made by userland/tools/make_chess_wallpaper.py",
+        " * from firmware/v2/assets/chess.mp4 and mz-logo.png. Do not edit. */",
         f"#define CHESS_W {band_w}",
         f"#define CHESS_H {band_h}",
         f"#define CHESS_Y {band_y}",
@@ -132,6 +155,9 @@ def main():
         f"#define CHESS_R {radius}           /* and stays within this distance of it */",
         f"#define CHESS_SW {sw}          /* the pawn, upright, at twice the screen's scale */",
         f"#define CHESS_SH {sh}",
+        f"#define LOGO_SW {lw}          /* the MZ logo, at twice the screen's scale */",
+        f"#define LOGO_SH {lh}",
+        f"#define LOGO_R {logo_radius}",
         f"#define CHESS_STEPS {STEPS}       /* angles of a turn */",
         f"#define CHESS_STEP_MS {TURN_MS // STEPS}",
         "static const uint16_t chess_palette[256] = {" + ",".join(f"0x{c:04x}" for c in palette) + "};",
@@ -146,38 +172,44 @@ def main():
     for i in range(0, len(sprite), 40):
         lines.append(",".join(str(b) for b in sprite[i:i + 40]) + ",")
     lines.append("};")
+    lines.append("static const uint8_t chess_logo[LOGO_SW * LOGO_SH] = {")
+    for i in range(0, len(logo_sprite), 40):
+        lines.append(",".join(str(b) for b in logo_sprite[i:i + 40]) + ",")
+    lines.append("};")
     OUT.write_text("\n".join(lines) + "\n")
-    size = 512 + 2 * STEPS + 2 * band_h + len(data) + len(sprite)
+    size = 512 + 2 * STEPS + 2 * band_h + len(data) + len(sprite) + len(logo_sprite)
     print(f"{OUT.relative_to(PROJECT)}: mains {band_w}x{band_h} à y={band_y} ({len(data)} octets), "
-          f"pion {sw}x{sh} tournant autour de ({cx},{cy}), rayon {radius}, {size} octets au total")
+          f"pion {sw}x{sh} rayon {radius}, logo {lw}x{lh} rayon {logo_radius} (place {room}) autour de ({cx},{cy}), "
+          f"{size} octets au total")
 
     if a.preview:
-        # the same drawing as draw_chess() in C, for the GIF
+        # the same drawing as draw_chess() in C, for the GIFs
         colors = [((c >> 11) << 3, ((c >> 5) & 63) << 2, (c & 31) << 3) for c in palette]
-        shots = []
-        for step in range(0, STEPS, 2):
-            img = Image.new("RGB", (SCREEN_W, SCREEN_H))
-            px = img.load()
-            for y in range(band_h):
-                o = rows[y]
-                n = data[o]; o += 1
-                for _ in range(n):
-                    x, k = data[o] | data[o + 1] << 8, data[o + 2]; o += 3
-                    for j in range(k):
-                        px[x + j, band_y + y] = colors[data[o + j]]
-                    o += k
-            s, c = sines[step], sines[(step + STEPS // 4) % STEPS]
-            for dy in range(-radius, radius + 1):
-                for dx in range(-radius, radius + 1):
-                    sx = ((c * dx + s * dy) >> 13) + sw // 2
-                    sy = ((-s * dx + c * dy) >> 13) + sh // 2
-                    if 0 <= sx < sw and 0 <= sy < sh and sprite[sy * sw + sx]:
-                        px[cx + dx, band_y + cy + dy] = colors[sprite[sy * sw + sx]]
-            shots.append(img)
         out = Path(a.preview)
         out.mkdir(parents=True, exist_ok=True)
-        shots[0].save(out / "chess.gif", save_all=True, append_images=shots[1:], duration=2 * TURN_MS // STEPS, loop=0)
-        shots[0].save(out / "chess.png")
+        for name, spr, w, h, r in (("chess", sprite, sw, sh, radius), ("mz-hands", logo_sprite, lw, lh, logo_radius)):
+            shots = []
+            for step in range(0, STEPS, 2):
+                img = Image.new("RGB", (SCREEN_W, SCREEN_H))
+                px = img.load()
+                for y in range(band_h):
+                    o = rows[y]
+                    n = data[o]; o += 1
+                    for _ in range(n):
+                        x, k = data[o] | data[o + 1] << 8, data[o + 2]; o += 3
+                        for j in range(k):
+                            px[x + j, band_y + y] = colors[data[o + j]]
+                        o += k
+                sn, cs = sines[step], sines[(step + STEPS // 4) % STEPS]
+                for dy in range(-r, r + 1):
+                    for dx in range(-r, r + 1):
+                        sx = ((cs * dx + sn * dy) >> 13) + w // 2
+                        sy = ((-sn * dx + cs * dy) >> 13) + h // 2
+                        if 0 <= sx < w and 0 <= sy < h and spr[sy * w + sx]:
+                            px[cx + dx, band_y + cy + dy] = colors[spr[sy * w + sx]]
+                shots.append(img)
+            shots[0].save(out / f"{name}.gif", save_all=True, append_images=shots[1:], duration=2 * TURN_MS // STEPS, loop=0)
+            shots[0].save(out / f"{name}.png")
 
 
 if __name__ == "__main__":

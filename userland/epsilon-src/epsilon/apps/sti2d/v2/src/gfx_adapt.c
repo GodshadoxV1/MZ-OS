@@ -64,10 +64,11 @@ static const struct {
 uint32_t sti_v2_accent_rgb(int a) { return a > 0 && a < STI_ACCENT_COUNT ? accents[a].rgb : 0; }
 const char *sti_v2_accent_name(int a) { return a >= 0 && a < STI_ACCENT_COUNT ? accents[a].name : "?"; }
 bool sti_v2_wallpaper_available(int w) {
-  return w == STI_WALL_INSTALL || w == STI_WALL_MZ_ROTATION || w == STI_WALL_CHESS;
+  return w == STI_WALL_INSTALL || w == STI_WALL_MZ_ROTATION || w == STI_WALL_CHESS || w == STI_WALL_MZ_HANDS;
 }
 const char *sti_v2_wallpaper_name(int w) {
-  return w == STI_WALL_INSTALL ? "Installation" : w == STI_WALL_MZ_ROTATION ? "MZ rotation" : w == STI_WALL_CHESS ? "Chess" : "?";
+  return w == STI_WALL_INSTALL ? "Installation" : w == STI_WALL_MZ_ROTATION ? "MZ rotation"
+       : w == STI_WALL_CHESS ? "Chess" : w == STI_WALL_MZ_HANDS ? "Mains MZ" : "?";
 }
 
 /* ------------------------------------------------------------------ text */
@@ -321,13 +322,13 @@ void v2_glyph(int id, int cx, int cy, color_t c) {
 /* ------------------------------------------------------------------ wallpaper */
 static const unsigned char install_art[] = {
 #include "install_wallpaper.inc"
-  2 /* Installer's default wallpaper: 0 = STIMG, 1 = rotating MZ, 2 = Chess. */
+  3 /* Installer's default wallpaper: 0 = STIMG, 1 = rotating MZ, 2 = Chess, 3 = Mains MZ. */
 };
 /* The installer can replace this resource in its private copy of the DFU. */
 static const volatile unsigned char *const art = install_art + 16;
 uint8_t sti_install_wallpaper_default(void) {
   int mode = art[32 + 9600 + 16];
-  return mode == 1 ? STI_WALL_MZ_ROTATION : mode == 2 ? STI_WALL_CHESS : STI_WALL_INSTALL;
+  return mode == 1 ? STI_WALL_MZ_ROTATION : mode == 2 ? STI_WALL_CHESS : mode == 3 ? STI_WALL_MZ_HANDS : STI_WALL_INSTALL;
 }
 
 uint32_t sti_install_wallpaper_id(void) {
@@ -335,6 +336,7 @@ uint32_t sti_install_wallpaper_id(void) {
   for (int i = 0; i < 32 + 9600; i++) hash = (hash ^ art[i]) * 16777619u;
   if (sti_install_wallpaper_default() == STI_WALL_MZ_ROTATION) hash ^= 0x40000000u;
   if (sti_install_wallpaper_default() == STI_WALL_CHESS) hash ^= 0x20000000u;
+  if (sti_install_wallpaper_default() == STI_WALL_MZ_HANDS) hash ^= 0x60000000u;
   return hash & 0x7fffffffu;
 }
 
@@ -371,10 +373,13 @@ static void chess_row(const uint8_t *r, color_t *dst) {
   }
 }
 
-/* The hands, still, and the pawn turned by step / CHESS_STEPS of a turn around its middle,
- * in the middle of a black screen. The pawn is stored once, upright, at twice the screen's
- * scale: each pixel of its disc takes the pawn's pixel it comes from (Q14 sine table). */
-static void draw_chess(int step) {
+/* The hands, still, and the pawn (or the MZ logo) turned by step / CHESS_STEPS of a turn
+ * around its middle, in the middle of a black screen. The sprite is stored once, upright, at
+ * twice the screen's scale: each pixel of its disc takes the sprite's pixel it comes from
+ * (Q14 sine table). */
+static void draw_chess(int step, bool logo) {
+  const uint8_t *spr = logo ? chess_logo : chess_pawn;
+  const int sw = logo ? LOGO_SW : CHESS_SW, sh = logo ? LOGO_SH : CHESS_SH, rad = logo ? LOGO_R : CHESS_R;
   gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, 0);
   step = ((step % CHESS_STEPS) + CHESS_STEPS) % CHESS_STEPS;
   int32_t sn = chess_sin[step], cs = chess_sin[(step + CHESS_STEPS / 4) % CHESS_STEPS];
@@ -384,12 +389,12 @@ static void draw_chess(int step) {
     int by = y - CHESS_Y;
     chess_row(chess_hands + chess_rows[by], dst);
     int dy = by - CHESS_CY;
-    if (dy < -CHESS_R || dy > CHESS_R) continue;
-    for (int dx = -CHESS_R; dx <= CHESS_R; dx++) {
-      int sx = ((cs * dx + sn * dy) >> 13) + CHESS_SW / 2;
-      int sy = ((-sn * dx + cs * dy) >> 13) + CHESS_SH / 2;
-      if (sx < 0 || sx >= CHESS_SW || sy < 0 || sy >= CHESS_SH) continue;
-      uint8_t c = chess_pawn[sy * CHESS_SW + sx];
+    if (dy < -rad || dy > rad) continue;
+    for (int dx = -rad; dx <= rad; dx++) {
+      int sx = ((cs * dx + sn * dy) >> 13) + sw / 2;
+      int sy = ((-sn * dx + cs * dy) >> 13) + sh / 2;
+      if (sx < 0 || sx >= sw || sy < 0 || sy >= sh) continue;
+      uint8_t c = spr[sy * sw + sx];
       if (c) dst[CHESS_CX + dx] = chess_palette[c];
     }
   }
@@ -432,7 +437,8 @@ void v2_wallpaper(int frame) {
       draw_mz_rotation(frame, gfx_mix(0xffff, p->acc, 18));
       return;
     case STI_WALL_CHESS:
-      draw_chess(frame);
+    case STI_WALL_MZ_HANDS:
+      draw_chess(frame, sti_v2_cfg()->wallpaper == STI_WALL_MZ_HANDS);
       return;
     default:
       draw_install_wallpaper();
