@@ -126,7 +126,9 @@ static bool epsilon_home_held;
 __attribute__((unused)) static void np_app_begin(void) {
   bool upsilon = false;
   if (numplay_launcher || !epsilon_userland_of(&upsilon) || upsilon) return;
+#if !STI_SIMULATOR
   __asm__ volatile("svc 10" ::: "r0", "r1", "r2", "r3", "r12", "memory");
+#endif
   epsilon_home_held = true;
 }
 
@@ -140,7 +142,10 @@ __attribute__((unused, noinline)) static int np_app_end(void) {
   for (volatile uint32_t *p = (volatile uint32_t *)(void *)_data_section_start_ram; p < (volatile uint32_t *)(void *)_heap_end; p++)
     *p = 0;
   /* a Home press held back so far may take effect now: the RAM is clean */
+#if !STI_SIMULATOR
   if (unlock) __asm__ volatile("svc 13" ::: "r0", "r1", "r2", "r3", "r12", "memory");
+#endif
+  (void)unlock;
   return 0;
 }
 

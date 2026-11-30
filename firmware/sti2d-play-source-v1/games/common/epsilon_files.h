@@ -62,6 +62,11 @@ static int ef_find(const ef_fs_t *fs, const char *name, int end) {
 }
 
 #if PLATFORM_DEVICE && !defined(HOST)
+#if STI_SIMULATOR
+uint32_t sti_sim_svc(int n, uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d);
+static uint32_t ef_crc_bytes(const void *data, uint32_t len) { return len ? sti_sim_svc(15, (uintptr_t)data, len, 0, 0) : 0; }
+static uint32_t ef_crc_words(const uint32_t *data, uint32_t words) { return sti_sim_svc(16, (uintptr_t)data, words, 0, 0); }
+#else
 static uint32_t ef_crc_bytes(const void *data, uint32_t len) {
   if (!len) return 0;
   register uint32_t r0 __asm__("r0") = (uint32_t)(uintptr_t)data;
@@ -75,6 +80,7 @@ static uint32_t ef_crc_words(const uint32_t *data, uint32_t words) {
   __asm__ volatile("svc 16" : "+r"(r0), "+r"(r1) : : "r2", "r3", "r12", "memory");
   return r0;
 }
+#endif
 /* Epsilon's Record checksum: a CRC of the CRCs of the base name and extension. */
 static uint32_t ef_name_crc(const char *full) {
   const char *dot = full;

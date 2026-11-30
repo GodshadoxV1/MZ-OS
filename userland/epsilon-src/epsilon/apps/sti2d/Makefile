@@ -17,7 +17,7 @@ STI_TARGET_n0115 := 115
 STI_TARGET_n0120 := 120
 STI2D_VERSION ?= 2.2.0
 
-ifeq ($(PLATFORM_TYPE),device)
+ifneq ($(filter device simulator,$(PLATFORM_TYPE)),)
 SOURCES_apps += $(addsuffix :-test,$(PATH_apps)/sti2d/host.cpp $(_sti2d_c))
 
 $(call all_objects_for,$(_sti2d_c)): CFLAGS += -std=gnu11 -DSTI_USERLAND=1 \
@@ -27,4 +27,10 @@ $(call all_objects_for,$(_sti2d_c)): CFLAGS += -std=gnu11 -DSTI_USERLAND=1 \
   -Wno-unused-parameter -Wno-unused-function -Wno-sign-compare -Wno-missing-field-initializers
 $(call all_objects_for,$(PATH_apps)/sti2d/host.cpp): CXXFLAGS += \
   -I$(PATH_apps)/sti2d -I$(PATH_apps)/../eadk/include/eadk
+ifeq ($(PLATFORM_TYPE),simulator)
+# the simulator (to try the shell on a computer): EADK's device API, no external apps
+$(call all_objects_for,$(_sti2d_c) $(PATH_apps)/sti2d/host.cpp): SFLAGS += -DPLATFORM_DEVICE=1 -DSTI_SIMULATOR=1
+# (the simulator's own EADK, for .nwb apps, defines the same functions: the shell's come first)
+LDFLAGS += -Wl,--allow-multiple-definition
+endif
 endif

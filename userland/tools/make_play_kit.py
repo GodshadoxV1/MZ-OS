@@ -15,6 +15,9 @@ Changes made to that kit:
           settings and favourites go to mzplay.py: MZ keeps its own in sti2dplay.py
           (both wrote sti2dplay.py, each erasing the other's favourites).
 
+The kit's base.o is then replaced by a launcher built from this repository's sources
+(build_play_base.py): MZ Play in orbit, starting the game MZ asks for.
+
 Output, read by web/assets/js/installer.js:
   web/installer/n0120/play/play.json     linker script pieces, link options, games
   web/installer/n0120/play/<name>.o.gz   base, arena, name, icon and each game
@@ -149,6 +152,9 @@ def main():
             "files": list(files), "link": kit["link"], "head": kit["head"], "block": kit["block"],
             "tail": kit["tail"], "overhead": kit["overhead"], "games": games}
     (OUT / "play.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    # MZ Play's launcher: built from this repository's sources (MZ Play in orbit, the game MZ asks for)
+    import build_play_base
+    build_play_base.build()
     print(f"{OUT}: {len(games)} jeux, {sum(p.stat().st_size for p in OUT.iterdir()) // 1024} Ko")
 
 

@@ -24,7 +24,7 @@ Dans l’installateur, **Fond à installer** propose **Mains MZ** (par défaut :
 
 L’installateur du navigateur parle à la calculatrice par WebUSB et prépare les jeux dans la page (GNU ld en WebAssembly) : il n’a besoin ni de libusb, ni de dfu-util, ni de GNU Arm. L’ancien installateur Python (`userland/installer/server.py`) reste disponible ; il demande Python 3, PyUSB, libusb, dfu-util et GNU Arm Embedded pour les jeux.
 
-MZ Play est STI2D-Play renommé : ses jeux viennent du kit compilé de l’installateur STI2D-OS V2 (`userland/tools/make_play_kit.py`) ; son écran de crédits et la mention GPLv3 de NumPlay sont conservés.
+MZ Play, l’app pack, réunit un lanceur et les jeux cochés. Ses jeux viennent du kit compilé de l’installateur STI2D-OS V2 (`userland/tools/make_play_kit.py`) ; son lanceur est compilé depuis les sources de ce dépôt (`userland/tools/build_play_base.py`), et la mention GPLv3 de NumPlay reste dans ses Paramètres (ligne Credits).
 
 L’espace des apps de MZ fait 2,31 Mo par emplacement : les plus gros jeux (FNAF World, GTA, Happy Wheels, Super Mario 64) n’y rentrent pas.
 
@@ -32,11 +32,15 @@ Les fichiers pour les deux emplacements se trouvent dans `userland/firmware/n012
 
 ## MZ Play en orbite
 
-Un double appui sur **π** ouvre MZ Play : les jeux installés (seuls ou dans le pack MZ Play) sont des **planètes** autour d’un soleil, sur trois orbites (3, 4 et 5 jeux, puis d’autres pages). ◀ ▶ choisissent une planète, ▲ ▼ changent d’orbite, **OK** décolle vers la planète et lance le jeu, **Shift** met en favori, **2** change la vitesse, **4** envoie une comète, **5** change l’angle de vue, **Boîte à outils** ouvre les cartes de MZ Play (Calculatrice, Matrices IA, Jeux, Favoris, Paramètres). L’idée vient d’[ORBITE](https://github.com/derim00/orbite-os) de derim00 (CC BY-NC-SA 4.0), redessinée pour les seuls jeux de MZ (`launcher/src/orbit.c`).
+L’app **MZ Play** (le pack, ouvert depuis les apps) et le double appui sur **π** depuis l’accueil MZ ouvrent la même vue : les jeux sont des **planètes** autour d’un soleil, sur trois orbites (3, 4 et 5 jeux, puis d’autres pages). ◀ ▶ choisissent une planète, ▲ ▼ changent d’orbite, **OK** décolle vers la planète et lance le jeu, **Shift** met en favori, **2** change la vitesse, **4** envoie une comète, **5** change l’angle de vue, **Boîte à outils** ouvre les cartes de MZ Play (Matrices IA, Jeux, Favoris, Paramètres ; et Calculatrice depuis MZ). Dans l’app, **Back** sur la première planète ou **Home** la quittent. Le double π de MZ montre aussi les jeux installés seuls. Un jeu du pack choisi dans l’orbite de MZ ou dans ses onglets Jeux et Favoris démarre directement : MZ l’écrit dans `mzplay.py` (`G="id"`), et l’app le lance au démarrage, une seule fois. L’idée vient d’[ORBITE](https://github.com/derim00/orbite-os) de derim00 (CC BY-NC-SA 4.0), redessinée pour les seuls jeux de MZ (`launcher/src/orbit.c`).
 
 ## LED (NUMLED)
 
 Sur l’accueil MZ, la tuile **LED** ouvre l’app de [NUMLED](https://github.com/derim00/numled) par derim00 : des effets pour la LED RGB de la calculatrice (menu lumineux, couleur fixe, arc-en-ciel, respiration, gyrophare, feu, disco, Morse, éteinte ; **+** et **−** pour la luminosité) et deux jeux, **Simon** et **Réflexes**. L’effet choisi continue dans toutes les apps et sur l’accueil MZ. NUMLED est sous licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (usage non commercial, même licence pour ses modifications) : voir `userland/epsilon-src/epsilon/apps/led/LICENSE-NUMLED`.
+
+## Simulateur (pour les tests)
+
+`make -C userland/epsilon-src/epsilon PLATFORM=linux epsilon.bin` (après `python3 userland/prepare_sources.py`) compile MZ dans le simulateur d’Epsilon, avec le même code que sur la calculatrice. La mémoire flash et le système de fichiers sont placés aux adresses de la N0120. `MZ_SIM_APPS` charge une image d’apps (comme l’installateur l’écrit), `MZ_SIM_FILES` des fichiers (`nom<TAB>contenu`), et `MZ_SIM_SCRIPT` lance un script de touches et de captures (`wait 500`, `key ok`, `shot a.ppm`, `quit`), qui commence 1,5 s après le démarrage : `xvfb-run -a output/release/linux/epsilon.bin --language fr`. Les apps installées (code ARM) ne s’y lancent pas ; `tests/test_play_pack.py` fait tourner l’app MZ Play dans l’émulateur ARM.
 
 ## Sources
 

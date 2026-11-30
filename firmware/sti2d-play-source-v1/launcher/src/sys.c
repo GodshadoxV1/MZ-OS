@@ -5,6 +5,12 @@
 
 /* System calls, numbered as in Epsilon's svcall.h (stable since 2022). The
  * kernel returns the result in r0 and may clobber r1-r3. */
+#if STI_SIMULATOR
+/* the MZ simulator (userland/epsilon-src, PLATFORM=linux): the host answers them */
+uint32_t sti_sim_svc(int n, uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d);
+#define SVC2(n, a, b) sti_sim_svc(n, (uintptr_t)(a), (uintptr_t)(b), 0, 0)
+#define SVC4(n, a, b, c, d) sti_sim_svc(n, (uintptr_t)(a), (uintptr_t)(b), (uintptr_t)(c), (uintptr_t)(d))
+#else
 #define SVC2(n, a, b)                                                                        \
   ({                                                                                         \
     register uint32_t r0 __asm__("r0") = (uint32_t)(a);                                      \
@@ -21,6 +27,7 @@
     __asm__ volatile("svc %[imm]" : "+r"(r0), "+r"(r1), "+r"(r2), "+r"(r3) : [imm] "I"(n) : "r12", "memory"); \
     r0;                                                                                      \
   })
+#endif
 
 /* 1 for Epsilon's header, 2 for Upsilon's (no device name: the footer two words sooner, then
  * Omega's magic; and none of the system calls for Home, checksums or flash), 0 if neither */

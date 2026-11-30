@@ -28,8 +28,9 @@ const char *pack_str(const uint8_t *mem, uint32_t base, uint32_t a);
 /* mzplay.py: "T=", "M=", "C=" (one digit each) and F="id,id". fav[k] is set for the games
  * (ids[k]) listed in F. */
 void pack_parse_favs(const char *s, uint32_t n, const char *const *ids, int count, bool *fav);
-/* The file, with these favourites and this card (-1: the file's own, else 1). Returns its
+/* The file, with these favourites and this card (-1: the file's own, else 1), and G="id" when
+ * launch is a game's id: MZ Play (built with STI_PACK) starts that game at once. Returns its
  * length (first byte 0: Python's auto-import flag, as the pack writes it). */
 int pack_write_save(char *out, int cap, const char *old, uint32_t old_n, int card,
-                    const char *const *ids, int count, const bool *fav);
+                    const char *const *ids, int count, const bool *fav, const char *launch);
 #endif

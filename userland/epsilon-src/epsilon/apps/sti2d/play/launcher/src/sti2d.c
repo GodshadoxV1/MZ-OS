@@ -287,7 +287,16 @@ static char key_letter(uint64_t p) {
 
 /* ------------------------------------------------------------------ sauvegarde */
 /* Un script Python : seuls ceux-ci survivent quand on installe des apps. */
+#if STI_PACK
+/* MZ Play, the pack app: its own file (MZ keeps its settings in sti2dplay.py) */
+#define SAVE_NAME "mzplay.py"
+#else
 #define SAVE_NAME "sti2dplay.py"
+#endif
+#if STI_PACK
+/* G="id": the game MZ asked to start (its orbit, its Jeux and Favoris tabs); read once */
+static int pack_launch = -1;
+#endif
 
 static void save(void) {
   static char buf[1024];
@@ -347,6 +356,15 @@ void sti_load(void) {
         p = q < end && *q == ',' ? q + 1 : q;
       }
     }
+#if STI_PACK
+    for (uint32_t i = 0; i + 3 < n; i++) {
+      if (s[i] != 'G' || s[i + 1] != '=' || s[i + 2] != '"' || (i && s[i - 1] != '\n')) continue;
+      const char *p = s + i + 3, *end = s + n, *q = p;
+      while (q < end && *q != '"') q++;
+      for (int g = 0; g < np_game_count; g++)
+        if (strlen(np_games[g].id) == (size_t)(q - p) && !strncmp(np_games[g].id, p, (size_t)(q - p))) pack_launch = g;
+    }
+#endif
 #if STI_USERLAND
     app_fav_n = 0;
     for (uint32_t i = 0; i + 3 < n; i++) {
@@ -421,16 +439,19 @@ static void pack_refresh(void) {
   pack_parse_favs(s, n, pack_ids, pack_n, pack_fav);
 }
 
-/* mzplay.py with MZ's favourites of the pack's games, and the card MZ Play opens on (-1: kept) */
-static void pack_save(int card) {
+/* mzplay.py with MZ's favourites of the pack's games, the card MZ Play opens on (-1: kept),
+ * and the game it starts at once (game: a pack game, or -1) */
+static void pack_save_launch(int card, int game) {
   static char buf[512], old[512];
   uint32_t n = 0;
   const char *s = (const char *)np_file_read(PACK_SAVE, &n);
   if (n > sizeof old) n = sizeof old;
   if (s) memcpy(old, s, n);
-  int len = pack_write_save(buf, sizeof buf, s ? old : 0, s ? n : 0, card, pack_ids, pack_n, pack_fav);
+  int len = pack_write_save(buf, sizeof buf, s ? old : 0, s ? n : 0, card, pack_ids, pack_n, pack_fav,
+                            game >= 0 && game < pack_n ? pack_ids[game] : 0);
   np_file_write(PACK_SAVE, buf, (uint32_t)len);
 }
+static void pack_save(int card) { pack_save_launch(card, -1); }
 #endif
 
 /* ------------------------------------------------------------------ accueil */
@@ -648,8 +669,8 @@ static void preview(list_t *l) {
     gfx_corners(x, y, w, ih, 10, c_bg);
     int b = gfx_paragraph(&np_font_small, x + w / 2, y + ih + 16, w, 13, pack_tagline(k), c_text, 256);
     gfx_paragraph(&np_font_small, x + w / 2, b + 4, w, 13,
-                  pack_fav[k] ? "Dans MZ Play. Favori. OK ouvre MZ Play, Shift le retire."
-                              : "Dans MZ Play. OK ouvre MZ Play, Shift : favori.",
+                  pack_fav[k] ? "Dans MZ Play. Favori. OK le lance, Shift le retire."
+                              : "Dans MZ Play. OK le lance, Shift : favori.",
                   c_dim, 230);
     return;
   }
@@ -785,9 +806,9 @@ static int run_list_kind(bool apps_list, bool favs, int only) {
       if (is_ok(p)) {
 #if STI_USERLAND
         if (l.apps && idx >= PACK_ITEM) {
-          /* MZ Play opens on its Favoris or Jeux card */
+          /* MZ Play starts this game at once (then shows its orbit) */
           if (pack_app < 0) return -1;
-          pack_save(l.favs ? PACK_CARD_FAV : PACK_CARD_GAMES);
+          pack_save_launch(l.favs ? PACK_CARD_FAV : PACK_CARD_GAMES, idx - PACK_ITEM);
           sti_external = apps[pack_app].entry;
           return STI_EXTERNAL;
         }
@@ -881,8 +902,15 @@ static void settings_scene(void *ctx) {
   gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, c_bg);
   header(T("Parametres"), 0, false);
   const char *labels[SET_ROWS] = {T("Mode"), T("Theme"), T("Manage games"), T("Interface")};
+#if STI_PACK
+  /* MZ Play, the pack app: its games come from NumPlay (GPLv3), whose notice stays here */
+  labels[3] = "Credits";
+  const char *values[SET_ROWS] = {cfg.light ? T("Light") : T("Dark"), themes[cfg.theme].name, T("Reset, uninstall"),
+                                  "Jeux : NumPlay, Mason Chen (GPLv3)"};
+#else
   const char *values[SET_ROWS] = {cfg.light ? T("Light") : T("Dark"), themes[cfg.theme].name, T("Reset, uninstall"),
                                   T("OK : passer a MZ")};
+#endif
   for (int r = 0; r < SET_ROWS; r++) {
     int y = HEAD_H + 6 + r * 28;
     bool sel = r == s->row;
@@ -921,7 +949,7 @@ static int run_settings(void) {
     if (p & KB(eadk_key_back)) return -1;
     if (p & KB(eadk_key_up)) s.row = (s.row + SET_ROWS - 1) % SET_ROWS, dirty = true;
     if (p & KB(eadk_key_down)) s.row = (s.row + 1) % SET_ROWS, dirty = true;
-    if (s.row == 3 && is_ok(p)) {
+    if (s.row == 3 && is_ok(p) && !STI_PACK) {
       sti_v2_set_env(STI_ENV_OS);
       return STI_V2_SWITCH_ENV;
     }
@@ -1039,19 +1067,21 @@ int sti_orbit_items(const char **names, bool *favs, int max) {
 }
 
 bool sti_orbit_in_pack(int j) { return j >= 0 && j < orbit_n && orbit_item[j] >= PACK_ITEM; }
+const char *sti_orbit_sub(int j) { return 0; }
 
-/* the app to start for game j (sti_external); false if there is none */
-bool sti_orbit_open(int j) {
-  if (j < 0 || j >= orbit_n) return false;
+/* the app to start for game j (sti_external) */
+int sti_orbit_open(int j) {
+  if (j < 0 || j >= orbit_n) return STI_ORBIT_NONE;
   int it = orbit_item[j];
   if (it >= PACK_ITEM) {
-    if (pack_app < 0) return false;
-    pack_save(PACK_CARD_GAMES); /* MZ Play, the pack app, opens on its games */
+    if (pack_app < 0) return STI_ORBIT_NONE;
+    /* MZ Play, the pack app, starts this game at once */
+    pack_save_launch(PACK_CARD_GAMES, it - PACK_ITEM);
     sti_external = apps[pack_app].entry;
   } else {
     sti_external = apps[it].entry;
   }
-  return true;
+  return STI_EXTERNAL;
 }
 
 void sti_orbit_fav(int j) {
@@ -1067,9 +1097,36 @@ void sti_orbit_fav(int j) {
 }
 #endif
 
+#if STI_PACK
+/* ---------------------------------------------- MZ Play, the pack app, in orbit (orbit.c) */
+#define PACK_ORBIT_MAX 64
+static int orbit_game[PACK_ORBIT_MAX], orbit_n;
+int sti_orbit_items(const char **names, bool *favs, int max) {
+  orbit_n = 0;
+  for (int g = 0; g < np_game_count && orbit_n < max && orbit_n < PACK_ORBIT_MAX; g++)
+    if (listed(g)) {
+      names[orbit_n] = np_games[g].title;
+      favs[orbit_n] = cfg.fav[g] != 0;
+      orbit_game[orbit_n++] = g;
+    }
+  return orbit_n;
+}
+bool sti_orbit_in_pack(int j) { return true; }
+const char *sti_orbit_sub(int j) { return j >= 0 && j < orbit_n ? np_games[orbit_game[j]].tagline : 0; }
+int sti_orbit_open(int j) {
+  if (j < 0 || j >= orbit_n || np_game_ram_missing(orbit_game[j])) return STI_ORBIT_NONE;
+  return orbit_game[j];
+}
+void sti_orbit_fav(int j) {
+  if (j < 0 || j >= orbit_n) return;
+  cfg.fav[orbit_game[j]] ^= 1;
+  save();
+}
+#endif
+
 static int cards_home(bool returning);
-#if STI_USERLAND
-int sti_orbit(bool returning); /* orbit.c: STI_EXTERNAL, STI_V2_SWITCH_ENV or STI_ORBIT_CARDS */
+#if STI_USERLAND || STI_PACK
+int sti_orbit(bool returning); /* orbit.c: a game, STI_EXTERNAL, STI_QUIT, STI_V2_SWITCH_ENV or STI_ORBIT_CARDS */
 /* MZ Play: the games in orbit; Toolbox opens the cards (Calculatrice, Parametres...) */
 static int classic_home(bool returning) {
   for (;;) {
@@ -1104,16 +1161,21 @@ static int cards_home(bool returning) {
     uint32_t elapsed = now - last;
     last = now;
     uint64_t p = poll(&keys);
-#if !STI_USERLAND
+#if STI_PACK
+    if (is_home(p)) return STI_QUIT;
+    if (p & KB(eadk_key_back)) return STI_ORBIT_BACK; /* back to the orbit */
+#elif !STI_USERLAND
     if (is_home(p) || (p & KB(eadk_key_back))) return STI_QUIT;
 #else
     if (is_home(p) || (p & KB(eadk_key_back))) return STI_ORBIT_BACK; /* back to the orbit */
 #endif
+#if !STI_PACK
     /* double pi (firmware/v2/src/input_pi.c) : seulement sur cet ecran d'accueil */
     if (sti_v2_pi_feed((p & KB(eadk_key_pi)) != 0, now)) {
       sti_v2_set_env(STI_ENV_OS);
       return STI_V2_SWITCH_ENV;
     }
+#endif
     if (p & (KB(eadk_key_left) | KB(eadk_key_up))) h.sel--, dirty = true;
     if (p & (KB(eadk_key_right) | KB(eadk_key_down))) h.sel++, dirty = true;
     if (is_ok(p) && absf(h.pos - h.sel) < 0.3f) {
@@ -1169,6 +1231,18 @@ static int cards_home(bool returning) {
 }
 
 /* L'accueil de l'interface choisie ; le double pi et le Centre de controle passent de l'une a l'autre. */
+#if STI_PACK
+/* MZ Play, the pack app: the game MZ asked for, else its games in orbit (Toolbox: the cards) */
+int sti_home(bool returning) {
+  if (pack_launch >= 0) {
+    int g = pack_launch;
+    pack_launch = -1;
+    save(); /* (without G: asked once) */
+    if (!np_game_ram_missing(g)) return g;
+  }
+  return classic_home(returning);
+}
+#else
 int sti_home(bool returning) {
   sti_v2_pi_reset();
   for (;;) {
@@ -1178,3 +1252,4 @@ int sti_home(bool returning) {
     returning = false;
   }
 }
+#endif
