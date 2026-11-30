@@ -3,6 +3,7 @@
 #include <apps/apps_container.h>
 #include <apps/exam_mode_manager.h>
 #include <apps/home/apps_layout.h>
+#include <apps/led/engine.h>
 #include <ion/keyboard/layout_events.h>
 #include <poincare/preferences.h>
 
@@ -137,6 +138,7 @@ void Controller::handleResponderChainEvent(ResponderChainEvent event) {
       selectionDataSource()->selectCellAtLocation(0, 0);
     }
     App::app()->setFirstResponder(m_view.selectableTableView());
+    updateLed();
   } else {
     ViewController::handleResponderChainEvent(event);
   }
@@ -178,6 +180,7 @@ void Controller::tableViewDidChangeSelectionAndDidScroll(
     SelectableTableView* t, int previousSelectedCol, int previousSelectedRow,
     KDPoint previousOffset, bool withinTemporarySelection) {
   assert(t == m_view.selectableTableView());
+  updateLed();
   /* If the number of icons is != 3*n, when we display the lowest row, no icons
    * are redrawn on the last cells, so the cells are not cleaned. We need to
    * redraw a white rect on these cells to hide the leftover icons. Ideally, we
@@ -186,6 +189,24 @@ void Controller::tableViewDidChangeSelectionAndDidScroll(
    * we avoid the background complete redrawing but the code is a bit clumsy. */
   if (!withinTemporarySelection && t->selectedRow() == numberOfRows() - 1) {
     m_view.reloadBottomRow(this, columnOfLastIcon());
+  }
+}
+
+void Controller::updateLed() {
+  AppsContainer* container = AppsContainer::sharedAppsContainer();
+  int appIdx = indexOfAppAtColumnAndRow(selectionDataSource()->selectedColumn(),
+                                        selectionDataSource()->selectedRow());
+  if (appIdx < container->numberOfBuiltinApps()) {
+    Led::Engine::menuApp(
+        container->appSnapshotAtIndex(PermutedAppSnapshotIndex(appIdx))
+            ->descriptor()
+            ->name(),
+        true);
+  } else if (appIdx < container->numberOfApps()) {
+    Led::Engine::menuGame(
+        container->externalAppAtIndex(appIdx - container->numberOfBuiltinApps())
+            .name(),
+        true);
   }
 }
 

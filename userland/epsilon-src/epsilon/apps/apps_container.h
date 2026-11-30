@@ -73,6 +73,9 @@ class AppsContainer : public Escher::Container, Ion::Storage::StorageDelegate {
 
  private:
   Escher::Window* window() override;
+  // NUMLED: the LED effects run in every app
+  int animationPeriod() override;
+  void animationFrame() override;
   int numberOfContainerTimers() override;
   Escher::Timer* containerTimerAtIndex(int i) override;
   void listenToExternalEvents() override;

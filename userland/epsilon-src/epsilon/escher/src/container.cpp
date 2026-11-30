@@ -44,6 +44,16 @@ bool Container::dispatchEvent(Ion::Events::Event event) {
   return false;
 }
 
+int Container::animationPeriod() {
+  return s_activeApp ? s_activeApp->animationPeriod() : 0;
+}
+
+void Container::animationFrame() {
+  if (s_activeApp && s_activeApp->animationFrame()) {
+    window()->redraw();
+  }
+}
+
 void Container::run() {
   window()->redraw();
   RunLoop::run();

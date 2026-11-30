@@ -29,7 +29,7 @@ HOST_CFLAGS = -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing
 .PHONY: all test test-userland arm-check clean
 all: test
 
-$(B)/test_v2: $(V2_SRC) $(HOST_LAUNCHER) test/host/mock.c test/host/test_v2.c test/host/mock.h include/*.h
+$(B)/test_v2: $(V2_SRC) $(wildcard src/*.inc) $(HOST_LAUNCHER) test/host/mock.c test/host/test_v2.c test/host/mock.h include/*.h
 	@mkdir -p $(B)
 	cc $(HOST_CFLAGS) -c $(LAUNCHER)/main.c -Dmain=launcher_main -o $(B)/host_main.o
 	cc $(HOST_CFLAGS) $(filter-out $(LAUNCHER)/main.c,$(HOST_LAUNCHER)) $(V2_SRC) test/host/mock.c test/host/test_v2.c \
@@ -42,7 +42,7 @@ test: $(B)/test_v2
 
 # the shell as the STI2D-OS userland runs it (STI_USERLAND=1, see userland/)
 UL_LAUNCHER = $(filter-out $(LAUNCHER)/main.c,$(HOST_LAUNCHER)) $(LAUNCHER)/main.c
-$(B)/test_userland: $(V2_SRC) $(HOST_LAUNCHER) test/host/mock.c test/host/test_userland.c test/host/mock.h include/*.h
+$(B)/test_userland: $(V2_SRC) $(wildcard src/*.inc) $(HOST_LAUNCHER) test/host/mock.c test/host/test_userland.c test/host/mock.h include/*.h
 	@mkdir -p $(B)
 	cc $(HOST_CFLAGS) -DSTI_USERLAND=1 -include include/sti_libc_compat.h $(UL_LAUNCHER) $(V2_SRC) \
 	  test/host/mock.c test/host/test_userland.c -lm -o $@

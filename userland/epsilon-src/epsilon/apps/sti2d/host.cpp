@@ -26,6 +26,7 @@
 #include <apps/global_preferences.h>
 #include <apps/home/apps_layout.h>
 #include <apps/i18n.h>
+#include <apps/led/engine.h>
 #include <ion.h>
 #include <ion/circuit_breaker.h>
 #include <ion/display.h>
@@ -70,6 +71,7 @@ static bool s_usbEnabled = false;
 static uint64_t s_lastActivity = 0;
 static bool s_dimmed = false;
 static uint64_t s_lastEventPoll = 0;
+static uint64_t s_lastLedFrame = 0;
 
 constexpr uint64_t k_dimAfter = 30 * 1000;
 constexpr uint64_t k_sleepAfter = 5 * 60 * 1000;  // as SuspendTimer
@@ -107,6 +109,13 @@ static void restoreBacklight() {
  * to take over. */
 static uint64_t watch(uint64_t state) {
   uint64_t now = Ion::Timing::millis();
+  /* NUMLED: the LED effects go on while the shell runs, as in Epsilon's run
+   * loop (AppsContainer::animationFrame) */
+  int ledPeriod = Led::Engine::period();
+  if (ledPeriod > 0 && now - s_lastLedFrame >= (uint64_t)ledPeriod) {
+    s_lastLedFrame = now;
+    Led::Engine::frame();
+  }
   /* USB: enable the peripheral when a cable is plugged, as AppsContainer does
    * on USBPlug; once a computer has enumerated it, hand over to Epsilon's
    * "calculator is connected" screen (DFU). */

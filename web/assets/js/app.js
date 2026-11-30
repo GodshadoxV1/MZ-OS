@@ -410,7 +410,7 @@
         [50, -2], [50, 0], [50, 2],
         [81, -3], [81, -1], [81, 1], [81, 3],
       ];
-      var glyphs = ["calc", "gamepad", "library", "ai", "apps", "home", "file", "marquee", "copy", "settings", "info"];
+      var glyphs = ["calc", "gamepad", "library", "ai", "apps", "home", "file", "marquee", "copy", "settings", "led"];
       screen =
         '<div class="calc-bar"><span>MZ-OS</span><span class="calc-batt"></span></div><div class="honey">' +
         cells.map(function (c, i) {
