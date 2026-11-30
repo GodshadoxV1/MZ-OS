@@ -1017,7 +1017,74 @@ static int run_demo_exam(void) {
 #endif
 
 /* MZ Classic : le carrousel de la V1. Double pi : retour a MZ. */
+#if STI_USERLAND
+/* ---------------------------------------------- MZ Play in orbit (orbit.c) */
+/* The games of MZ Play, as the orbit view shows them: the games installed on their own,
+ * then the games of the pack app. item[k] is an app index, or PACK_ITEM + a pack game. */
+static int orbit_item[STI_MAX_APPS + PACK_MAX], orbit_n;
+
+int sti_orbit_items(const char **names, bool *favs, int max) {
+  apps_n = sti_apps_scan(apps, STI_MAX_APPS);
+  pack_refresh();
+  orbit_n = 0;
+  for (int i = 0; i < apps_n && orbit_n < max; i++)
+    if (is_catalog_game_app(apps[i].name)) orbit_item[orbit_n++] = i;
+  for (int k = 0; k < pack_n && orbit_n < max; k++) orbit_item[orbit_n++] = PACK_ITEM + k;
+  for (int j = 0; j < orbit_n; j++) {
+    int it = orbit_item[j];
+    names[j] = it >= PACK_ITEM ? pack_title(it - PACK_ITEM) : apps[it].name;
+    favs[j] = it >= PACK_ITEM ? pack_fav[it - PACK_ITEM] : app_is_fav(apps[it].name);
+  }
+  return orbit_n;
+}
+
+bool sti_orbit_in_pack(int j) { return j >= 0 && j < orbit_n && orbit_item[j] >= PACK_ITEM; }
+
+/* the app to start for game j (sti_external); false if there is none */
+bool sti_orbit_open(int j) {
+  if (j < 0 || j >= orbit_n) return false;
+  int it = orbit_item[j];
+  if (it >= PACK_ITEM) {
+    if (pack_app < 0) return false;
+    pack_save(PACK_CARD_GAMES); /* MZ Play, the pack app, opens on its games */
+    sti_external = apps[pack_app].entry;
+  } else {
+    sti_external = apps[it].entry;
+  }
+  return true;
+}
+
+void sti_orbit_fav(int j) {
+  if (j < 0 || j >= orbit_n) return;
+  int it = orbit_item[j];
+  if (it >= PACK_ITEM) {
+    pack_fav[it - PACK_ITEM] ^= 1;
+    pack_save(-1);
+  } else {
+    app_fav_toggle(apps[it].name);
+    save();
+  }
+}
+#endif
+
+static int cards_home(bool returning);
+#if STI_USERLAND
+int sti_orbit(bool returning); /* orbit.c: STI_EXTERNAL, STI_V2_SWITCH_ENV or STI_ORBIT_CARDS */
+/* MZ Play: the games in orbit; Toolbox opens the cards (Calculatrice, Parametres...) */
 static int classic_home(bool returning) {
+  for (;;) {
+    int r = sti_orbit(returning);
+    if (r != STI_ORBIT_CARDS) return r;
+    r = cards_home(false);
+    if (r != STI_ORBIT_BACK) return r;
+    returning = true;
+  }
+}
+#else
+static int classic_home(bool returning) { return cards_home(returning); }
+#endif
+
+static int cards_home(bool returning) {
   ui_init();
   apply_theme();
   static home_t h;
@@ -1039,6 +1106,8 @@ static int classic_home(bool returning) {
     uint64_t p = poll(&keys);
 #if !STI_USERLAND
     if (is_home(p) || (p & KB(eadk_key_back))) return STI_QUIT;
+#else
+    if (is_home(p) || (p & KB(eadk_key_back))) return STI_ORBIT_BACK; /* back to the orbit */
 #endif
     /* double pi (firmware/v2/src/input_pi.c) : seulement sur cet ecran d'accueil */
     if (sti_v2_pi_feed((p & KB(eadk_key_pi)) != 0, now)) {

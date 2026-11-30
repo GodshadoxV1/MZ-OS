@@ -45,6 +45,13 @@ void sti_light_set(bool light);       /* enregistre */
 int sti_run_list(bool apps, bool favs);
 /* the apps installed, and the games read in MZ Play, the pack app (-1: no pack installed) */
 int sti_pack_info(int *pack_games);
+/* MZ Play in orbit (orbit.c): the games, their favourites, and opening one */
+#define STI_ORBIT_CARDS (-60) /* the orbit asks for the cards of MZ Play */
+#define STI_ORBIT_BACK (-61)  /* the cards go back to the orbit */
+int sti_orbit_items(const char **names, bool *favs, int max);
+bool sti_orbit_in_pack(int j);
+bool sti_orbit_open(int j);
+void sti_orbit_fav(int j);
 int sti_run_settings(void);
 int sti_matrices_game(void);          /* l'IA Matrices, ou -1 */
 int sti_count_games(bool favs);

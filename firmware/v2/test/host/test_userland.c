@@ -41,6 +41,7 @@ const char *sti_host_builtin_name(int i) { return i >= 0 && i < N_BUILTIN ? buil
 bool sti_host_builtin_allowed(int i) { return i >= 0 && i < N_BUILTIN && !(exam && i == 2); }
 void sti_host_demo_exam_led(bool enabled) { demo_exam_led = enabled; if (enabled) demo_exam_led_was_enabled = true; }
 int sti_host_builtin_settings(void) { return N_BUILTIN - 1; }
+int sti_host_builtin_led(void) { return LED_INDEX; }
 const void *sti_host_userland_header(void) { return 0; }
 
 /* installed apps (the slot's app area) */
@@ -228,13 +229,34 @@ int main(int argc, char **argv) {
   key(eadk_key_ok);
   CHECK(shell(false) == STI_UL_BUILTIN && req.index == N_BUILTIN - 1);
 
-  printf("userland: double pi to MZ Play, its Calculatrice card, and back\n");
+  printf("userland: double pi to MZ Play: the games in orbit, a planet takes off\n");
+  fresh();
+  n_apps = 6;
+  script_reset();
+  wait_ms(150);
+  key(eadk_key_pi);
+  key(eadk_key_pi);
+  wait_ms(600);
+  snap("ul_orbit");
+  key(eadk_key_right); /* Tetris */
+  wait_ms(300);
+  snap("ul_orbit_tetris");
+  key(eadk_key_ok);    /* take off */
+  wait_ms(150);
+  snap("ul_orbit_takeoff");
+  wait_ms(900);
+  CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_tetris);
+  CHECK(sti_v2_env() == STI_ENV_CLASSIC);
+
+  printf("userland: double pi to MZ Play, Toolbox: its Calculatrice card, and back\n");
   fresh();
   script_reset();
   wait_ms(150);
   key(eadk_key_pi);
   key(eadk_key_pi);
   wait_ms(400);
+  key(eadk_key_toolbox); /* the cards of MZ Play */
+  wait_ms(300);
   snap("ul_classic");
   key(eadk_key_ok); /* Calculatrice card */
   wait_ms(150);
@@ -272,6 +294,8 @@ int main(int argc, char **argv) {
   key(eadk_key_pi);
   key(eadk_key_pi);
   wait_ms(350);
+  key(eadk_key_toolbox); /* the cards */
+  wait_ms(300);
   key_n(eadk_key_right, 5); /* Mode examen */
   key(eadk_key_ok);
   wait_ms(900);

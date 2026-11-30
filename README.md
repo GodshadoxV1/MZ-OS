@@ -30,6 +30,10 @@ L’espace des apps de MZ fait 2,31 Mo par emplacement : les plus gros jeux (FNA
 
 Les fichiers pour les deux emplacements se trouvent dans `userland/firmware/n0120`. La base Epsilon de l’archive correspond à la révision `ea4d93bac83ccdf2ab7bc562e994408f3be11d60`, avec la version de compilation ciblée 26.3.0. Les essais sur ordinateur vérifient la navigation. Le fonctionnement complet sur une N0120 physique reste à confirmer.
 
+## MZ Play en orbite
+
+Un double appui sur **π** ouvre MZ Play : les jeux installés (seuls ou dans le pack MZ Play) sont des **planètes** autour d’un soleil, sur trois orbites (3, 4 et 5 jeux, puis d’autres pages). ◀ ▶ choisissent une planète, ▲ ▼ changent d’orbite, **OK** décolle vers la planète et lance le jeu, **Shift** met en favori, **2** change la vitesse, **4** envoie une comète, **5** change l’angle de vue, **Boîte à outils** ouvre les cartes de MZ Play (Calculatrice, Matrices IA, Jeux, Favoris, Paramètres). L’idée vient d’[ORBITE](https://github.com/derim00/orbite-os) de derim00 (CC BY-NC-SA 4.0), redessinée pour les seuls jeux de MZ (`launcher/src/orbit.c`).
+
 ## LED (NUMLED)
 
 Sur l’accueil MZ, la tuile **LED** ouvre l’app de [NUMLED](https://github.com/derim00/numled) par derim00 : des effets pour la LED RGB de la calculatrice (menu lumineux, couleur fixe, arc-en-ciel, respiration, gyrophare, feu, disco, Morse, éteinte ; **+** et **−** pour la luminosité) et deux jeux, **Simon** et **Réflexes**. L’effet choisi continue dans toutes les apps et sur l’accueil MZ. NUMLED est sous licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (usage non commercial, même licence pour ses modifications) : voir `userland/epsilon-src/epsilon/apps/led/LICENSE-NUMLED`.
