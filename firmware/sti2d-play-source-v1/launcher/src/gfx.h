@@ -37,6 +37,8 @@ extern int gfx_clip_x0, gfx_clip_x1;
 
 int gfx_text(const np_font_t *f, int x, int baseline, const char *s, color_t c, int a256);
 int gfx_text_width(const np_font_t *f, const char *s);
+/* text scale times bigger (blocks of scale x scale pixels); returns the x after it */
+int gfx_text_scaled(const np_font_t *f, int x, int baseline, const char *s, color_t c, int scale);
 void gfx_text_center(const np_font_t *f, int cx, int baseline, const char *s, color_t c, int a256);
 void gfx_text_right(const np_font_t *f, int rx, int baseline, const char *s, color_t c, int a256);
 /* Word-wrapped paragraph, centred; returns the baseline after the last line. */

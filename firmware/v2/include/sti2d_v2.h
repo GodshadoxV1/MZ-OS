@@ -150,7 +150,7 @@ int sti_v2_home(bool returning);   /* a game index, STI_QUIT, STI_EXTERNAL or ST
 int sti_v2_control_center(void);
 int sti_v2_clock(void);
 int sti_v2_terminal(void);
-int sti_v2_gallery(void);
+int sti_v2_banner(void); /* Texte defilant (banner.c) */
 int sti_v2_files(void);
 int sti_v2_calendar(void);
 int sti_v2_pin_settings(void);
