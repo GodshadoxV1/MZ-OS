@@ -106,10 +106,6 @@ int sti_v2_sysinfo(char lines[][44], int max) {
     if (games < 0) v2_put(o, "absent");
     else v2_put(v2_put_uint(o, (uint32_t)games), " jeux");
   }
-#if STI_USERLAND
-  LINE();
-  sti_host_led_status(o);
-#endif
   LINE();
   o = v2_put(o, "Interface : ");
   v2_put(o, sti_v2_env_name(sti_v2_env()));

@@ -51,8 +51,6 @@ class Controller : public Escher::ViewController,
   int numberOfIcons() const;
   Escher::SelectableTableViewDataSource* selectionDataSource() const;
   void switchToSelectedApp();
-  // NUMLED: the LED takes the colour of the selected app
-  void updateLed();
   bool appIsForbidden(I18n::Message appName) const;
   I18n::Message forbiddenAppMessage() const;
 

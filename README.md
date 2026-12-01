@@ -48,4 +48,4 @@ Les étapes de compilation sont dans [BUILD.md](BUILD.md) et le fonctionnement i
 
 ## Licence et crédits
 
-Voir [LICENSE](LICENSE). L'app LED reprend [NUMLED](https://github.com/derim00/numled) de derim00 (CC BY-NC-SA 4.0).
+Voir [LICENSE](LICENSE).
