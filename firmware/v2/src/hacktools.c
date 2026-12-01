@@ -280,33 +280,182 @@ static void start_tool(int t) {
   }
 }
 
-/* ---- drawing */
-static void frame_bg(void) { gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, RGB(0, 0, 0)); }
+/* ---- drawing: a CRT console (scanlines, a faint grid, HUD corners) */
+static color_t tint(int a32) { return gfx_mix(RGB(0, 0, 0), fg(), a32); }
+
+static void frame_bg(void) {
+  color_t line = tint(2);
+  for (int y = gfx_y0; y < gfx_y1; y++) {
+    /* a dark glow coming from the top, every third row darker (scanlines) */
+    int g = y < 120 ? (120 - y) / 40 : 0;
+    gfx_fill(0, y, SCREEN_W, 1, y % 3 == 2 ? RGB(0, 0, 0) : tint(g));
+    if (y % 24 == 0)
+      for (int x = 12; x < SCREEN_W; x += 24) gfx_fill(x, y, 1, 1, tint(6));
+  }
+  (void)line;
+}
+
+/* the HUD's corner brackets around (x, y, w, h) */
+static void corners(int x, int y, int w, int h, int len, color_t c) {
+  gfx_fill(x, y, len, 1, c);
+  gfx_fill(x, y, 1, len, c);
+  gfx_fill(x + w - len, y, len, 1, c);
+  gfx_fill(x + w - 1, y, 1, len, c);
+  gfx_fill(x, y + h - 1, len, 1, c);
+  gfx_fill(x, y + h - len, 1, len, c);
+  gfx_fill(x + w - len, y + h - 1, len, 1, c);
+  gfx_fill(x + w - 1, y + h - len, 1, len, c);
+}
+
+/* a horizontal line fading out from the left */
+static void fade_line(int x, int y, int w, color_t c) {
+  if (y < gfx_y0 || y >= gfx_y1) return;
+  for (int i = 0; i < w; i += 4) gfx_fill(x + i, y, 4, 1, gfx_mix(RGB(0, 0, 0), c, 32 - i * 32 / w));
+}
 
 static void title_bar(const char *title) {
-  if (gfx_y0 < 24) {
-    gfx_fill(0, 0, SCREEN_W, 22, fg_bar());
-    gfx_mask(hack_logo16, 16, 16, 5, 3, fg(), 256);
-    gfx_text(&np_font_small, 26, 15, title, fg(), 256);
-    gfx_text_right(&np_font_small, SCREEN_W - 8, 15, "root@mz", fg_dim(), 256);
+  if (gfx_y0 < 30) {
+    gfx_mask(hack_logo16, 16, 16, 8, 5, fg(), 256);
+    gfx_text(&np_font_small, 30, 17, title, fg(), 256);
+    /* a blinking "live" dot and the session */
+    if ((np_millis() / 500) & 1) gfx_circle(SCREEN_W - 70, 13, 2, RGB(255, 70, 70), 256);
+    gfx_text_right(&np_font_small, SCREEN_W - 10, 17, "root@mz", tint(16), 256);
+    fade_line(8, 26, SCREEN_W - 16, fg());
+  }
+  corners(2, 2, SCREEN_W - 4, SCREEN_H - 4, 10, tint(20));
+}
+
+/* ---- boot: an eye of console characters, orange to violet, that opens and looks around */
+#define EYE_CX 160
+#define EYE_CY 104
+#define CELL_W 6
+#define CELL_H 9
+
+static uint32_t cell_hash(int a, int b, int f) {
+  uint32_t h = (uint32_t)a * 73856093u ^ (uint32_t)b * 19349663u ^ (uint32_t)f * 83492791u;
+  h ^= h >> 13;
+  h *= 0x5bd1e995u;
+  return h ^ (h >> 15);
+}
+
+static color_t eye_grad(int x, int a32) {
+  /* orange (left) to violet (right) */
+  int t = x * 32 / SCREEN_W;
+  color_t c = gfx_mix(RGB(255, 122, 24), RGB(150, 50, 235), t < 0 ? 0 : t > 32 ? 32 : t);
+  return gfx_mix(RGB(0, 0, 0), c, a32);
+}
+
+typedef struct {
+  int open;   /* 0..256: how open the lids are */
+  int look;   /* -256..256: where the iris looks */
+  int frame;
+  int typed;  /* characters of the boot line shown */
+  int fade;   /* 0..32 */
+} eye_t;
+
+static void boot_scene(void *ctx) {
+  const eye_t *e = ctx;
+  gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, RGB(0, 0, 0));
+  static const char ramp_iris[] = "@%#&$";
+  static const char ramp_white[] = ".:-'";
+  int rx = 132, ry = 62 * e->open / 256;
+  int ix = EYE_CX + e->look * 52 / 256, iy = EYE_CY;
+  for (int row = 0; row < 240 / CELL_H; row++) {
+    int y = row * CELL_H + CELL_H;
+    if (y - CELL_H >= gfx_y1 || y + 2 <= gfx_y0) continue;
+    int cy = y - 4;
+    int dy = cy - EYE_CY;
+    for (int col = 0; col < SCREEN_W / CELL_W; col++) {
+      int cx = col * CELL_W + CELL_W / 2;
+      int dx = cx - EYE_CX;
+      if (dx <= -rx || dx >= rx) continue;
+      /* the lids: two arcs, h(u) = ry * (1 - u^2) */
+      int lid = ry * (rx * rx - dx * dx) / (rx * rx);
+      int ady = dy < 0 ? -dy : dy;
+      char ch = 0;
+      int a = 0;
+      color_t col_c;
+      uint32_t h = cell_hash(col, row, e->frame / 3);
+      if (ady <= lid + 3 && ady >= lid - 3) {
+        ch = dy < 0 ? (dx < 0 ? '/' : '\\') : (dx < 0 ? '\\' : '/');
+        if (lid < 8 || (dx > -20 && dx < 20)) ch = dy < 0 ? '_' : '-';
+        if (ry < 4) ch = '=';
+        a = 32;
+      } else if (ady < lid - 3) {
+        int ex = cx - ix, ey = cy - iy, r2 = ex * ex + ey * ey;
+        if (r2 < 13 * 13) {
+          ch = 0; /* the pupil: black */
+          if (ex > -9 && ex < -1 && ey > -10 && ey < -2) ch = '*', a = 40; /* a glint */
+        } else if (r2 < 36 * 36) {
+          ch = ramp_iris[(r2 / 220 + (h & 1)) % 5];
+          a = 32 - r2 / 120;
+          if (a < 18) a = 18;
+        } else {
+          ch = ramp_white[h % 4];
+          a = 9;
+        }
+      } else if (dy < 0 && ady < lid + 18 && e->open > 200 && dx > -100 && dx < 100 && (col % 3 == 0)) {
+        ch = dx < -30 ? '\\' : dx > 30 ? '/' : '|'; /* lashes */
+        a = 18;
+      }
+      if (!ch) continue;
+      a = a * e->fade / 32;
+      col_c = a > 32 ? gfx_mix(eye_grad(cx, 32), RGB(255, 255, 255), (a - 32) * 4) : eye_grad(cx, a);
+      char str[2] = {ch, 0};
+      gfx_text_center(&np_font_small, cx, y, str, col_c, 256);
+    }
+  }
+  /* the boot line, typed under the eye */
+  static const char line[] = "> mz_hacker --boot   [ ACCES ACCORDE ]";
+  if (e->typed && gfx_y0 < 214 && gfx_y1 > 200) {
+    char l[sizeof line + 1];
+    int n = e->typed < (int)sizeof line - 1 ? e->typed : (int)sizeof line - 1;
+    memcpy(l, line, (size_t)n);
+    l[n] = (e->frame / 8) & 1 ? '_' : ' ';
+    l[n + 1] = 0;
+    int w = gfx_text_width(&np_font_small, line);
+    int x = SCREEN_W / 2 - w / 2;
+    for (int i = 0; l[i]; i++) {
+      char str[2] = {l[i], 0};
+      gfx_text(&np_font_small, x, 210, str, eye_grad(x, 32 * e->fade / 32), 256);
+      x += gfx_text_width(&np_font_small, str);
+    }
   }
 }
 
-static void footer(const char *hint) {
-  if (gfx_y1 > 206) {
-    gfx_fill(0, 206, SCREEN_W, 34, fg_bar());
-    gfx_text(&np_font_small, 8, 219, "SIMULATION : aucune action reelle", fg_dim(), 256);
-    gfx_text(&np_font_small, 8, 233, hint, fg(), 256);
-  }
+static int ease(int t, int span) { /* 0..256, smooth */
+  if (t <= 0) return 0;
+  if (t >= span) return 256;
+  int u = t * 256 / span;
+  return u * u * (768 - 2 * u) / 65536;
 }
 
-static void splash_scene(void *ctx) {
-  int t = *(int *)ctx; /* 0..32 */
-  frame_bg();
-  color_t c = gfx_mix(RGB(0, 0, 0), fg(), t);
-  gfx_mask(hack_logo64, 64, 64, SCREEN_W / 2 - 32, 62, c, 256);
-  gfx_text_center(&np_font_title, SCREEN_W / 2, 158, "MZ HACKER", c, 256);
-  gfx_text_center(&np_font_small, SCREEN_W / 2, 178, "outils de simulation", gfx_mix(RGB(0, 0, 0), fg(), t / 2), 256);
+static void splash(void) {
+  v2_keys_t k;
+  v2_keys_init(&k);
+  uint32_t start = np_millis();
+  eye_t e = {0, 0, 0, 0, 32};
+  for (;;) {
+    int t = (int)(np_millis() - start);
+    if (t > 3600 || (t > 200 && v2_poll(&k))) break;
+    e.frame++;
+    /* open (0-700), look left (700-1300), right (1300-2100), centre (2100-2500),
+     * blink (2500-2800), hold while the line is typed, fade out (3300-3600) */
+    e.open = ease(t, 700);
+    if (t < 700) e.look = 0;
+    else if (t < 1300) e.look = -ease(t - 700, 600);
+    else if (t < 2100) e.look = -256 + 2 * ease(t - 1300, 800);
+    else if (t < 2500) e.look = 256 - ease(t - 2100, 400);
+    else e.look = 0;
+    if (t >= 2500 && t < 2800) {
+      int b = t - 2500;
+      e.open = b < 150 ? 256 - ease(b, 150) : ease(b - 150, 150);
+    }
+    e.typed = t > 2300 ? (t - 2300) / 28 : 0;
+    e.fade = t > 3300 ? 32 - (t - 3300) * 32 / 300 : 32;
+    if (e.fade < 0) e.fade = 0;
+    ui_frame(boot_scene, &e);
+  }
 }
 
 static void menu_scene(void *ctx) {
@@ -314,24 +463,34 @@ static void menu_scene(void *ctx) {
   frame_bg();
   title_bar("MZ HACKER TOOLS");
   for (int i = 0; i <= N_TOOLS; i++) {
-    int y = 38 + i * 19;
-    if (y - 13 >= gfx_y1 || y + 6 <= gfx_y0) continue;
+    int y = 48 + i * 20 + (i == ROW_COLOR ? 6 : 0);
+    if (y - 14 >= gfx_y1 || y + 7 <= gfx_y0) continue;
     bool sel = i == H.sel;
-    if (sel) gfx_fill(4, y - 13, SCREEN_W - 8, 18, fg());
-    color_t c = sel ? RGB(0, 0, 0) : fg();
-    char l[48], *o = v2_put(l, sel ? "> " : "  ");
-    v2_put(o, i == ROW_COLOR ? "Couleur du texte" : tool_names[i]);
-    gfx_text(&np_font_small, 10, y, l, c, 256);
-    if (i == ROW_COLOR) {
-      o = v2_put(l, "< ");
-      o = v2_put(o, colors[H.color].name);
-      v2_put(o, " >");
-      gfx_text_right(&np_font_small, SCREEN_W - 10, y, l, c, 256);
-    } else {
-      gfx_text_right(&np_font_small, SCREEN_W - 10, y, tool_cmds[i], sel ? RGB(0, 0, 0) : fg_dim(), sel ? 140 : 256);
+    char l[48], *o;
+    if (sel) {
+      /* a glowing band fading to the right, a solid edge on the left */
+      for (int x = 0; x < SCREEN_W - 24; x += 6)
+        gfx_fill(12 + x, y - 13, 6, 18, tint(10 - x * 10 / (SCREEN_W - 24)));
+      gfx_fill(12, y - 13, 3, 18, fg());
+      corners(10, y - 15, SCREEN_W - 20, 22, 5, fg());
     }
+    if (i == ROW_COLOR) {
+      gfx_text(&np_font_small, 22, y, "COULEUR", sel ? fg() : tint(16), 256);
+      for (int c = 0; c < N_COLORS; c++) {
+        int x = 110 + c * 24;
+        gfx_rrect(x, y - 10, 16, 12, 3, gfx_rgb(colors[c].rgb), 256);
+        if (c == H.color) gfx_rrect_outline(x - 3, y - 13, 22, 18, 4, 1, RGB(255, 255, 255), 256);
+      }
+      continue;
+    }
+    o = v2_put(l, i < 9 ? "0" : "");
+    v2_put_uint(o, (uint32_t)(i + 1));
+    gfx_text(&np_font_small, 22, y, l, sel ? fg() : tint(12), 256);
+    gfx_text(&np_font_small, 44, y, tool_names[i], sel ? RGB(255, 255, 255) : fg(), 256);
+    o = v2_put(l, "./");
+    v2_put(o, tool_cmds[i]);
+    gfx_text_right(&np_font_small, SCREEN_W - 18, y, l, sel ? fg() : tint(10), 256);
   }
-  footer(H.sel == ROW_COLOR ? "< > couleur   Back quitter" : "OK lancer   Back quitter");
 }
 
 static void draw_log(int y0, int max) {
@@ -340,31 +499,19 @@ static void draw_log(int y0, int max) {
     int y = y0 + (i - first) * LINE_H;
     if (y - 10 >= gfx_y1 || y + 3 <= gfx_y0) continue;
     bool last = i == H.count - 1;
-    gfx_text(&np_font_small, 8, y, H.log[i], last && H.phase == PH_DONE ? RGB(255, 255, 255) : fg(), 256);
+    bool done = last && H.phase == PH_DONE;
+    /* older lines fade a little */
+    int age = H.count - 1 - i;
+    color_t c = done ? RGB(255, 255, 255) : age > 5 ? tint(18) : fg();
+    if (done) gfx_fill(10, y - 11, 3, 14, fg());
+    gfx_text(&np_font_small, done ? 18 : 12, y, H.log[i], c, 256);
   }
 }
 
 static void bar(int y, int now, int total) {
   if (gfx_y0 < y + 5 && gfx_y1 > y) {
-    gfx_fill(8, y, SCREEN_W - 16, 5, fg_bar());
-    gfx_fill(8, y, (SCREEN_W - 16) * now / (total ? total : 1), 5, fg());
-  }
-}
-
-static const char *hint(void) {
-  switch (H.phase) {
-    case PH_INPUT: return "OK valider   <- effacer   Back menu";
-    case PH_CHOOSE: return "Haut/Bas choisir   OK attaquer";
-    case PH_DONE: return "Termine.  OK ou Back : menu";
-    default: break;
-  }
-  switch (H.tool) {
-    case TOOL_CRACK: return "Touches : accelerer   Back menu";
-    case TOOL_FIREWALL: return "OK : passer la couche   Back menu";
-    case TOOL_MAINFRAME: return "Tape vite !   Back menu";
-    case TOOL_SAT: return "Fleches : viser   Back menu";
-    case TOOL_MATRIX: return "Haut/Bas vitesse   Back menu";
-    default: return "En cours...   Back menu";
+    int w = (SCREEN_W - 24) * now / (total ? total : 1);
+    for (int x = 12; x < SCREEN_W - 12; x += 5) gfx_fill(x, y, 3, 5, x - 12 < w ? fg() : fg_bar());
   }
 }
 
@@ -374,46 +521,49 @@ static void tool_scene(void *ctx) {
   title_bar(tool_names[H.tool]);
   int t = H.tool;
   bool game = t == TOOL_FIREWALL || t == TOOL_SAT || t == TOOL_CRACK || H.phase == PH_INPUT;
-  draw_log(38, H.phase == PH_CHOOSE ? 1 : t == TOOL_SAT ? 2 : game ? 9 : LOG_LINES);
-  if (H.phase == PH_INPUT && gfx_y0 < 200 && gfx_y1 > 170) {
+  draw_log(46, H.phase == PH_CHOOSE ? 1 : t == TOOL_SAT ? 2 : game ? 10 : LOG_LINES + 2);
+  if (H.phase == PH_INPUT && gfx_y0 < 226 && gfx_y1 > 196) {
     /* the prompt, with a blinking cursor */
     char l[48], *o = v2_put(l, "> ");
     o = v2_put(o, H.ed.text);
     if ((np_millis() / 400) & 1) v2_put(o, "_");
-    gfx_fill(4, 172, SCREEN_W - 8, 22, fg_bar());
-    gfx_text(&np_font_body, 10, 189, l, fg(), 256);
+    gfx_fill(10, 198, SCREEN_W - 20, 24, fg_bar());
+    corners(10, 198, SCREEN_W - 20, 24, 5, fg());
+    gfx_text(&np_font_body, 18, 215, l, fg(), 256);
   }
   if (H.phase == PH_CHOOSE) {
     for (int i = 0; i < N_NETS; i++) {
-      int y = 62 + i * 18;
+      int y = 76 + i * 22;
       if (y - 13 >= gfx_y1 || y + 5 <= gfx_y0) continue;
       bool sel = i == H.choice;
-      if (sel) gfx_fill(4, y - 13, SCREEN_W - 8, 17, fg());
-      char l[40], *o = v2_put(l, sel ? "> " : "  ");
-      o = v2_put(o, nets[i]);
-      gfx_text(&np_font_small, 10, y, l, sel ? RGB(0, 0, 0) : fg(), 256);
+      if (sel) {
+        for (int x = 0; x < SCREEN_W - 24; x += 6) gfx_fill(12 + x, y - 13, 6, 18, tint(10 - x * 10 / (SCREEN_W - 24)));
+        corners(10, y - 15, SCREEN_W - 20, 22, 5, fg());
+      }
+      gfx_text(&np_font_small, 22, y, nets[i], sel ? RGB(255, 255, 255) : fg(), 256);
       int bars = 1 + (7 * (i + 3)) % 4;
       for (int b = 0; b < 4; b++)
-        gfx_fill(SCREEN_W - 40 + b * 7, y - 2 - b * 2, 5, 3 + b * 2, b < bars ? (sel ? RGB(0, 0, 0) : fg()) : fg_bar());
+        gfx_fill(SCREEN_W - 48 + b * 7, y - 2 - b * 2, 5, 3 + b * 2, b < bars ? fg() : fg_bar());
     }
   }
-  if (t == TOOL_CRACK && H.phase != PH_INPUT && gfx_y0 < 200 && gfx_y1 > 168) {
+  if (t == TOOL_CRACK && H.phase != PH_INPUT && gfx_y0 < 216 && gfx_y1 > 184) {
     char shown[16];
     int n = (int)strlen(H.pass);
     for (int i = 0; i < n; i++) shown[i] = i < H.locked ? H.pass[i] : (char)('!' + rnd_n(90));
     shown[n] = 0;
-    gfx_text_scaled(&np_font_small, 40, 194, shown, H.phase == PH_DONE ? RGB(255, 255, 255) : fg(), 2);
+    gfx_text_scaled(&np_font_small, 40, 212, shown, H.phase == PH_DONE ? RGB(255, 255, 255) : fg(), 2);
   }
-  if (t == TOOL_FIREWALL && H.phase == PH_GAME && gfx_y0 < 200 && gfx_y1 > 150) {
+  if (t == TOOL_FIREWALL && H.phase == PH_GAME && gfx_y0 < 226 && gfx_y1 > 170) {
     /* the layer: a bar, its gap, the moving cursor */
-    gfx_fill(20, 160, 280, 14, fg_bar());
-    gfx_fill(20 + H.gap, 160, H.gapw, 14, fg_dim());
-    gfx_fill(20 + H.pos, 154, 4, 26, RGB(255, 255, 255));
+    gfx_fill(20, 180, 280, 14, fg_bar());
+    gfx_fill(20 + H.gap, 180, H.gapw, 14, fg_dim());
+    corners(18, 178, 284, 18, 4, fg());
+    gfx_fill(20 + H.pos, 174, 4, 26, RGB(255, 255, 255));
     char l[40], *o = v2_put(l, "couche ");
     o = v2_put_uint(o, (uint32_t)(H.layer + 1));
     o = v2_put(o, "/5   alertes ");
     v2_put_uint(o, (uint32_t)H.fails);
-    gfx_text(&np_font_small, 20, 194, l, fg(), 256);
+    gfx_text(&np_font_small, 20, 218, l, fg(), 256);
   }
   if (t == TOOL_SAT && H.phase != PH_DONE) {
     /* the sky: the satellite (faint), the crosshair */
@@ -427,13 +577,12 @@ static void tool_scene(void *ctx) {
     char l[40], *o = v2_put(l, "signal ");
     o = v2_put_uint(o, (uint32_t)sig);
     v2_put(o, "%");
-    if (gfx_y0 < 200 && gfx_y1 > 186) gfx_text_right(&np_font_small, SCREEN_W - 8, 196, l, fg(), 256);
-    bar(200, sig, 100);
+    if (gfx_y0 < 222 && gfx_y1 > 208) gfx_text_right(&np_font_small, SCREEN_W - 14, 218, l, fg(), 256);
+    bar(224, sig, 100);
   }
-  if (t == TOOL_MAINFRAME && H.phase == PH_GAME) bar(200, H.typed, 300);
-  if (H.phase == PH_RUN && (t == TOOL_PORTS || t == TOOL_TRACE)) bar(200, H.step, 10);
-  if (t == TOOL_CRACK && H.phase != PH_INPUT) bar(200, H.locked, (int)strlen(H.pass));
-  footer(hint());
+  if (t == TOOL_MAINFRAME && H.phase == PH_GAME) bar(224, H.typed, 300);
+  if (H.phase == PH_RUN && (t == TOOL_PORTS || t == TOOL_TRACE)) bar(224, H.step, 10);
+  if (t == TOOL_CRACK && H.phase != PH_INPUT) bar(224, H.locked, (int)strlen(H.pass));
 }
 
 static void matrix_scene(void *ctx) {
@@ -451,7 +600,6 @@ static void matrix_scene(void *ctx) {
       gfx_text(&np_font_small, x, y, ch, col, 256);
     }
   }
-  footer(hint());
 }
 
 /* ---- input */
@@ -555,7 +703,7 @@ static int run_tool(int t) {
         if (held & V2_KB(eadk_key_up)) H.ay -= 3;
         if (held & V2_KB(eadk_key_down)) H.ay += 3;
         H.ax = H.ax < 8 ? 8 : H.ax > SCREEN_W - 8 ? SCREEN_W - 8 : H.ax;
-        H.ay = H.ay < 30 ? 30 : H.ay > 195 ? 195 : H.ay;
+        H.ay = H.ay < 36 ? 36 : H.ay > 205 ? 205 : H.ay;
         if (tick % 6 == 0) H.tx += rnd_n(3) - 1, H.ty += rnd_n(3) - 1; /* it drifts */
         int dx = H.ax - H.tx, dy = H.ay - H.ty;
         H.hold = dx * dx + dy * dy < 50 ? H.hold + 1 : 0;
@@ -577,19 +725,6 @@ static int run_tool(int t) {
     }
     if (redraw) ui_frame(t == TOOL_MATRIX ? matrix_scene : tool_scene, 0);
     else np_sleep(6);
-  }
-}
-
-static void splash(void) {
-  v2_keys_t k;
-  v2_keys_init(&k);
-  uint32_t start = np_millis();
-  for (;;) {
-    uint32_t e = np_millis() - start;
-    if (e > 1300 || v2_poll(&k)) break;
-    int t = e < 500 ? (int)(e * 32 / 500) : 32;
-    ui_frame(splash_scene, &t);
-    np_sleep(20);
   }
 }
 
