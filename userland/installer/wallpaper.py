@@ -40,6 +40,23 @@ def decode(text):
 MODES = {"image": 0, "logo": 1, "chess": 2, "mzhands": 3}  # the byte after END: the home screen's wallpaper
 
 
+def stamp_version(image, version):
+    """The DFU image with MZ's userland header stamped with `version` (the official Epsilon
+    version the calculator runs). The kernel only boots a userland whose expected version
+    equals its own; MZ's code is the same for every 26.x, only these 8 bytes change (the
+    field right after the userland header magic 0xDEC0EDFE). The DfuSe suffix CRC is redone."""
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or len(version) > 7:
+        raise ValueError(f"Version invalide : {version}")
+    address, size = struct.unpack_from("<II", image, 285)
+    at = 293  # the userland element's data (the userland header) starts here
+    if image[at:at + 4] != (0xDEC0EDFE).to_bytes(4, "little"):
+        raise ValueError("En-tete du userland MZ introuvable : impossible d'ajuster la version.")
+    field = version.encode("ascii").ljust(8, b"\0")
+    payload = image[:at + 4] + field + image[at + 12:-4]
+    crc = zlib.crc32(payload) ^ 0xffffffff
+    return payload + struct.pack("<I", crc)
+
+
 def customize(image, resource=None, mode=0):
     """The DFU image with the installed wallpaper: resource replaces the STIMG image (or
     None to keep the included one) and mode picks the wallpaper (MODES)."""

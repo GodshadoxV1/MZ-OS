@@ -1,13 +1,18 @@
 {
  "model": "n0120",
  "sector": 65536,
+ "versions": [
+  "26.3.0",
+  "26.4.0",
+  "26.4.1"
+ ],
  "linker": "MEMORY {\n  FLASH (rx) : ORIGIN = {{ flashStart }}, LENGTH = {{ flashLength }}\n  RAM (rwx) : ORIGIN = {{ ramStart }}, LENGTH = {{ ramLength }}\n}\n\nENTRY(_start);\n\n_userland_trampoline_address = {{ trampolineStart }};\n\nSECTIONS {\n  .eadk_app_info ORIGIN(FLASH) : {\n    LONG(0xDEC0BEBA);\n    KEEP(*(.rodata.eadk_api_level))\n    LONG(ADDR(.rodata.eadk_app_name) - ORIGIN(FLASH));\n    LONG(SIZEOF(.rodata.eadk_app_icon));\n    LONG(ADDR(.rodata.eadk_app_icon) - ORIGIN(FLASH));\n    LONG(_start - ORIGIN(FLASH));\n    LONG(_eadk_app_end - ORIGIN(FLASH));\n    LONG(0xDEC0BEBA);\n  } >FLASH\n\n  .rodata.eadk_app_name : {\n    KEEP(*(.rodata.eadk_app_name))\n  } >FLASH\n\n  .rodata.eadk_app_icon : {\n    KEEP(*(.rodata.eadk_app_icon))\n  } >FLASH\n\n  .text : {\n    . = ALIGN(4);\n    *(.text)\n    *(.text.*)\n  } >FLASH\n\n  .rodata : {\n    *(.rodata)\n    *(.rodata.*)\n  } >FLASH\n\n  .data : {\n    . = ALIGN(4);\n    _data_section_start_flash = LOADADDR(.data);\n    _data_section_start_ram = .;\n    *(.data)\n    *(.data.*)\n    _data_section_end_ram = .;\n  } >RAM AT >FLASH\n\n  .bss : {\n    . = ALIGN(4);\n    _bss_section_start_ram = .;\n    *(.bss)\n    *(.bss.*)\n    _bss_section_end_ram = .;\n  } >RAM\n\n  .heap : {\n    _heap_start = .;\n    . = (ORIGIN(RAM) + LENGTH(RAM));\n    _heap_end = .;\n  } >RAM\n}\n\nASSERT(SIZEOF(.eadk_app_info) == 32, \"Missing api level. Please define a .rodata.eadk_api_level section.\");\nASSERT(SIZEOF(.rodata.eadk_app_name) > 0, \"Missing app name. Please define a .rodata.eadk_app_name section.\");\nASSERT(SIZEOF(.rodata.eadk_app_icon) > 0, \"Missing app icon. Please define a .rodata.eadk_app_icon section.\");\n\n_eadk_app_end = LOADADDR(.data) + SIZEOF(.data);\n_eadk_external_data_start = _eadk_app_end;\n_eadk_external_data_size = 0;\n",
  "libgcc": false,
  "slots": {
   "A": {
    "dfu": "../userland/firmware/n0120/mz.A.dfu",
    "userland": 2415984640,
-   "size": 1560152,
+   "size": 1560160,
    "version": "26.3.0",
    "appsStart": 2417557504,
    "appsEnd": 2420047872,
@@ -18,7 +23,7 @@
   "B": {
    "dfu": "../userland/firmware/n0120/mz.B.dfu",
    "userland": 2420178944,
-   "size": 1560152,
+   "size": 1560160,
    "version": "26.3.0",
    "appsStart": 2421751808,
    "appsEnd": 2424242176,

@@ -96,7 +96,7 @@ int sti_v2_sysinfo(char lines[][44], int max) {
   o = v2_put(o, sti_v2_target_name());
   v2_put(o, ")");
   LINE();
-  v2_put(o, "Mise a jour : 01/12/2026 (LED reparee)");
+  v2_put(o, "Mise a jour : 01/12/2026 (Epsilon 26.3/26.4)");
   {
     int games, n_apps = sti_pack_info(&games);
     LINE();

@@ -44,12 +44,19 @@ async function scenario(browser, init, run) {
   await new Promise((r) => setTimeout(r, 1500));
   const browser = await chromium.launch();
   try {
-    // another Epsilon version on the calculator: refused before anything is written
+    // an unsupported Epsilon version on the calculator: refused before anything is written
+    await scenario(browser, () => { window.__OFFICIAL_VERSION = "26.5.0"; localStorage.clear(); }, async (page) => {
+      await page.click("#connect");
+      await page.waitForFunction(() => document.getElementById("calc-title").textContent === "Calculatrice connectée");
+      const s = await page.evaluate(() => ({ disabled: document.getElementById("install").disabled, note: document.getElementById("calc-note").textContent }));
+      check(s.disabled && /26\.5\.0/.test(s.note), "version non gérée : installation bloquée et expliquée");
+    });
+    // a supported non-base Epsilon version (26.4.0): accepted, install enabled
     await scenario(browser, () => { window.__OFFICIAL_VERSION = "26.4.0"; localStorage.clear(); }, async (page) => {
       await page.click("#connect");
       await page.waitForFunction(() => document.getElementById("calc-title").textContent === "Calculatrice connectée");
       const s = await page.evaluate(() => ({ disabled: document.getElementById("install").disabled, note: document.getElementById("calc-note").textContent }));
-      check(s.disabled && /26\.4\.0/.test(s.note), "version différente : installation bloquée et expliquée");
+      check(!s.disabled && /26\.4\.0/.test(s.note) && /Prête/.test(s.note), "version 26.4.0 gérée : installation permise");
     });
     // MZ already running: only its own slot is shown
     await scenario(browser, () => {
@@ -105,6 +112,33 @@ print(json.dumps({"resource": list(r), "patched": element(wallpaper.customize(d,
       check(JSON.stringify(web.logo) === JSON.stringify(py.logo), "logo tournant activé comme wallpaper.py");
       check(JSON.stringify(web.chess) === JSON.stringify(py.chess), "fond Chess activé comme wallpaper.py");
       check(JSON.stringify(web.hands) === JSON.stringify(py.hands), "fond Mains MZ activé comme wallpaper.py");
+    });
+    // stampVersion: MZ declares the calculator's version, like wallpaper.stamp_version
+    await scenario(browser, () => { localStorage.clear(); }, async (page) => {
+      const web = await page.evaluate(async () => {
+        const bytes = new Uint8Array(await (await fetch("../userland/firmware/n0120/mz.A.dfu")).arrayBuffer());
+        const el = window.MZInstaller.parseDfu(bytes)[0];
+        const out = {};
+        for (const v of ["26.3.0", "26.4.0", "26.4.1"]) {
+          const copy = el.data.slice();
+          window.MZInstaller.stampVersion(copy, v);
+          out[v] = Array.from(copy.subarray(0, 16));
+        }
+        return out;
+      });
+      const py = JSON.parse(execFileSync("python3", ["-c", `
+import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(ROOT, "userland/installer"))})
+import wallpaper
+d = open(${JSON.stringify(path.join(ROOT, "userland/firmware/n0120/mz.A.dfu"))}, "rb").read()
+# the browser stamps the parsed element (from offset 293); stamp_version works on the whole DFU
+print(json.dumps({v: list(wallpaper.stamp_version(d, v)[293:293 + 16]) for v in ["26.3.0", "26.4.0", "26.4.1"]}))`]).toString());
+      for (const v of ["26.3.0", "26.4.0", "26.4.1"])
+        check(JSON.stringify(web[v]) === JSON.stringify(py[v]), "version " + v + " inscrite comme wallpaper.py");
+      const bad = await page.evaluate(async () => {
+        const el = window.MZInstaller.parseDfu(new Uint8Array(await (await fetch("../userland/firmware/n0120/mz.A.dfu")).arrayBuffer()))[0];
+        try { window.MZInstaller.stampVersion(el.data.slice(), "26.4"); return "no throw"; } catch (e) { return "throws"; }
+      });
+      check(bad === "throws", "stampVersion refuse une version mal formée");
     });
   } finally {
     await browser.close();

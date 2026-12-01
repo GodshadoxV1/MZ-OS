@@ -8,6 +8,8 @@ APP_VERSION=26.3.0 JOBS=4 bash userland/build.sh n0120
 
 Les résultats sont `userland/firmware/n0120/mz.A.dfu`, `mz.B.dfu` et leurs fichiers ELF pour le placement des jeux. La commande de compilation ne transfère rien par USB.
 
+`APP_VERSION` n’est que la version qu’un seul champ de l’en-tête du userland déclare au noyau ; le code est identique pour tout 26.x. Inutile de recompiler par version : l’installateur inscrit la version lue sur la calculatrice (26.3.0, 26.4.0 ou 26.4.1) dans ce champ au moment de l’écriture (`stampVersion` / `wallpaper.stamp_version`). Pour ajouter une version, mets-la dans `versions` (généré dans `kit.json` par `make_web_kit.py`) et dans `SUPPORTED_VERSIONS` (`userland/installer/sti2dos_install.py`).
+
 Après chaque compilation, régénère le kit de l’installateur du navigateur (adresses des emplacements, environnement EADK des jeux), puis vérifie-le sur une N0120 simulée (Node.js et Playwright) :
 
 ```sh

@@ -78,6 +78,10 @@ def explain_usb_error(out):
 
 DFU_UTIL = shutil.which("dfu-util") or "dfu-util"
 SLOT = {"A": 0x90000000, "B": 0x90400000}
+# The Epsilon versions MZ installs on. MZ's code is the same for every 26.x (the kernel/userland
+# ABI is fixed by the bootloader, not the version); the installer stamps MZ with the official
+# version it finds (wallpaper.stamp_version), which is all the kernel checks.
+SUPPORTED_VERSIONS = ("26.3.0", "26.4.0", "26.4.1")
 KERNEL_HEADER = 8          # Config::SignedPayloadLength: the kernel header follows
 USERLAND_OFFSET = 0x10000  # after the 64 KiB kernel (EMBED_EXTRA_DATA=0 builds)
 
@@ -162,7 +166,8 @@ def status():
     inactive = dfu_query("--inactive_slot")
     active = {"A": "B", "B": "A"}.get(inactive)
     info = {"connected": True, "model": model, "inactiveSlot": inactive, "activeSlot": active,
-            "versionCheckRevision": 2, "manualAppsAllowed": True}
+            "versionCheckRevision": 2, "manualAppsAllowed": True,
+            "supportedVersions": list(SUPPORTED_VERSIONS)}
     if active:
         info["officialVersion"] = official_version(active, info)
     files = firmware_files(model, inactive) if inactive else None
@@ -211,24 +216,32 @@ def _install(apps, log, step, confirmed_version, background, work, mode=None):
     if not ours:
         raise RuntimeError("Version du fichier MZ illisible. Aucun fichier transféré.")
     if not official and confirmed_version and st.get("manualVersionAllowed"):
-        if confirmed_version != ours:
-            raise RuntimeError(f"La version relevée sur la calculatrice doit correspondre à MZ ({ours}). Aucun fichier transféré.")
+        if confirmed_version not in SUPPORTED_VERSIONS:
+            raise RuntimeError(f"MZ gère Epsilon {', '.join(SUPPORTED_VERSIONS)} ; la version relevée "
+                               f"({confirmed_version}) n'en fait pas partie. Aucun fichier transféré.")
         official = confirmed_version
         log(f"Version Epsilon relevée dans les paramètres : {official}.")
     elif not official:
         if st.get("officialVersionError"):
             log(st["officialVersionError"])
         raise RuntimeError("Version Epsilon illisible sur la calculatrice. Aucun fichier transféré.")
+    if official not in SUPPORTED_VERSIONS:
+        raise RuntimeError(f"La calculatrice a Epsilon {official}, ce MZ gère "
+                           f"{', '.join(SUPPORTED_VERSIONS)} : le noyau officiel refuserait les autres. "
+                           f"Recompile avec APP_VERSION={official} userland/build.sh {model}.")
+    # MZ declares the calculator's own version, whatever it was built as: the kernel only
+    # boots a userland whose version matches, and MZ's code is the same for every 26.x.
+    dfu_bytes = wallpaper.stamp_version(dfu.read_bytes(), official)
     if official != ours:
-        raise RuntimeError(f"La calculatrice a Epsilon {official}, ce MZ est fait pour {ours} : "
-                           f"le noyau officiel le refuserait. Recompile avec "
-                           f"APP_VERSION={official} userland/build.sh {model}.")
+        log(f"MZ (compilé pour {ours}) est ajusté pour Epsilon {official}.")
     if background is not None or mode is not None:
         step("Préparation du fond d’écran")
-        personalized = work / dfu.name
         if mode is None:
             mode = wallpaper.MODES["image"] if background is not None else wallpaper.MODES["mzhands"]
-        personalized.write_bytes(wallpaper.customize(dfu.read_bytes(), background, mode))
+        dfu_bytes = wallpaper.customize(dfu_bytes, background, mode)
+    if dfu_bytes != dfu.read_bytes():
+        personalized = work / dfu.name
+        personalized.write_bytes(dfu_bytes)
         dfu = personalized
     if apps:
         step(f"Préparation de {len(apps)} app(s)")
