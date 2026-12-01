@@ -12,22 +12,22 @@
   "A": {
    "dfu": "../userland/firmware/n0120/mz.A.dfu",
    "userland": 2415984640,
-   "size": 1560336,
+   "size": 1564256,
    "version": "26.3.0",
    "appsStart": 2417557504,
    "appsEnd": 2420047872,
-   "ramStart": 604063664,
+   "ramStart": 604064424,
    "ramEnd": 604205056,
    "trampoline": 2415984696
   },
   "B": {
    "dfu": "../userland/firmware/n0120/mz.B.dfu",
    "userland": 2420178944,
-   "size": 1560336,
+   "size": 1564256,
    "version": "26.3.0",
    "appsStart": 2421751808,
    "appsEnd": 2424242176,
-   "ramStart": 604063664,
+   "ramStart": 604064424,
    "ramEnd": 604205056,
    "trampoline": 2420179000
   }

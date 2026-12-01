@@ -273,17 +273,31 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == -1);
   CHECK(sti_v2_env() == STI_ENV_OS);
 
-  printf("userland: the LED tile opens NUMLED's LED app (in the place of Files)\n");
+  printf("userland: the Hacker tile opens the fake hacker tools (visual only)\n");
   fresh();
   script_reset();
   wait_ms(150);
   key(eadk_key_down); /* Mes apps */
   key(eadk_key_down); /* Texte defilant */
-  key_n(eadk_key_right, 3); /* LED */
+  key_n(eadk_key_right, 3); /* Hacker */
   wait_ms(250);
-  snap("ul_led_tile");
+  snap("ul_hacker_tile");
   key(eadk_key_ok);
-  CHECK(shell(false) == STI_UL_BUILTIN && req.index == LED_INDEX);
+  wait_ms(300);
+  snap("ul_hacker_menu");
+  key(eadk_key_down); /* Scan de ports */
+  key(eadk_key_ok);
+  wait_ms(4000);
+  snap("ul_hacker_ports");
+  key(eadk_key_ok);   /* finished: back to the menu */
+  key_n(eadk_key_down, 6); /* Pluie Matrix */
+  key(eadk_key_ok);
+  wait_ms(800);
+  snap("ul_hacker_matrix");
+  key(eadk_key_back); /* the menu */
+  key(eadk_key_back); /* MZ's home */
+  wait_ms(300);
+  CHECK(shell(false) == -1);
 
   printf("userland: Classic exam mode is a non-restrictive demo with LED cleanup\n");
   fresh();

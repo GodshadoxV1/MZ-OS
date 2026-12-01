@@ -7,7 +7,7 @@ _mz_launcher := apps.c compat.c flash.c font_data.c games.c gfx.c home.c \
   icons.c inflate.c live.c main.c matrices.c hacker.c pack.c platform.c settings.c mz.c \
   mz_assets.c storage.c sys.c ui.c xfont.c
 _mz_v2 := calendar.c clock.c config.c control_center.c crypto.c files.c \
-  gfx_adapt.c home_os.c input_pi.c maths.c pin.c pin_screen.c stimg.c terminal.c banner.c
+  gfx_adapt.c hacktools.c home_os.c input_pi.c maths.c pin.c pin_screen.c stimg.c terminal.c banner.c
 
 _mz_c := $(addprefix $(PATH_apps)/mz/play/launcher/src/,$(_mz_launcher)) \
   $(addprefix $(PATH_apps)/mz/v2/src/,$(_mz_v2))
