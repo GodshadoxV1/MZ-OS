@@ -136,28 +136,32 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == -1);
   exam = false;
 
-  printf("userland: Jeux lists the installed games, not the AI apps\n");
+  printf("userland: Jeux opens MZ Play's terminal (the installed games, not the AI apps)\n");
   fresh();
   script_reset();
   wait_ms(150);
   wait_ms(200);
   key(eadk_key_right); /* Jeux */
   key(eadk_key_ok);
-  wait_ms(200);
+  wait_ms(1400); /* (the code rain) */
   snap("ul_games");
-  key(eadk_key_down);
-  key(eadk_key_ok);
+  key(eadk_key_down); /* Tetris */
+  key(eadk_key_ok);   /* sudo ./tetris.exe */
+  wait_ms(1900);
   CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_tetris);
+  CHECK(sti_v2_env() == STI_ENV_CLASSIC);
 
   printf("userland: favourites of installed games, saved\n");
   fresh();
   script_reset();
   wait_ms(150);
-  key(eadk_key_right);
+  key(eadk_key_right); /* Jeux: the terminal */
   key(eadk_key_ok);
-  wait_ms(150);
+  wait_ms(1400);
   key(eadk_key_shift); /* Snake */
-  key(eadk_key_back);
+  key(eadk_key_back);  /* MZ's home */
+  wait_ms(300);
+  snap("ul_back_from_games"); /* the cursor is still on Jeux */
   key(eadk_key_right); /* Favoris */
   key(eadk_key_ok);
   wait_ms(200);

@@ -1,7 +1,8 @@
 /* MZ V2 — the eye: an eye drawn with console characters, orange (left) to violet
  * (right), that opens, looks left and right and blinks. Played when the Hacker app
  * starts, when the calculator is switched on (or wakes up) and, closing, when it is
- * switched off from MZ's home screen. Any key but On/Off skips it. */
+ * switched off from MZ's home screen. It cannot be skipped; when switching on, it
+ * then waits, looking around, until OK is pressed. */
 #include <string.h>
 #include "sti_v2_ui.h"
 #if STI_USERLAND
@@ -20,6 +21,7 @@ typedef struct {
   int typed; /* characters of the line shown */
   int fade;  /* 0..32 */
   const char *line;
+  bool prompt; /* "appuie sur OK", blinking */
 } eye_t;
 
 static uint32_t cell_hash(int a, int b, int f) {
@@ -94,6 +96,8 @@ static void eye_scene(void *ctx) {
       x += gfx_text_width(&np_font_small, str);
     }
   }
+  if (e->prompt && (e->frame / 18) % 3 != 2 && gfx_y0 < 234 && gfx_y1 > 220)
+    gfx_text_center(&np_font_small, SCREEN_W / 2, 230, "[ appuie sur OK ]", gfx_mix(RGB(0, 0, 0), RGB(255, 255, 255), 26 * e->fade / 32), 256);
 }
 
 static int ease(int t, int span) { /* 0..256, smooth */
@@ -134,6 +138,24 @@ static bool eye_at(int mode, int t, eye_t *e) {
     e->open = b < 250 ? 256 - ease(b, 250) : ease(b - 250, 250);
   }
   e->typed = t > 4200 ? (t - 4200) / 40 : 0;
+  if (mode == MZ_EYE_ON) {
+    /* switching on: after the opening, it keeps looking around (and blinks now and
+     * then) until OK is pressed (mz_eye_play) */
+    e->fade = 32;
+    if (t >= 5000) {
+      int u = (t - 5000) % 6000;
+      e->look = u < 1500 ? -ease(u, 1500) : u < 3000 ? -256 + ease(u - 1500, 1500)
+              : u < 4500 ? ease(u - 3000, 1500) : 256 - ease(u - 4500, 1500);
+      if (u >= 5600) {
+        int b = u - 5600;
+        e->open = b < 200 ? 256 - ease(b, 200) : ease(b - 200, 200);
+      } else {
+        e->open = 256;
+      }
+      e->prompt = t >= 6000;
+    }
+    return true;
+  }
   e->fade = t > 6200 ? 32 - (t - 6200) * 32 / 600 : 32;
   return t < 6800;
 }
@@ -144,11 +166,20 @@ void mz_eye_play(int mode) {
   uint32_t start = np_millis();
   eye_t e;
   memset(&e, 0, sizeof e);
+  uint32_t leaving = 0; /* switching on: when OK was pressed */
   for (;;) {
     int t = (int)(np_millis() - start);
-    uint64_t p = v2_poll(&k) & ~V2_KB(eadk_key_on_off);
-    if (t > 300 && p) break;
+    uint64_t p = v2_poll(&k);
     if (!eye_at(mode, t, &e)) break;
+    if (mode == MZ_EYE_ON) {
+      /* OK counts once the opening is over (the prompt is shown); then a short fade */
+      if (!leaving && e.prompt && v2_is_ok(p)) leaving = np_millis();
+      if (leaving) {
+        int f = (int)(np_millis() - leaving);
+        if (f >= 500) break;
+        e.fade = 32 - f * 32 / 500;
+      }
+    }
     if (e.fade < 0) e.fade = 0;
     e.frame++;
     ui_frame(eye_scene, &e);

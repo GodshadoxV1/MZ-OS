@@ -2,7 +2,7 @@
  *
  * Every row acts and is saved at once (mzos.py for the V2 preferences,
  * mzosplay.py for the theme shared with MZ Classic):
- *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran (Installation, MZ rotation, Chess, Mains MZ),
+ *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran (Chess, Mains MZ),
  *   Code PIN (screen), Informations systeme (screen), Parametres avances
  *   (MZ's reset / uninstall screen). */
 #include <string.h>

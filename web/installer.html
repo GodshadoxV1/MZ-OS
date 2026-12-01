@@ -150,9 +150,6 @@ h1 {font-size:34px;line-height:1.15}
         <select id="wall-mode">
           <option value="mzhands">Mains MZ (logo MZ qui tourne)</option>
           <option value="chess">Chess (pion qui tourne)</option>
-          <option value="image">Touché du bout des doigts</option>
-          <option value="logo">Logo MZ tournant sur fond noir</option>
-          <option value="import">Image STIMG personnalisée</option>
         </select>
         <img class="hidden" id="mzhands-preview" src="assets/mz-hands.gif" width="160" height="120" alt="Mains MZ : deux mains et le logo MZ qui tourne" style="display:block;border-radius:8px;margin:10px 0;background:#000">
         <img class="hidden" id="chess-preview" src="assets/chess.gif" width="160" height="120" alt="Chess : deux mains et un pion qui tourne" style="display:block;border-radius:8px;margin:10px 0;background:#000">
@@ -160,7 +157,7 @@ h1 {font-size:34px;line-height:1.15}
         <canvas id="wall-preview" width="160" height="120" aria-label="Aperçu du fond d’écran" style="display:block;width:160px;background:#000 url('assets/fond-doigts.png') center/cover;border-radius:8px;margin:10px 0"></canvas>
         <div id="wall-picker" class="hidden"><label for="wall-file">Importer une image STIMG (.py)</label>
         <input id="wall-file" type="file" accept=".py" style="display:block;max-width:100%;margin:8px 0"></div>
-        <small id="wall-state" role="status">Fond inclus · Touché du bout des doigts</small>
+        <small id="wall-state" role="status">Fond animé · Mains MZ</small>
       </section>
       <button class="primary" id="install" disabled>Installer MZ</button>
       <div id="job" class="hidden" style="margin-top:16px">

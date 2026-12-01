@@ -13,7 +13,7 @@
 - 🏠 **Accueil MZ** : une grille d'apps hexagonale et un centre de contrôle.
 - 🧮 **Calculatrice** : toutes les apps NumWorks restent disponibles (Calculs, Grapheur, Python…).
 - 🎮 **MZ Play** : 80 jeux, des favoris, et un accès rapide par double appui sur **π**.
-- 🖼️ **Fonds animés** : Mains MZ, Chess, logo MZ tournant ou ta propre image.
+- 🖼️ **Fonds animés** : Mains MZ ou Chess.
 - 🕶️ **Hacker** : de faux outils de hacker (scan Wi-Fi, craqueur de mot de passe, pluie Matrix…), purement visuels.
 
 ## Installer MZ OS

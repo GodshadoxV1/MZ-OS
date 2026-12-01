@@ -37,7 +37,7 @@ static const struct {
 } tiles[N_TILES] = {
 #if STI_USERLAND
     {"Calculatrice", "Calculs, Grapheur, Python...", V2_GLYPH_MATHS, 0, -3},
-    {"Jeux", "Les jeux installes", V2_GLYPH_GAMES, 0, -1},
+    {"Jeux", "MZ Play, en terminal", V2_GLYPH_GAMES, 0, -1},
     {"Favoris", "Tes jeux preferes", V2_GLYPH_STAR, 0, 1},
     {"Intelligences", "Aelyx IA, Matrices V4, STMG IA", V2_GLYPH_AI, 0, 3},
     {"Mes apps", "Applications ajoutees par toi", V2_GLYPH_APPS, 1, -2},
@@ -155,7 +155,14 @@ static int open_tile(int t) {
 #if STI_USERLAND
     case T_MATHS: r = sti_v2_maths(); break;
 #endif
+#if STI_USERLAND
+    case T_GAMES: /* MZ Play's terminal (as the double pi): Back comes back here */
+      sti_v2_set_env(STI_ENV_CLASSIC);
+      r = STI_V2_SWITCH_ENV;
+      break;
+#else
     case T_GAMES: r = sti_run_list(false, false); break;
+#endif
     case T_FAVS: r = sti_run_list(false, true); break;
     case T_APPS: r = sti_run_list(true, false); break;
     case T_AI:

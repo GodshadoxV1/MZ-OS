@@ -213,8 +213,15 @@ static void test_cfg(void) {
   }
   CHECK(sti_install_wallpaper_default() == STI_WALL_MZ_HANDS); /* Mains MZ unless the installer chose another */
   CHECK(sti_v2_wallpaper_available(STI_WALL_MZ_HANDS) && !strcmp(sti_v2_wallpaper_name(STI_WALL_MZ_HANDS), "Mains MZ"));
-  CHECK(sti_v2_wallpaper_available(STI_WALL_INSTALL) && sti_v2_wallpaper_available(STI_WALL_MZ_ROTATION) &&
+  /* Installation and MZ rotation were removed: only Chess and Mains MZ */
+  CHECK(!sti_v2_wallpaper_available(STI_WALL_INSTALL) && !sti_v2_wallpaper_available(STI_WALL_MZ_ROTATION) &&
         sti_v2_wallpaper_available(STI_WALL_CHESS) && !sti_v2_wallpaper_available(0) && !sti_v2_wallpaper_available(3));
+  for (int w = 4; w < 6; w++) { /* a mzos.py with one of them falls back to the installed wallpaper */
+    char old[8] = "W=4\n";
+    old[2] = (char)('0' + w);
+    sti_v2_cfg_defaults(&d);
+    CHECK(sti_v2_cfg_parse(&d, old, 4) && d.wallpaper == sti_install_wallpaper_default());
+  }
   /* the exact file the web portal exports (Profils > mzos.py), with and without the record's flag byte */
   static const char portal[] = "# MZ V2 : reglages (ne pas modifier a la main)\nE=1\nA=4\nN=1\nW=3\nI=stimg_coucher_de_sol.py\n";
   for (int flag = 0; flag < 2; flag++) {
