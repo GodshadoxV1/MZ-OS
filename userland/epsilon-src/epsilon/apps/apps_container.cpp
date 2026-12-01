@@ -146,10 +146,12 @@ void AppsContainer::didSuspend() {
   Ion::Battery::level(true);
   m_backlightDimmingTimer.reset();
   m_window.updateBatteryAnimation();
+  /* MZ-OS: the eye opens (mzDidSuspend), then the app is drawn again. With a PIN,
+   * waking up shows the lock screen, whatever app was open (the onboarding and
+   * the hardware test excepted). */
+  bool mzLock = mzDidSuspend();
   window()->redraw(true);
-  /* MZ-OS: with a PIN, waking up shows the lock screen, whatever app was
-   * open (the onboarding and the hardware test excepted). */
-  if (mzDidSuspend() && activeApp() &&
+  if (mzLock && activeApp() &&
       activeApp()->snapshot() != onBoardingAppSnapshot() &&
       activeApp()->snapshot() != hardwareTestAppSnapshot()) {
     switchToBuiltinApp(homeAppSnapshot());

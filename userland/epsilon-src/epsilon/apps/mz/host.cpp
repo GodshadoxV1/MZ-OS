@@ -219,6 +219,7 @@ static bool s_locked = true;     // the PIN screen comes first (boot, wake-up)
 static bool s_returning = false;  // keep the home screen's selection
 static bool s_showGrid = false;   // the shell asked for Epsilon's grid
 static bool s_inDFU = false;      // openDFU() switching apps under us
+static bool s_booted = false;     // the eye was shown at start
 static bool s_externalRunning = false;
 static bool s_usbEnabled = false;
 static uint64_t s_lastActivity = 0;
@@ -403,6 +404,13 @@ Escher::App::Snapshot* AppsContainer::runMzShell() {
       Pool::sharedPool.deinit();
     }
 
+    if (!Mz::s_booted) {
+      // switching on: the eye opens
+      Mz::s_booted = true;
+      Mz::restoreBacklight();
+      sti_ul_eye(STI_UL_EYE_ON);
+    }
+
     sti_ul_request_t request;
     int exit = Mz::runOnce(&request);
 
@@ -418,8 +426,12 @@ Escher::App::Snapshot* AppsContainer::runMzShell() {
         while (Ion::Keyboard::scan().keyDown(Ion::Keyboard::Key::OnOff)) {
           Ion::Timing::msleep(10);
         }
+        // switching off from MZ's home: the eye closes, then opens at wake-up
+        sti_ul_eye(STI_UL_EYE_OFF);
         Ion::Power::suspend(true);
         Ion::Battery::level(true);
+        Mz::restoreBacklight();
+        sti_ul_eye(STI_UL_EYE_ON);
         Mz::LockOnWake();
         Mz::s_returning = true;
         Mz::flushEvents();
@@ -427,6 +439,8 @@ Escher::App::Snapshot* AppsContainer::runMzShell() {
       case Mz::Woke:
         // the kernel already suspended (On/Off seen as an event)
         Ion::Battery::level(true);
+        Mz::restoreBacklight();
+        sti_ul_eye(STI_UL_EYE_ON);
         Mz::LockOnWake();
         Mz::s_returning = true;
         Mz::flushEvents();
@@ -481,7 +495,13 @@ Escher::App::Snapshot* AppsContainer::runMzShell() {
   }
 }
 
-bool AppsContainer::mzDidSuspend() { return Mz::LockOnWake(); }
+bool AppsContainer::mzDidSuspend() {
+  // woken up in an app: the eye opens first (the window is redrawn after)
+  if (Mz::Available()) {
+    sti_ul_eye(STI_UL_EYE_ON);
+  }
+  return Mz::LockOnWake();
+}
 
 /* ------------------------------------------------------------------ shell API */
 

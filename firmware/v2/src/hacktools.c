@@ -325,139 +325,6 @@ static void title_bar(const char *title) {
   corners(2, 2, SCREEN_W - 4, SCREEN_H - 4, 10, tint(20));
 }
 
-/* ---- boot: an eye of console characters, orange to violet, that opens and looks around */
-#define EYE_CX 160
-#define EYE_CY 104
-#define CELL_W 6
-#define CELL_H 9
-
-static uint32_t cell_hash(int a, int b, int f) {
-  uint32_t h = (uint32_t)a * 73856093u ^ (uint32_t)b * 19349663u ^ (uint32_t)f * 83492791u;
-  h ^= h >> 13;
-  h *= 0x5bd1e995u;
-  return h ^ (h >> 15);
-}
-
-static color_t eye_grad(int x, int a32) {
-  /* orange (left) to violet (right) */
-  int t = x * 32 / SCREEN_W;
-  color_t c = gfx_mix(RGB(255, 122, 24), RGB(150, 50, 235), t < 0 ? 0 : t > 32 ? 32 : t);
-  return gfx_mix(RGB(0, 0, 0), c, a32);
-}
-
-typedef struct {
-  int open;   /* 0..256: how open the lids are */
-  int look;   /* -256..256: where the iris looks */
-  int frame;
-  int typed;  /* characters of the boot line shown */
-  int fade;   /* 0..32 */
-} eye_t;
-
-static void boot_scene(void *ctx) {
-  const eye_t *e = ctx;
-  gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, RGB(0, 0, 0));
-  static const char ramp_iris[] = "@%#&$";
-  static const char ramp_white[] = ".:-'";
-  int rx = 132, ry = 62 * e->open / 256;
-  int ix = EYE_CX + e->look * 52 / 256, iy = EYE_CY;
-  for (int row = 0; row < 240 / CELL_H; row++) {
-    int y = row * CELL_H + CELL_H;
-    if (y - CELL_H >= gfx_y1 || y + 2 <= gfx_y0) continue;
-    int cy = y - 4;
-    int dy = cy - EYE_CY;
-    for (int col = 0; col < SCREEN_W / CELL_W; col++) {
-      int cx = col * CELL_W + CELL_W / 2;
-      int dx = cx - EYE_CX;
-      if (dx <= -rx || dx >= rx) continue;
-      /* the lids: two arcs, h(u) = ry * (1 - u^2) */
-      int lid = ry * (rx * rx - dx * dx) / (rx * rx);
-      int ady = dy < 0 ? -dy : dy;
-      char ch = 0;
-      int a = 0;
-      color_t col_c;
-      uint32_t h = cell_hash(col, row, e->frame / 3);
-      if (ady <= lid + 3 && ady >= lid - 3) {
-        ch = dy < 0 ? (dx < 0 ? '/' : '\\') : (dx < 0 ? '\\' : '/');
-        if (lid < 8 || (dx > -20 && dx < 20)) ch = dy < 0 ? '_' : '-';
-        if (ry < 4) ch = '=';
-        a = 32;
-      } else if (ady < lid - 3) {
-        int ex = cx - ix, ey = cy - iy, r2 = ex * ex + ey * ey;
-        if (r2 < 13 * 13) {
-          ch = 0; /* the pupil: black */
-          if (ex > -9 && ex < -1 && ey > -10 && ey < -2) ch = '*', a = 40; /* a glint */
-        } else if (r2 < 36 * 36) {
-          ch = ramp_iris[(r2 / 220 + (h & 1)) % 5];
-          a = 32 - r2 / 120;
-          if (a < 18) a = 18;
-        } else {
-          ch = ramp_white[h % 4];
-          a = 9;
-        }
-      } else if (dy < 0 && ady < lid + 18 && e->open > 200 && dx > -100 && dx < 100 && (col % 3 == 0)) {
-        ch = dx < -30 ? '\\' : dx > 30 ? '/' : '|'; /* lashes */
-        a = 18;
-      }
-      if (!ch) continue;
-      a = a * e->fade / 32;
-      col_c = a > 32 ? gfx_mix(eye_grad(cx, 32), RGB(255, 255, 255), (a - 32) * 4) : eye_grad(cx, a);
-      char str[2] = {ch, 0};
-      gfx_text_center(&np_font_small, cx, y, str, col_c, 256);
-    }
-  }
-  /* the boot line, typed under the eye */
-  static const char line[] = "> mz_hacker --boot   [ ACCES ACCORDE ]";
-  if (e->typed && gfx_y0 < 214 && gfx_y1 > 200) {
-    char l[sizeof line + 1];
-    int n = e->typed < (int)sizeof line - 1 ? e->typed : (int)sizeof line - 1;
-    memcpy(l, line, (size_t)n);
-    l[n] = (e->frame / 8) & 1 ? '_' : ' ';
-    l[n + 1] = 0;
-    int w = gfx_text_width(&np_font_small, line);
-    int x = SCREEN_W / 2 - w / 2;
-    for (int i = 0; l[i]; i++) {
-      char str[2] = {l[i], 0};
-      gfx_text(&np_font_small, x, 210, str, eye_grad(x, 32 * e->fade / 32), 256);
-      x += gfx_text_width(&np_font_small, str);
-    }
-  }
-}
-
-static int ease(int t, int span) { /* 0..256, smooth */
-  if (t <= 0) return 0;
-  if (t >= span) return 256;
-  int u = t * 256 / span;
-  return u * u * (768 - 2 * u) / 65536;
-}
-
-static void splash(void) {
-  v2_keys_t k;
-  v2_keys_init(&k);
-  uint32_t start = np_millis();
-  eye_t e = {0, 0, 0, 0, 32};
-  for (;;) {
-    int t = (int)(np_millis() - start);
-    if (t > 3600 || (t > 200 && v2_poll(&k))) break;
-    e.frame++;
-    /* open (0-700), look left (700-1300), right (1300-2100), centre (2100-2500),
-     * blink (2500-2800), hold while the line is typed, fade out (3300-3600) */
-    e.open = ease(t, 700);
-    if (t < 700) e.look = 0;
-    else if (t < 1300) e.look = -ease(t - 700, 600);
-    else if (t < 2100) e.look = -256 + 2 * ease(t - 1300, 800);
-    else if (t < 2500) e.look = 256 - ease(t - 2100, 400);
-    else e.look = 0;
-    if (t >= 2500 && t < 2800) {
-      int b = t - 2500;
-      e.open = b < 150 ? 256 - ease(b, 150) : ease(b - 150, 150);
-    }
-    e.typed = t > 2300 ? (t - 2300) / 28 : 0;
-    e.fade = t > 3300 ? 32 - (t - 3300) * 32 / 300 : 32;
-    if (e.fade < 0) e.fade = 0;
-    ui_frame(boot_scene, &e);
-  }
-}
-
 static void menu_scene(void *ctx) {
   (void)ctx;
   frame_bg();
@@ -732,7 +599,7 @@ int sti_v2_hacktools(void) {
   v2_wallpaper_invalidate();
   H.seed = np_millis() * 2654435761u | 1u;
   color_load();
-  splash();
+  mz_eye_play(MZ_EYE_APP);
   v2_keys_t k;
   v2_keys_init(&k);
   bool dirty = true;
