@@ -280,15 +280,15 @@ int main(int argc, char **argv) {
   wait_ms(250);
   snap("ul_hacker_tile");
   key(eadk_key_ok);
-  wait_ms(400);
-  snap("ul_hacker_boot_open");
-  wait_ms(600);
-  snap("ul_hacker_boot_left");
   wait_ms(800);
+  snap("ul_hacker_boot_open");
+  wait_ms(1200);
+  snap("ul_hacker_boot_left");
+  wait_ms(1300);
   snap("ul_hacker_boot_right");
-  wait_ms(1000);
+  wait_ms(2300);
   snap("ul_hacker_boot_text");
-  wait_ms(1000);
+  wait_ms(1500);
   key(eadk_key_up); /* the colour row (the menu wraps) */
   key(eadk_key_right); /* Ambre */
   wait_ms(200);

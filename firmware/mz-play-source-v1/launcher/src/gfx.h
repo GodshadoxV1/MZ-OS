@@ -9,6 +9,7 @@
 #define STRIP_H 16
 extern color_t *gfx_buf;     /* SCREEN_W x STRIP_H pixels */
 extern int gfx_y0, gfx_y1;   /* rows of the strip being drawn */
+extern int gfx_strip_h;      /* rows of a strip: STRIP_H, unless a smaller buffer is lent */
 
 typedef void (*gfx_scene_t)(void *ctx);
 void gfx_init(void);         /* takes the strip buffer from the arena */

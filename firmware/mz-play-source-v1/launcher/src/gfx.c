@@ -4,14 +4,15 @@
 
 color_t *gfx_buf;
 int gfx_y0, gfx_y1;
+int gfx_strip_h = STRIP_H;
 int gfx_clip_x0 = 0, gfx_clip_x1 = SCREEN_W;
 
 void gfx_init(void) { gfx_buf = np_alloc(SCREEN_W * STRIP_H * sizeof(color_t)); }
 
 void gfx_render(gfx_scene_t scene, void *ctx, int y0, int y1) {
-  for (int y = y0; y < y1; y += STRIP_H) {
+  for (int y = y0; y < y1; y += gfx_strip_h) {
     gfx_y0 = y;
-    gfx_y1 = NP_MIN(y + STRIP_H, y1);
+    gfx_y1 = NP_MIN(y + gfx_strip_h, y1);
     scene(ctx);
     np_push(0, y, SCREEN_W, gfx_y1 - y, gfx_buf);
   }
