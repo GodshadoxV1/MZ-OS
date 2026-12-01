@@ -294,7 +294,7 @@ static char key_letter(uint64_t p) {
 #define SAVE_NAME "sti2dplay.py"
 #endif
 #if STI_PACK
-/* G="id": the game MZ asked to start (its orbit, its Jeux and Favoris tabs); read once */
+/* G="id": the game MZ asked to start (its terminal, its Jeux and Favoris tabs); read once */
 static int pack_launch = -1;
 #endif
 
@@ -806,7 +806,7 @@ static int run_list_kind(bool apps_list, bool favs, int only) {
       if (is_ok(p)) {
 #if STI_USERLAND
         if (l.apps && idx >= PACK_ITEM) {
-          /* MZ Play starts this game at once (then shows its orbit) */
+          /* MZ Play starts this game at once (then shows its terminal) */
           if (pack_app < 0) return -1;
           pack_save_launch(l.favs ? PACK_CARD_FAV : PACK_CARD_GAMES, idx - PACK_ITEM);
           sti_external = apps[pack_app].entry;
@@ -1046,35 +1046,35 @@ static int run_demo_exam(void) {
 
 /* MZ Classic : le carrousel de la V1. Double pi : retour a MZ. */
 #if STI_USERLAND
-/* ---------------------------------------------- MZ Play in orbit (orbit.c) */
-/* The games of MZ Play, as the orbit view shows them: the games installed on their own,
+/* ---------------------------------------------- MZ Play in the terminal (hacker.c) */
+/* The games of MZ Play, as the terminal view lists them: the games installed on their own,
  * then the games of the pack app. item[k] is an app index, or PACK_ITEM + a pack game. */
-static int orbit_item[STI_MAX_APPS + PACK_MAX], orbit_n;
+static int hack_item[STI_MAX_APPS + PACK_MAX], hack_n;
 
-int sti_orbit_items(const char **names, bool *favs, int max) {
+int sti_hacker_items(const char **names, bool *favs, int max) {
   apps_n = sti_apps_scan(apps, STI_MAX_APPS);
   pack_refresh();
-  orbit_n = 0;
-  for (int i = 0; i < apps_n && orbit_n < max; i++)
-    if (is_catalog_game_app(apps[i].name)) orbit_item[orbit_n++] = i;
-  for (int k = 0; k < pack_n && orbit_n < max; k++) orbit_item[orbit_n++] = PACK_ITEM + k;
-  for (int j = 0; j < orbit_n; j++) {
-    int it = orbit_item[j];
+  hack_n = 0;
+  for (int i = 0; i < apps_n && hack_n < max; i++)
+    if (is_catalog_game_app(apps[i].name)) hack_item[hack_n++] = i;
+  for (int k = 0; k < pack_n && hack_n < max; k++) hack_item[hack_n++] = PACK_ITEM + k;
+  for (int j = 0; j < hack_n; j++) {
+    int it = hack_item[j];
     names[j] = it >= PACK_ITEM ? pack_title(it - PACK_ITEM) : apps[it].name;
     favs[j] = it >= PACK_ITEM ? pack_fav[it - PACK_ITEM] : app_is_fav(apps[it].name);
   }
-  return orbit_n;
+  return hack_n;
 }
 
-bool sti_orbit_in_pack(int j) { return j >= 0 && j < orbit_n && orbit_item[j] >= PACK_ITEM; }
-const char *sti_orbit_sub(int j) { return 0; }
+bool sti_hacker_in_pack(int j) { return j >= 0 && j < hack_n && hack_item[j] >= PACK_ITEM; }
+const char *sti_hacker_sub(int j) { return 0; }
 
 /* the app to start for game j (sti_external) */
-int sti_orbit_open(int j) {
-  if (j < 0 || j >= orbit_n) return STI_ORBIT_NONE;
-  int it = orbit_item[j];
+int sti_hacker_open(int j) {
+  if (j < 0 || j >= hack_n) return STI_HACKER_NONE;
+  int it = hack_item[j];
   if (it >= PACK_ITEM) {
-    if (pack_app < 0) return STI_ORBIT_NONE;
+    if (pack_app < 0) return STI_HACKER_NONE;
     /* MZ Play, the pack app, starts this game at once */
     pack_save_launch(PACK_CARD_GAMES, it - PACK_ITEM);
     sti_external = apps[pack_app].entry;
@@ -1084,9 +1084,9 @@ int sti_orbit_open(int j) {
   return STI_EXTERNAL;
 }
 
-void sti_orbit_fav(int j) {
-  if (j < 0 || j >= orbit_n) return;
-  int it = orbit_item[j];
+void sti_hacker_fav(int j) {
+  if (j < 0 || j >= hack_n) return;
+  int it = hack_item[j];
   if (it >= PACK_ITEM) {
     pack_fav[it - PACK_ITEM] ^= 1;
     pack_save(-1);
@@ -1098,42 +1098,42 @@ void sti_orbit_fav(int j) {
 #endif
 
 #if STI_PACK
-/* ---------------------------------------------- MZ Play, the pack app, in orbit (orbit.c) */
-#define PACK_ORBIT_MAX 64
-static int orbit_game[PACK_ORBIT_MAX], orbit_n;
-int sti_orbit_items(const char **names, bool *favs, int max) {
-  orbit_n = 0;
-  for (int g = 0; g < np_game_count && orbit_n < max && orbit_n < PACK_ORBIT_MAX; g++)
+/* ---------------------------------------------- MZ Play, the pack app, in the terminal (hacker.c) */
+#define PACK_HACK_MAX 64
+static int hack_game[PACK_HACK_MAX], hack_n;
+int sti_hacker_items(const char **names, bool *favs, int max) {
+  hack_n = 0;
+  for (int g = 0; g < np_game_count && hack_n < max && hack_n < PACK_HACK_MAX; g++)
     if (listed(g)) {
-      names[orbit_n] = np_games[g].title;
-      favs[orbit_n] = cfg.fav[g] != 0;
-      orbit_game[orbit_n++] = g;
+      names[hack_n] = np_games[g].title;
+      favs[hack_n] = cfg.fav[g] != 0;
+      hack_game[hack_n++] = g;
     }
-  return orbit_n;
+  return hack_n;
 }
-bool sti_orbit_in_pack(int j) { return true; }
-const char *sti_orbit_sub(int j) { return j >= 0 && j < orbit_n ? np_games[orbit_game[j]].tagline : 0; }
-int sti_orbit_open(int j) {
-  if (j < 0 || j >= orbit_n || np_game_ram_missing(orbit_game[j])) return STI_ORBIT_NONE;
-  return orbit_game[j];
+bool sti_hacker_in_pack(int j) { return true; }
+const char *sti_hacker_sub(int j) { return j >= 0 && j < hack_n ? np_games[hack_game[j]].tagline : 0; }
+int sti_hacker_open(int j) {
+  if (j < 0 || j >= hack_n || np_game_ram_missing(hack_game[j])) return STI_HACKER_NONE;
+  return hack_game[j];
 }
-void sti_orbit_fav(int j) {
-  if (j < 0 || j >= orbit_n) return;
-  cfg.fav[orbit_game[j]] ^= 1;
+void sti_hacker_fav(int j) {
+  if (j < 0 || j >= hack_n) return;
+  cfg.fav[hack_game[j]] ^= 1;
   save();
 }
 #endif
 
 static int cards_home(bool returning);
 #if STI_USERLAND || STI_PACK
-int sti_orbit(bool returning); /* orbit.c: a game, STI_EXTERNAL, STI_QUIT, STI_V2_SWITCH_ENV or STI_ORBIT_CARDS */
-/* MZ Play: the games in orbit; Toolbox opens the cards (Calculatrice, Parametres...) */
+int sti_hacker(bool returning); /* hacker.c: a game, STI_EXTERNAL, STI_QUIT, STI_V2_SWITCH_ENV or STI_HACKER_CARDS */
+/* MZ Play: the games in the terminal; Toolbox opens the cards (Calculatrice, Parametres...) */
 static int classic_home(bool returning) {
   for (;;) {
-    int r = sti_orbit(returning);
-    if (r != STI_ORBIT_CARDS) return r;
+    int r = sti_hacker(returning);
+    if (r != STI_HACKER_CARDS) return r;
     r = cards_home(false);
-    if (r != STI_ORBIT_BACK) return r;
+    if (r != STI_HACKER_BACK) return r;
     returning = true;
   }
 }
@@ -1163,11 +1163,11 @@ static int cards_home(bool returning) {
     uint64_t p = poll(&keys);
 #if STI_PACK
     if (is_home(p)) return STI_QUIT;
-    if (p & KB(eadk_key_back)) return STI_ORBIT_BACK; /* back to the orbit */
+    if (p & KB(eadk_key_back)) return STI_HACKER_BACK; /* back to the terminal */
 #elif !STI_USERLAND
     if (is_home(p) || (p & KB(eadk_key_back))) return STI_QUIT;
 #else
-    if (is_home(p) || (p & KB(eadk_key_back))) return STI_ORBIT_BACK; /* back to the orbit */
+    if (is_home(p) || (p & KB(eadk_key_back))) return STI_HACKER_BACK; /* back to the terminal */
 #endif
 #if !STI_PACK
     /* double pi (firmware/v2/src/input_pi.c) : seulement sur cet ecran d'accueil */
@@ -1232,7 +1232,7 @@ static int cards_home(bool returning) {
 
 /* L'accueil de l'interface choisie ; le double pi et le Centre de controle passent de l'une a l'autre. */
 #if STI_PACK
-/* MZ Play, the pack app: the game MZ asked for, else its games in orbit (Toolbox: the cards) */
+/* MZ Play, the pack app: the game MZ asked for, else its games in the terminal (Toolbox: the cards) */
 int sti_home(bool returning) {
   if (pack_launch >= 0) {
     int g = pack_launch;
