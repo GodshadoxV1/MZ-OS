@@ -33,7 +33,7 @@ void np_wait_release(void);
 /* ---- one arena for everything big: the running game's RAM, or the
  * launcher's buffers while no game runs */
 #if STI_USERLAND
-/* STI2D-OS userland: the arena is the external apps RAM the Epsilon userland
+/* MZ-OS userland: the arena is the external apps RAM the Epsilon userland
  * lends to the shell while it runs (apps/sti2d/host.cpp). */
 extern uint8_t *np_ul_arena;
 extern uint32_t np_ul_arena_size;

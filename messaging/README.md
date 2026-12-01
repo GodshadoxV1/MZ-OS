@@ -60,7 +60,7 @@ python messaging/companion/sti2d_messages.py --server https://messages.example.o
 
 Le pont envoie au calculateur les messages entrants et relaie les paquets `send` de la calculatrice vers le serveur. La spécification de trames est dans `messaging/protocol/README.md`.
 
-**Limite actuelle, à ne pas masquer :** le firmware STI2D-OS de la fusion n'expose pas de port USB CDC/série. Le relais et la messagerie PC sont fonctionnels, mais le chemin calculatrice ↔ USB n'est pas encore connecté. Le pont série ne peut donc pas communiquer avec une NumWorks sur le firmware actuel. Le firmware doit d'abord ajouter un transport applicatif USB dédié, distinct de DFU, puis l'écran Messages du Userland doit être relié à ce transport. Aucun message de démonstration n'est affiché comme s'il provenait d'un vrai utilisateur.
+**Limite actuelle, à ne pas masquer :** le firmware MZ-OS de la fusion n'expose pas de port USB CDC/série. Le relais et la messagerie PC sont fonctionnels, mais le chemin calculatrice ↔ USB n'est pas encore connecté. Le pont série ne peut donc pas communiquer avec une NumWorks sur le firmware actuel. Le firmware doit d'abord ajouter un transport applicatif USB dédié, distinct de DFU, puis l'écran Messages du Userland doit être relié à ce transport. Aucun message de démonstration n'est affiché comme s'il provenait d'un vrai utilisateur.
 
 ## Sécurité et conservation
 

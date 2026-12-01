@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert a PDF into a comments-only STI2D-OS document script.
+"""Convert a PDF into a comments-only MZ-OS document script.
 
 The calculator reader does not execute imported Python: it reads only the
 STI2D-DOC-V1 comment records. PDF pages are extracted on the computer and
@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(f"Document créé : {output} ({len(payload)} octets, {len(pages)} page(s) extraite(s)).")
-    print("Transfère ce script Python sur la NumWorks, puis ouvre STI2D-OS > Fichiers.")
+    print("Transfère ce script Python sur la NumWorks, puis ouvre MZ-OS > Fichiers.")
     return 0
 
 

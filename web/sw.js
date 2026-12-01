@@ -1,8 +1,8 @@
-/* STI2D-OS V2 — éléments originaux : Copyright © 2026 Yamii (cjnw) et Derim (irationnel).
+/* MZ-OS — éléments originaux : Copyright © 2026 Yamii (cjnw) et Derim (irationnel).
  * Tous droits réservés. Voir /LICENSE et web/LEGAL.html. Les composants tiers gardent
  * leurs licences propres. Contact : https://discord.gg/sti2d
  */
-/* STI2D-OS portal — offline support.
+/* MZ-OS portal — offline support.
  *
  * Network first for the portal's own files, cache as a fallback: an update of styles.css or
  * app.js is always used when online (the previous worker served the cache first and forever,

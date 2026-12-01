@@ -1,4 +1,4 @@
-# Code PIN STI2D-OS — conception et limites réelles
+# Code PIN MZ-OS — conception et limites réelles
 
 ## Configuration depuis le portail
 
@@ -8,19 +8,19 @@ Pendant cette opération, le navigateur reçoit momentanément le PIN saisi afin
 
 Après transfert du script sur la calculatrice, le Userland le consomme au démarrage, crée l'enregistrement binaire privé `sti2dos.pin`, puis supprime le script de configuration. Le PIN n'est pas inclus dans les profils JSON ni dans les codes de partage. Le navigateur ne le conserve pas dans `localStorage`, mais il est présent temporairement en mémoire pendant la génération : ne configure pas ton PIN sur un ordinateur partagé ou compromis.
 
-Le PIN peut également être créé depuis l'interface STI2D-OS. Dans ce parcours local, le sel est généré par le générateur aléatoire de la calculatrice.
+Le PIN peut également être créé depuis l'interface MZ-OS. Dans ce parcours local, le sel est généré par le générateur aléatoire de la calculatrice.
 
 ## Parcours
 
 - **Configuration web** : Profils → Code PIN → saisir et confirmer 4 chiffres → télécharger le fichier de configuration → transférer le script Python à la calculatrice → démarrer le Userland pour le consommer → conserver le code de récupération affiché une seule fois.
 - **Création locale** : Centre de contrôle → Code PIN → Créer → saisir et confirmer quatre chiffres → conserver le code de récupération affiché une seule fois.
-- **Verrouillage** : à l'ouverture de STI2D-OS et lors des retours protégés prévus par le shell.
+- **Verrouillage** : à l'ouverture de MZ-OS et lors des retours protégés prévus par le shell.
 - **Oubli** : sur l'écran de verrouillage, touche Toolbox → code de récupération. S'il est correct, le PIN est retiré ; il faut en recréer un.
 - **Désactivation** : Centre de contrôle → Code PIN → Désactiver, avec le PIN actuel.
 
 ## Limites de sécurité
 
-1. **Ce PIN protège l'interface STI2D-OS, pas la calculatrice entière.** Les autres applications Epsilon (Calculs, Python, etc.) restent accessibles selon le contexte. Les fichiers ne sont pas chiffrés.
+1. **Ce PIN protège l'interface MZ-OS, pas la calculatrice entière.** Les autres applications Epsilon (Calculs, Python, etc.) restent accessibles selon le contexte. Les fichiers ne sont pas chiffrés.
 2. **Un PIN de quatre chiffres est faible par conception.** Il n'existe que 10 000 combinaisons. PBKDF2 ralentit les essais, mais 4 000 itérations ne transforment pas ce code court en secret fort.
 3. **Réinstaller des applications depuis un ordinateur peut effacer `sti2dos.pin`** selon le flux de stockage utilisé. Cela peut permettre de retirer le verrou sans connaître le code. Conserver une copie du code de récupération.
 4. **Attaque hors ligne :** une personne ayant accès au stockage ou à une copie du fichier privé peut tester les combinaisons. L'enregistrement contient des empreintes et sels, pas le PIN.
@@ -28,4 +28,4 @@ Le PIN peut également être créé depuis l'interface STI2D-OS. Dans ce parcour
 6. Les échecs sont conservés dans l'enregistrement ; après cinq erreurs, l'attente augmente. L'horloge n'étant pas garantie persistante lorsque la calculatrice est éteinte, la durée d'attente n'est pas une défense inviolable.
 7. Le code de récupération de 12 chiffres est lui aussi une donnée sensible. Le portail ne l'enregistre pas durablement, mais l'affiche une seule fois au moment où le script est généré.
 
-**Conclusion :** le PIN est un verrou de confort de l'interface STI2D-OS, pas un système de sécurité certifié, un chiffrement des données ou un mode examen officiel. Ne l'utilise pas pour protéger des informations sensibles.
+**Conclusion :** le PIN est un verrou de confort de l'interface MZ-OS, pas un système de sécurité certifié, un chiffrement des données ou un mode examen officiel. Ne l'utilise pas pour protéger des informations sensibles.

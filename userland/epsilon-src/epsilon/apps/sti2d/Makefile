@@ -1,4 +1,4 @@
-# STI2D-OS userland: the STI2D-OS shell (launcher + V2 layer, C) compiled into
+# MZ-OS userland: the MZ-OS shell (launcher + V2 layer, C) compiled into
 # the userland, and its host (host.cpp). play/ and v2/ point to the project's
 # firmware sources (firmware/sti2d-play-source-v1, firmware/v2): the same
 # sources build the .nwa app and this userland (STI_USERLAND=1).

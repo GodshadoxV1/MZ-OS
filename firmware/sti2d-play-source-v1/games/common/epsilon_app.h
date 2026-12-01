@@ -49,7 +49,7 @@ typedef struct {
 #include <eadk.h>
 
 #if STI_USERLAND
-/* STI2D-OS userland: the code runs inside the userland, whose header the host gives. */
+/* MZ-OS userland: the code runs inside the userland, whose header the host gives. */
 const void *sti_host_userland_header(void);
 __attribute__((unused)) static const epsilon_userland_t *epsilon_userland_of(bool *upsilon) {
   if (upsilon) *upsilon = false;

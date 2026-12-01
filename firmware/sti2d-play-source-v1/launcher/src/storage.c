@@ -51,7 +51,7 @@ uint32_t np_storage_record_size(const char *name) {
   return total;
 }
 
-/* STI2D-OS V2: the records whose names start with `prefix` and end with `suffix` (Gallery). */
+/* MZ-OS: the records whose names start with `prefix` and end with `suffix` (Gallery). */
 typedef bool (*np_record_cb_t)(const char *name, uint32_t size, void *ctx);
 int np_storage_list(const char *prefix, const char *suffix, np_record_cb_t cb, void *ctx) {
   ef_fs_t fs;

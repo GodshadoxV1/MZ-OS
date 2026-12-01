@@ -67,7 +67,7 @@
   function estimate(kit, size) { return Math.ceil(size * 0.92 / kit.sector) * kit.sector; }
 
   /* MZ Play: the launcher and the chosen games of the pack kit (web/installer/<model>/play),
-   * linked into one relocatable app (.nwa), as the STI2D-OS V2 installer did.
+   * linked into one relocatable app (.nwa), as the MZ-OS installer did.
    * files: {name: bytes} for play.files and "<id>.o" of each game; ids: the games' ids. */
   async function linkPack(opts) {
     var play = opts.play, runTool = opts.runTool;

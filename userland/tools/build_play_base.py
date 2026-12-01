@@ -3,7 +3,7 @@
 
 MZ Play is one app: its launcher (base.o) and the games picked in the installer, linked
 together by the browser installer (web/assets/js/mzlink.js) from the kit in
-web/installer/n0120/play. The games' objects come from the STI2D-OS V2 kit
+web/installer/n0120/play. The games' objects come from the MZ-OS kit
 (make_play_kit.py); the launcher is built here from firmware/sti2d-play-source-v1/launcher
 and firmware/v2 with STI_PACK=1:
 
@@ -80,7 +80,7 @@ def build(out=KIT / "base.o.gz"):
             sys.exit("base.o: missing for the games: " + " ".join(missing))
         data = base.read_bytes()
         # play.json "overhead", the installer's estimate of MZ Play without its games: the launcher alone,
-        # plus what the games pull in from the C library (21848 bytes: STI2D-OS V2's kit counted 77620 for
+        # plus what the games pull in from the C library (21848 bytes: MZ-OS's kit counted 77620 for
         # a launcher of 55772)
         meta = json.loads((KIT / "play.json").read_text(encoding="utf-8"))
         (t / "empty.ld").write_text(meta["head"] + meta["tail"])

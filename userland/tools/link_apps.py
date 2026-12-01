@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Pre-install .nwa apps (games, AI apps) into the STI2D-OS userland's
+"""Pre-install .nwa apps (games, AI apps) into the MZ-OS userland's
 external apps area, as NumWorks' installer (nwlink) does from the website.
 
 Each relocatable .nwa is linked at its final flash address inside the slot's
 external apps area (read from the userland ELF), with the EADK runtime of the
 Epsilon tree, and the results are concatenated (each app aligned on the
 external apps sector unit) into one image, flashed at the start of the area.
-The STI2D-OS shell then lists them in Jeux / Mes apps / Matrices IA.
+The MZ-OS shell then lists them in Jeux / Mes apps / Matrices IA.
 
 Usage:
   link_apps.py --model n0120 <userland.elf> <out.bin> app1.nwa [app2.nwa ...]

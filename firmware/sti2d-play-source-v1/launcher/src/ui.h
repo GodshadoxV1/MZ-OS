@@ -7,7 +7,7 @@
 
 /* Sets up the launcher's buffers in the arena (again after each game). */
 void ui_init(void);
-/* A scratch buffer of the arena for STI2D-OS V2 (images of the Gallery and the
+/* A scratch buffer of the arena for MZ-OS (images of the Gallery and the
  * wallpaper: 160 x 120 palette indices), taken before the screenshot cache. */
 #define UI_SCRATCH_SIZE (160 * 120)
 extern uint8_t *ui_scratch;

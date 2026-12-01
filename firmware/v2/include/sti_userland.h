@@ -1,7 +1,7 @@
-/* STI2D-OS userland: the contract between the STI2D-OS shell (launcher + V2
+/* MZ-OS userland: the contract between the MZ-OS shell (launcher + V2
  * layer, C) and the Epsilon userland that hosts it (apps/sti2d/host.cpp).
  *
- * In the userland build, the STI2D-OS shell is compiled into the Epsilon
+ * In the userland build, the MZ-OS shell is compiled into the Epsilon
  * userland (it is not an app of the external apps area). Each time Epsilon
  * shows its home screen, the host lends the shell the external apps RAM as
  * its arena and calls sti_ul_run(); the shell returns what the user chose. */

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the MZ Play pack kit of the browser installer from the STI2D-OS V2 installer.
+"""Build the MZ Play pack kit of the browser installer from the MZ-OS installer.
 
 MZ Play is STI2D-Play (the NumPlay launcher with its games, in one app) under the
 name "MZ Play". Its game objects are not all built from this repository's sources
 (several games' sources are missing): they come, already compiled, from the kit
-embedded in the STI2D-OS V2 installer (installer/Installer-STI2D-OS-V2.html of
+embedded in the MZ-OS installer (installer/Installer-STI2D-OS-V2.html of
 https://github.com/osyamiii/STI2D-OS-V2).
 
 Changes made to that kit:
@@ -148,7 +148,7 @@ def main():
     for g in kit["games"]:
         (OUT / (g["id"] + ".o.gz")).write_bytes(gzip.compress(unpack(g["object"]), 9, mtime=0))
         games.append({k: g[k] for k in ("id", "title", "tagline", "accent", "index", "size", "default", "thumb")})
-    meta = {"source": "STI2D-OS V2 installer, " + payload.get("build", ""), "name": "MZ Play",
+    meta = {"source": "MZ-OS installer, " + payload.get("build", ""), "name": "MZ Play",
             "files": list(files), "link": kit["link"], "head": kit["head"], "block": kit["block"],
             "tail": kit["tail"], "overhead": kit["overhead"], "games": games}
     (OUT / "play.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

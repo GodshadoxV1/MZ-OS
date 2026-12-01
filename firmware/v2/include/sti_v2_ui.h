@@ -1,9 +1,9 @@
-/* STI2D-OS V2 — internal UI kit shared by the V2 screens.
+/* MZ-OS — internal UI kit shared by the V2 screens.
  *
  * Built on the launcher's strip renderer (gfx.h / ui.h): a screen is a scene
  * function called once per 16-row strip by ui_frame(). Everything here clips
  * itself to the current strip. Colours come from the launcher's theme
- * (sti_palette()), so STI2D-OS and STI2D Classic always share one theme. */
+ * (sti_palette()), so MZ-OS and STI2D Classic always share one theme. */
 #ifndef STI_V2_UI_H
 #define STI_V2_UI_H
 #include <eadk.h>

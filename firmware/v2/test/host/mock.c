@@ -1,4 +1,4 @@
-/* Host harness for STI2D-OS V2: a stand-in for EADK and for the parts of the
+/* Host harness for MZ-OS: a stand-in for EADK and for the parts of the
  * launcher that need the calculator (file system, game table, arena).
  *
  * - The keyboard follows a script of actions on a virtual clock (key presses
