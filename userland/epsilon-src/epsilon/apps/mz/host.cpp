@@ -26,7 +26,6 @@
 #include <apps/global_preferences.h>
 #include <apps/home/apps_layout.h>
 #include <apps/i18n.h>
-#include <apps/led/engine.h>
 #include <ion.h>
 #include <ion/circuit_breaker.h>
 #include <ion/display.h>
@@ -225,7 +224,6 @@ static bool s_usbEnabled = false;
 static uint64_t s_lastActivity = 0;
 static bool s_dimmed = false;
 static uint64_t s_lastEventPoll = 0;
-static uint64_t s_lastLedFrame = 0;
 
 constexpr uint64_t k_dimAfter = 30 * 1000;
 constexpr uint64_t k_sleepAfter = 5 * 60 * 1000;  // as SuspendTimer
@@ -263,13 +261,6 @@ static void restoreBacklight() {
  * to take over. */
 static uint64_t watch(uint64_t state) {
   uint64_t now = Ion::Timing::millis();
-  /* NUMLED: the LED effects go on while the shell runs, as in Epsilon's run
-   * loop (AppsContainer::animationFrame) */
-  int ledPeriod = Led::Engine::period();
-  if (ledPeriod > 0 && now - s_lastLedFrame >= (uint64_t)ledPeriod) {
-    s_lastLedFrame = now;
-    Led::Engine::frame();
-  }
   /* USB: enable the peripheral when a cable is plugged, as AppsContainer does
    * on USBPlug; once a computer has enumerated it, hand over to Epsilon's
    * "calculator is connected" screen (DFU). */
@@ -525,38 +516,6 @@ bool sti_host_builtin_allowed(int i) {
          !((name == I18n::Message::CodeApp && examMode.forbidCodeApp()) ||
            (name == I18n::Message::ElementsApp && examMode.forbidElementsApp()) ||
            (name == I18n::Message::SolverApp && examMode.forbidSolverApp()));
-}
-
-/* Informations systeme: what NUMLED's engine sent to the LED, and what the kernel reads back */
-void sti_host_led_status(char* out) {
-  static const char hx[] = "0123456789ABCDEF";
-  auto put = [](char* o, const char* t) {
-    while (*t) *o++ = *t++;
-    *o = 0;
-    return o;
-  };
-  auto hex = [&](char* o, uint32_t v) {
-    for (int k = 20; k >= 0; k -= 4) *o++ = hx[(v >> k) & 15];
-    *o = 0;
-    return o;
-  };
-  char* o = put(out, "LED : envoi ");
-  uint32_t sent = Led::Engine::lastSent();
-  o = sent == 0xFFFFFFFF ? put(o, "aucun") : hex(o, sent);
-  o = put(o, ", lue ");
-  KDColor c = Ion::LED::getColor();
-  o = hex(o, (uint32_t)c.red() << 16 | (uint32_t)c.green() << 8 | c.blue());
-  if (Led::Engine::blockedByExamMode()) put(o, ", examen");
-}
-
-/* NUMLED's LED app, found by its message (not by its translated name) */
-int sti_host_builtin_led(void) {
-  for (int i = 0; i < sti_host_builtin_count(); i++) {
-    if (builtinDescriptor(i)->name() == I18n::Message::LedApp) {
-      return i;
-    }
-  }
-  return -1;
 }
 
 int sti_host_builtin_settings(void) {

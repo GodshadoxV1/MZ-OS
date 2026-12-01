@@ -1,6 +1,5 @@
 #include "apps_container.h"
 
-#include <apps/led/engine.h>
 
 #include <escher/clipboard.h>
 #include <ion.h>
@@ -162,8 +161,6 @@ bool AppsContainer::dispatchEvent(Ion::Events::Event event) {
   if (event == Ion::Events::USBEnumeration || event == Ion::Events::USBPlug ||
       event == Ion::Events::BatteryCharging) {
     Ion::LED::updateColorWithPlugAndCharge();
-    // NUMLED: put the chosen effect back
-    Led::Engine::restore();
   }
 
   bool didProcessEvent = Container::dispatchEvent(event);
@@ -275,10 +272,6 @@ void AppsContainer::switchToBuiltinApp(App::Snapshot* snapshot) {
     m_window.setContentView(nullptr);
   }
   m_window.hideTitleBarView(hideTitleBar);
-  if (snapshot && snapshot != homeAppSnapshot()) {
-    // NUMLED: in "Menu lumineux", the LED takes the colour of the open app
-    Led::Engine::menuApp(snapshot->descriptor()->name(), false);
-  }
   if (snapshot) {
     m_window.setTitle(snapshot->descriptor()->upperName());
     GlobalContextAccessor::Store().prepareForNewApp();
@@ -298,7 +291,6 @@ void AppsContainer::switchToExternalApp(Ion::ExternalApps::App app) {
    * external app */
   Internal::TreeStack::SharedTreeStack.deinit();
   Pool::sharedPool.deinit();
-  Led::Engine::menuGame(app.name(), false);
   ExternalAppMain appStart =
       reinterpret_cast<ExternalAppMain>(app.entryPoint());
   if (appStart) {
@@ -554,7 +546,6 @@ void AppsContainer::openDFU(bool blocking) {
   }
   // Update LED when exiting DFU mode
   Ion::LED::updateColorWithPlugAndCharge();
-  Led::Engine::restore();
   /* Do not switch back to the previous app if the USB connected screen is not
    * active, as a special command may have switched app. */
   if (activeApp()->snapshot() == usbConnectedAppSnapshot()) {
@@ -568,16 +559,3 @@ void AppsContainer::ShowCursor() {
   container->window()->redraw();
 }
 
-int AppsContainer::animationPeriod() {
-  int app = Container::animationPeriod();
-  int led = Led::Engine::period();
-  if (app <= 0) {
-    return led;
-  }
-  return led > 0 && led < app ? led : app;
-}
-
-void AppsContainer::animationFrame() {
-  Led::Engine::frame();
-  Container::animationFrame();
-}

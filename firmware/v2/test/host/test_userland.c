@@ -30,9 +30,8 @@ static int passed, failed;
 /* ------------------------------------------------------------------ host */
 static const char *const builtin[] = {"Calculs", "Grapheur", "Python", "Statistiques", "Probabilites",
                                       "Inference", "Equations", "Suites", "Regressions", "Elements",
-                                      "Finance", "LED", "Parametres"}; /* LED: NUMLED's app */
-#define N_BUILTIN 13
-#define LED_INDEX 11
+                                      "Finance", "Parametres"};
+#define N_BUILTIN 12
 static bool exam;
 static bool demo_exam_led;
 static bool demo_exam_led_was_enabled;
@@ -41,8 +40,6 @@ const char *sti_host_builtin_name(int i) { return i >= 0 && i < N_BUILTIN ? buil
 bool sti_host_builtin_allowed(int i) { return i >= 0 && i < N_BUILTIN && !(exam && i == 2); }
 void sti_host_demo_exam_led(bool enabled) { demo_exam_led = enabled; if (enabled) demo_exam_led_was_enabled = true; }
 int sti_host_builtin_settings(void) { return N_BUILTIN - 1; }
-int sti_host_builtin_led(void) { return LED_INDEX; }
-void sti_host_led_status(char *out) { strcpy(out, "LED : envoi FF0000, lue FF0000"); }
 const void *sti_host_userland_header(void) { return 0; }
 
 /* installed apps (the slot's app area) */
@@ -283,14 +280,57 @@ int main(int argc, char **argv) {
   wait_ms(250);
   snap("ul_hacker_tile");
   key(eadk_key_ok);
-  wait_ms(300);
+  wait_ms(600);
+  snap("ul_hacker_splash");
+  wait_ms(1200);
+  key(eadk_key_up); /* the colour row (the menu wraps) */
+  key(eadk_key_right); /* Ambre */
+  wait_ms(200);
   snap("ul_hacker_menu");
+  key(eadk_key_down); /* Scanner Wi-Fi */
+  key(eadk_key_ok);
+  wait_ms(3000);
+  key(eadk_key_down);
+  wait_ms(200);
+  snap("ul_hacker_wifi_choose");
+  key(eadk_key_ok);
+  wait_ms(3000);
+  snap("ul_hacker_wifi_done");
+  key(eadk_key_ok);
   key(eadk_key_down); /* Scan de ports */
   key(eadk_key_ok);
+  wait_ms(300);
+  snap("ul_hacker_ports_input");
+  key(eadk_key_ok);
   wait_ms(4000);
-  snap("ul_hacker_ports");
-  key(eadk_key_ok);   /* finished: back to the menu */
-  key_n(eadk_key_down, 6); /* Pluie Matrix */
+  snap("ul_hacker_ports_done");
+  key(eadk_key_ok);
+  key(eadk_key_down); /* Craqueur */
+  key(eadk_key_ok);
+  key(eadk_key_ok); /* "admin" */
+  key_n(eadk_key_seven, 6);
+  wait_ms(700);
+  snap("ul_hacker_crack");
+  key(eadk_key_back);
+  key_n(eadk_key_down, 2); /* Pare-feu */
+  key(eadk_key_ok);
+  wait_ms(400);
+  key(eadk_key_ok);
+  wait_ms(300);
+  snap("ul_hacker_firewall");
+  key(eadk_key_back);
+  key(eadk_key_down); /* Mainframe */
+  key(eadk_key_ok);
+  key_n(eadk_key_four, 14);
+  wait_ms(300);
+  snap("ul_hacker_mainframe");
+  key(eadk_key_back);
+  key(eadk_key_down); /* Satellite */
+  key(eadk_key_ok);
+  wait_ms(300);
+  snap("ul_hacker_sat");
+  key(eadk_key_back);
+  key(eadk_key_down); /* Pluie Matrix */
   key(eadk_key_ok);
   wait_ms(800);
   snap("ul_hacker_matrix");
@@ -298,6 +338,11 @@ int main(int argc, char **argv) {
   key(eadk_key_back); /* MZ's home */
   wait_ms(300);
   CHECK(shell(false) == -1);
+  {
+    uint32_t n = 0;
+    const char *c = (const char *)np_file_read("mzhack.py", &n);
+    CHECK(c && strstr(c, "C=1"));
+  }
 
   printf("userland: Classic exam mode is a non-restrictive demo with LED cleanup\n");
   fresh();
