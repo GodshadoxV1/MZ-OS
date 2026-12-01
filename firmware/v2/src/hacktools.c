@@ -1,4 +1,4 @@
-/* MZ V2 — Hacker: a menu of fake "hacker tools". Everything is visual only:
+/* MZ V2 — MZ Tools: a menu of fake "hacker tools". Everything is visual only:
  * no tool reads, sends or changes anything (no network, no system call beyond
  * drawing and the keyboard). Every name, address and password shown is made up by
  * a random generator. The only file written is mzhack.py, the chosen text colour.
@@ -13,7 +13,8 @@
  *   Pare-feu           press OK while the cursor is in the gap, five layers
  *   Mainframe          type anything: each key writes code, until access
  *   Satellite          aim the dish with the arrows, hold on the signal
- *   Pluie Matrix       Up/Down speed */
+ *   Animations         choose one (Pluie Matrix, Oeil MZ, Radar, Hyperespace,
+ *                      Hexdump); Up/Down speed, Back to the list */
 #include <string.h>
 #include "sti_v2_ui.h"
 #include "hacktools_logo.inc"
@@ -28,10 +29,10 @@ enum { TOOL_WIFI, TOOL_PORTS, TOOL_CRACK, TOOL_TRACE, TOOL_FIREWALL, TOOL_MAINFR
 
 static const char *const tool_names[N_TOOLS] = {
     "Scanner Wi-Fi", "Scan de ports", "Craqueur de mot de passe", "Traceur IP",
-    "Contournement pare-feu", "Acces mainframe", "Liaison satellite", "Pluie Matrix",
+    "Contournement pare-feu", "Acces mainframe", "Liaison satellite", "Animations",
 };
 static const char *const tool_cmds[N_TOOLS] = {
-    "wifiscan", "portscan", "crackpass", "traceip", "fwbypass", "mainframe", "satlink", "matrix",
+    "wifiscan", "portscan", "crackpass", "traceip", "fwbypass", "mainframe", "satlink", "anim",
 };
 
 static const struct {
@@ -60,6 +61,11 @@ static struct {
   int speed;          /* matrix */
   uint8_t rain[40];
   uint8_t rate[40];
+  int anim;           /* Animations: ANIM_* */
+  int angle;          /* radar sweep, degrees */
+  int16_t bx[6], by[6], blife[6]; /* radar blips */
+  int16_t sx[64], sy[64], sz[64]; /* stars: position (x256) and depth */
+  uint32_t hexbase;   /* hexdump */
   v2_edit_t ed;
   uint32_t seed;
   int sel, color;
@@ -86,7 +92,7 @@ static void color_load(void) {
     if (d[i] == 'C' && d[i + 1] == '=' && d[i + 2] >= '0' && d[i + 2] < '0' + N_COLORS) H.color = d[i + 2] - '0';
 }
 static void color_save(void) {
-  char buf[48], *o = v2_put(buf, "# MZ Hacker : couleur du texte\nC=");
+  char buf[48], *o = v2_put(buf, "# MZ Tools : couleur du texte\nC=");
   *o++ = (char)('0' + H.color);
   *o++ = '\n';
   np_file_write(SAVE_NAME, buf, (uint32_t)(o - buf));
@@ -125,9 +131,45 @@ static char *put_ip(char *o) {
   return o;
 }
 
+enum { ANIM_RAIN, ANIM_EYE, ANIM_RADAR, ANIM_STARS, ANIM_HEX, N_ANIMS };
+static const char *const anims[N_ANIMS] = {"Pluie Matrix", "Oeil MZ", "Radar", "Hyperespace", "Hexdump"};
+
 static const char *const nets[] = {"Livebox-7A3F", "FreeWifi", "SFR_C2D8", "iPhone de Max",
                                    "CDI_Lycee", "Bbox-91E0", "NETGEAR42", "Salle_Info"};
 #define N_NETS 6
+
+/* the list of PH_CHOOSE: the Wi-Fi networks, or the animations */
+static int choice_n(void) { return H.tool == TOOL_MATRIX ? N_ANIMS : N_NETS; }
+static const char *choice_name(int i) { return H.tool == TOOL_MATRIX ? anims[i] : nets[i]; }
+
+/* sin of `deg` degrees, x256 (Bhaskara's approximation, within 0.2%) */
+static int sin256(int deg) {
+  deg %= 360;
+  if (deg < 0) deg += 360;
+  int sign = deg >= 180 ? -1 : 1;
+  int x = deg % 180;
+  return sign * (256 * 4 * x * (180 - x)) / (40500 - x * (180 - x));
+}
+static int cos256(int deg) { return sin256(deg + 90); }
+static int iabs(int v) { return v < 0 ? -v : v; }
+
+static void anim_start(int a) {
+  H.anim = a;
+  H.speed = 2;
+  for (int c = 0; c < 40; c++) {
+    H.rain[c] = (uint8_t)rnd_n(18);
+    H.rate[c] = (uint8_t)(1 + rnd_n(3));
+  }
+  for (int i = 0; i < 64; i++) {
+    H.sx[i] = (int16_t)(rnd_n(321) - 160);
+    H.sy[i] = (int16_t)(rnd_n(241) - 120);
+    H.sz[i] = (int16_t)(1 + rnd_n(255));
+  }
+  for (int i = 0; i < 6; i++) H.blife[i] = 0;
+  H.angle = 0;
+  H.hexbase = rnd() & 0xFFFF0u;
+  H.phase = PH_GAME;
+}
 
 /* ---- one step of a running tool (PH_RUN) */
 static void run_step(void) {
@@ -269,12 +311,9 @@ static void start_tool(int t) {
       H.phase = PH_GAME;
       break;
     case TOOL_MATRIX:
-      H.speed = 2;
-      for (int c = 0; c < 40; c++) {
-        H.rain[c] = (uint8_t)rnd_n(18);
-        H.rate[c] = (uint8_t)(1 + rnd_n(3));
-      }
-      H.phase = PH_GAME;
+      log_line("Choisis une animation :");
+      H.choice = 0;
+      H.phase = PH_CHOOSE;
       break;
     default: break;
   }
@@ -328,7 +367,7 @@ static void title_bar(const char *title) {
 static void menu_scene(void *ctx) {
   (void)ctx;
   frame_bg();
-  title_bar("MZ HACKER TOOLS");
+  title_bar("MZ TOOLS");
   for (int i = 0; i <= N_TOOLS; i++) {
     int y = 48 + i * 20 + (i == ROW_COLOR ? 6 : 0);
     if (y - 14 >= gfx_y1 || y + 7 <= gfx_y0) continue;
@@ -399,7 +438,7 @@ static void tool_scene(void *ctx) {
     gfx_text(&np_font_body, 18, 215, l, fg(), 256);
   }
   if (H.phase == PH_CHOOSE) {
-    for (int i = 0; i < N_NETS; i++) {
+    for (int i = 0; i < choice_n(); i++) {
       int y = 76 + i * 22;
       if (y - 13 >= gfx_y1 || y + 5 <= gfx_y0) continue;
       bool sel = i == H.choice;
@@ -407,7 +446,8 @@ static void tool_scene(void *ctx) {
         for (int x = 0; x < SCREEN_W - 24; x += 6) gfx_fill(12 + x, y - 13, 6, 18, tint(10 - x * 10 / (SCREEN_W - 24)));
         corners(10, y - 15, SCREEN_W - 20, 22, 5, fg());
       }
-      gfx_text(&np_font_small, 22, y, nets[i], sel ? RGB(255, 255, 255) : fg(), 256);
+      gfx_text(&np_font_small, 22, y, choice_name(i), sel ? RGB(255, 255, 255) : fg(), 256);
+      if (t == TOOL_MATRIX) continue;
       int bars = 1 + (7 * (i + 3)) % 4;
       for (int b = 0; b < 4; b++)
         gfx_fill(SCREEN_W - 48 + b * 7, y - 2 - b * 2, 5, 3 + b * 2, b < bars ? fg() : fg_bar());
@@ -452,9 +492,80 @@ static void tool_scene(void *ctx) {
   if (t == TOOL_CRACK && H.phase != PH_INPUT) bar(224, H.locked, (int)strlen(H.pass));
 }
 
+static void radar_scene(void) {
+  int cx = SCREEN_W / 2, cy = 124, R = 100;
+  /* rings and cross */
+  for (int r = 25; r <= R; r += 25)
+    for (int a = 0; a < 360; a += (r < 50 ? 6 : 3)) {
+      int x = cx + cos256(a) * r / 256, y = cy + sin256(a) * r / 256;
+      if (y >= gfx_y0 && y < gfx_y1) gfx_fill(x, y, 1, 1, tint(r == R ? 18 : 9));
+    }
+  if (cy >= gfx_y0 && cy < gfx_y1) gfx_fill(cx - R, cy, 2 * R, 1, tint(7));
+  if (gfx_y0 < cy + R && gfx_y1 > cy - R) gfx_fill(cx, NP_MAX(cy - R, gfx_y0), 1, NP_MIN(cy + R, gfx_y1) - NP_MAX(cy - R, gfx_y0), tint(7));
+  /* the sweep and its fading trail */
+  for (int k = 0; k < 24; k++) {
+    int a = H.angle - k * 2;
+    v2_line(cx, cy, cx + cos256(a) * R / 256, cy + sin256(a) * R / 256, k ? 1 : 2, tint(32 - k * 32 / 24));
+  }
+  for (int i = 0; i < 6; i++)
+    if (H.blife[i] > 0) gfx_circle(H.bx[i], H.by[i], 3, gfx_mix(RGB(0, 0, 0), RGB(255, 255, 255), H.blife[i] / 8), 256);
+  char l[40], *o = v2_put(l, "AZ ");
+  o = v2_put_uint(o, (uint32_t)(H.angle % 360));
+  v2_put(o, " deg");
+  if (gfx_y0 < 236 && gfx_y1 > 222) gfx_text(&np_font_small, 14, 232, l, fg(), 256);
+}
+
+static void stars_scene(void) {
+  for (int i = 0; i < 64; i++) {
+    int z = H.sz[i];
+    int x = SCREEN_W / 2 + H.sx[i] * 64 / z, y = 124 + H.sy[i] * 64 / z;
+    int px = 256 - z, len = px / 25 + 1;
+    if (y < gfx_y0 - 2 || y >= gfx_y1 + 2) continue;
+    color_t c = gfx_mix(RGB(0, 0, 0), px > 190 ? RGB(255, 255, 255) : fg(), 10 + px * 22 / 256);
+    int sz = px > 170 ? 3 : 2;
+    /* a streak pointing away from the centre */
+    int dx = H.sx[i] > 0 ? -1 : 1, dy = H.sy[i] > 0 ? -1 : 1;
+    for (int k = 0; k < len; k++) {
+      int yy = y + dy * k * iabs(H.sy[i]) / 200;
+      if (yy >= gfx_y0 && yy < gfx_y1) gfx_fill(x + dx * k * iabs(H.sx[i]) / 200, yy, sz, sz, c);
+    }
+  }
+}
+
+static void hex_scene(void) {
+  static const char hx[] = "0123456789ABCDEF";
+  for (int row = 0; row < 16; row++) {
+    int y = 46 + row * 12;
+    if (y - 10 >= gfx_y1 || y + 3 <= gfx_y0) continue;
+    uint32_t addr = H.hexbase + (uint32_t)row * 8;
+    char l[48], *o = l;
+    o = v2_put(o, "0x");
+    for (int k = 20; k >= 0; k -= 4) *o++ = hx[(addr >> k) & 15];
+    *o = 0;
+    gfx_text(&np_font_small, 12, y, l, tint(14), 256);
+    for (int b = 0; b < 8; b++) {
+      uint32_t v = (addr + (uint32_t)b) * 2654435761u >> 24;
+      char bs[3] = {hx[v >> 4], hx[v & 15], 0};
+      bool hot = ((v + (uint32_t)H.angle) % 23) == 0;
+      if (hot) gfx_fill(72 + b * 22 - 1, y - 10, 18, 13, fg());
+      gfx_text(&np_font_small, 72 + b * 22, y, bs, hot ? RGB(0, 0, 0) : fg(), 256);
+      char ch[2] = {(char)(v >= 33 && v < 127 ? v : '.'), 0};
+      gfx_text(&np_font_small, 252 + b * 7, y, ch, tint(16), 256);
+    }
+  }
+  /* a glitch bar now and then */
+  if ((H.angle / 7) % 5 == 0) {
+    int gy = 40 + (H.angle * 37) % 190;
+    if (gy >= gfx_y0 && gy < gfx_y1) gfx_fill(0, gy, SCREEN_W, 3, tint(20));
+  }
+}
+
 static void matrix_scene(void *ctx) {
   (void)ctx;
   frame_bg();
+  if (H.anim == ANIM_RADAR) { title_bar("Radar"); radar_scene(); return; }
+  if (H.anim == ANIM_STARS) { stars_scene(); return; }
+  if (H.anim == ANIM_HEX) { title_bar("Hexdump"); hex_scene(); return; }
   for (int c = 0; c < 40; c++) {
     int x = c * 8;
     for (int k = 0; k < 14; k++) {
@@ -514,6 +625,11 @@ static int run_tool(int t) {
   for (;;) {
     uint64_t p = v2_poll(&k);
     if (v2_is_home(p)) return STI_V2_QUIT;
+    if (v2_is_back(p) && t == TOOL_MATRIX && H.phase == PH_GAME) { /* back to the list of animations */
+      H.phase = PH_CHOOSE;
+      ui_frame(tool_scene, 0);
+      continue;
+    }
     if (v2_is_back(p)) return 0;
     if (H.phase == PH_DONE && v2_is_ok(p)) return 0;
     bool redraw = false;
@@ -530,9 +646,16 @@ static int run_tool(int t) {
           }
           break;
         case PH_CHOOSE:
-          if (p & V2_KB(eadk_key_up)) H.choice = (H.choice + N_NETS - 1) % N_NETS;
-          if (p & V2_KB(eadk_key_down)) H.choice = (H.choice + 1) % N_NETS;
-          if (v2_is_ok(p)) {
+          if (p & V2_KB(eadk_key_up)) H.choice = (H.choice + choice_n() - 1) % choice_n();
+          if (p & V2_KB(eadk_key_down)) H.choice = (H.choice + 1) % choice_n();
+          if (v2_is_ok(p) && t == TOOL_MATRIX) {
+            if (H.choice == ANIM_EYE) {
+              if (mz_eye_watch() == STI_V2_QUIT) return STI_V2_QUIT;
+              v2_keys_init(&k);
+            } else {
+              anim_start(H.choice);
+            }
+          } else if (v2_is_ok(p)) {
             strncpy(H.target, nets[H.choice], sizeof H.target - 1);
             H.count = 0;
             log_cat("attaque de ", H.target);
@@ -555,9 +678,34 @@ static int run_tool(int t) {
     if ((int32_t)(now - next) >= 0) {
       tick++;
       redraw = true;
-      if (t == TOOL_MATRIX) {
-        for (int c = 0; c < 40; c++)
-          if (tick % H.rate[c] == 0 && ++H.rain[c] > 32) H.rain[c] = (uint8_t)rnd_n(4);
+      if (t == TOOL_MATRIX && H.phase == PH_GAME) {
+        if (H.anim == ANIM_RAIN) {
+          for (int c = 0; c < 40; c++)
+            if (tick % H.rate[c] == 0 && ++H.rain[c] > 32) H.rain[c] = (uint8_t)rnd_n(4);
+        } else if (H.anim == ANIM_RADAR) {
+          H.angle += 4;
+          for (int i = 0; i < 6; i++)
+            if (H.blife[i] > 0) H.blife[i]--;
+          if (rnd_n(12) == 0) { /* a blip where the sweep passes */
+            int i = rnd_n(6), r = 20 + rnd_n(78);
+            H.bx[i] = (int16_t)(SCREEN_W / 2 + cos256(H.angle) * r / 256);
+            H.by[i] = (int16_t)(124 + sin256(H.angle) * r / 256);
+            H.blife[i] = 256;
+          }
+        } else if (H.anim == ANIM_STARS) {
+          for (int i = 0; i < 64; i++) {
+            H.sz[i] = (int16_t)(H.sz[i] - 3);
+            int x = SCREEN_W / 2 + H.sx[i] * 64 / NP_MAX(H.sz[i], 1), y = 124 + H.sy[i] * 64 / NP_MAX(H.sz[i], 1);
+            if (H.sz[i] < 8 || x < 0 || x >= SCREEN_W || y < 0 || y >= SCREEN_H) {
+              H.sx[i] = (int16_t)(rnd_n(321) - 160);
+              H.sy[i] = (int16_t)(rnd_n(241) - 120);
+              H.sz[i] = 255;
+            }
+          }
+        } else if (H.anim == ANIM_HEX) {
+          H.angle++;
+          if (tick % 3 == 0) H.hexbase += 8;
+        }
         next = now + (uint32_t)(20 * H.speed);
       } else if (H.phase == PH_GAME && t == TOOL_FIREWALL) {
         H.pos += H.dir;
@@ -590,7 +738,7 @@ static int run_tool(int t) {
         next = now + 200; /* the cursor blinks */
       }
     }
-    if (redraw) ui_frame(t == TOOL_MATRIX ? matrix_scene : tool_scene, 0);
+    if (redraw) ui_frame(t == TOOL_MATRIX && H.phase == PH_GAME ? matrix_scene : tool_scene, 0);
     else np_sleep(6);
   }
 }

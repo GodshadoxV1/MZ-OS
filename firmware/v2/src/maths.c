@@ -4,7 +4,7 @@
  * Only in the userland build: there the MZ shell is the calculator's
  * home screen, and the official apps of the Epsilon userland it runs in are
  * opened from here (the host gives their names, in the calculator's language,
- * and opens the one chosen). The last row opens Epsilon's own grid of icons.
+ * and opens the one chosen). (Epsilon's own grid of icons is not offered any more.)
  * In the app build (.nwa) the calculator's home screen is Epsilon's, so this
  * screen does not exist. */
 #include <string.h>
@@ -19,7 +19,7 @@
 #define MAX_ROWS 24
 
 typedef struct {
-  int row, top, n; /* n: builtin apps, then the grid row */
+  int row, top, n; /* n: builtin apps */
 } maths_t;
 
 static void maths_scene(void *ctx) {
@@ -29,17 +29,13 @@ static void maths_scene(void *ctx) {
   char right[8];
   v2_put_uint(right, (uint32_t)s->n);
   v2_header("Calculatrice", right);
-  int total = s->n + 1;
+  int total = s->n;
   for (int i = 0; i < VISIBLE; i++) {
     int r = s->top + i;
     if (r >= total) break;
     int y = V2_HEAD_H + 6 + i * ROW_STEP;
-    if (r < s->n) {
-      bool ok = sti_host_builtin_allowed(r);
-      v2_row(y, ROW_H, r == s->row, sti_host_builtin_name(r), ok ? ">" : "Examen", false);
-    } else {
-      v2_row(y, ROW_H, r == s->row, "Grille NumWorks", "toutes les apps  >", false);
-    }
+    bool ok = sti_host_builtin_allowed(r);
+    v2_row(y, ROW_H, r == s->row, sti_host_builtin_name(r), ok ? ">" : "Examen", false);
   }
   if (total > VISIBLE) {
     int h = VISIBLE * ROW_STEP - 3, bh = h * VISIBLE / total;
@@ -56,7 +52,7 @@ int sti_v2_maths(void) {
   if (n > MAX_ROWS) n = MAX_ROWS;
   memset(&s, 0, sizeof s); /* from the top, as Epsilon's lists */
   s.n = n;
-  int total = n + 1;
+  int total = n;
   v2_keys_t k;
   v2_keys_init(&k);
   bool dirty = true;
@@ -70,7 +66,6 @@ int sti_v2_maths(void) {
     bool open = v2_is_ok(p);
     if (d >= 1 && d <= total) s.row = d - 1, open = true;
     if (open) {
-      if (s.row >= n) return STI_GRID;
       if (sti_host_builtin_allowed(s.row)) return STI_BUILTIN_BASE - s.row;
       v2_message("Mode examen", "Cette application est desactivee par le mode examen.", NULL);
       v2_keys_init(&k);

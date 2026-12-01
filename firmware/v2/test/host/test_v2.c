@@ -477,7 +477,7 @@ static void scenario_control_center(void) {
   key(eadk_key_ok);
   wait_ms(200);
   snap("06_control_center");
-  key_n(eadk_key_down, 3); /* Accent */
+  key_n(eadk_key_down, 2); /* Accent (the Interface row was removed) */
   key(eadk_key_right);     /* Violet -> Rouge */
   key(eadk_key_right);     /* Or */
   key(eadk_key_down);      /* Animations */
@@ -505,7 +505,7 @@ static void scenario_control_center(void) {
   key(eadk_key_down);
   key(eadk_key_down);
   key(eadk_key_ok);
-  key(eadk_key_down); /* Theme */
+  /* Theme: the first row */
   key(eadk_key_right);
   key(eadk_key_down); /* Mode */
   key(eadk_key_right);
@@ -523,7 +523,7 @@ static void goto_pin_settings(void) {
   key(eadk_key_down);
   key(eadk_key_down);
   key(eadk_key_ok);        /* Centre */
-  key_n(eadk_key_down, 6); /* Code PIN (the "Style anime" row was removed) */
+  key_n(eadk_key_down, 5); /* Code PIN (the "Style anime" and Interface rows were removed) */
   key(eadk_key_ok);
   wait_ms(150);
 }

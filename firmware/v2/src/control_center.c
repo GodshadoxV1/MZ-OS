@@ -15,11 +15,11 @@
 #if STI_USERLAND
 /* userland: the official settings (language, exam mode, brightness...) are one row away */
 enum {
-  R_ENV, R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
+  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
 };
 #else
 enum {
-  R_ENV, R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
+  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
 };
 #endif
 #define ROW_H 24
@@ -31,7 +31,7 @@ typedef struct {
 } cc_t;
 
 static const char *row_label(int r) {
-  static const char *const l[N_ROWS] = {"Interface", "Theme", "Mode", "Accent", "Animations",
+  static const char *const l[N_ROWS] = {"Theme", "Mode", "Accent", "Animations",
                                         "Fond d'ecran", "Code PIN", "Informations systeme",
 #if STI_USERLAND
                                         "Parametres NumWorks",
@@ -44,7 +44,6 @@ static const char *row_value(int r, bool *arrows) {
   const sti_v2_cfg_t *c = sti_v2_cfg();
   *arrows = true;
   switch (r) {
-    case R_ENV: return sti_v2_env_name((sti_env_t)c->env);
     case R_THEME: return sti_theme_name(sti_theme_get());
     case R_MODE: return sti_light_get() ? "Clair" : "Sombre";
     case R_ACCENT: return sti_v2_accent_name(c->accent);
@@ -222,9 +221,6 @@ static int system_screen(void) {
 static int change(int r, int d) {
   sti_v2_cfg_t *c = sti_v2_cfg_mut();
   switch (r) {
-    case R_ENV:
-      sti_v2_set_env(c->env == STI_ENV_OS ? STI_ENV_CLASSIC : STI_ENV_OS);
-      return STI_V2_SWITCH_ENV;
     case R_THEME: sti_theme_set(sti_theme_get() + d); break;
     case R_MODE: sti_light_set(!sti_light_get()); break;
     case R_ACCENT:

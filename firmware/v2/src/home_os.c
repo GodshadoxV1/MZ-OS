@@ -8,7 +8,7 @@
  * Userland build (STI_USERLAND, the calculator's home screen):
  *   row 0   Calculatrice  Jeux  Favoris  Matrices IA
  *   row 1        Mes apps  Horloge  Calendrier
- *   row 2   Texte defilant  Terminal  Centre  Hacker
+ *   row 2   Texte defilant  Terminal  Centre  MZ Tools
  *
  * Arrows move between the cells (up/down go to the nearest cell of the row
  * above/below), OK opens, Back or Home quits to the calculator. Two presses of
@@ -46,7 +46,7 @@ static const struct {
     {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 2, -3},
     {"Terminal", "Diagnostic du systeme", V2_GLYPH_TERMINAL, 2, -1},
     {"Centre de controle", "Theme, PIN, systeme", V2_GLYPH_CONTROL, 2, 1},
-    {"Hacker", "Outils de hacker (simulation)", V2_GLYPH_LOCK, 2, 3},
+    {"MZ Tools", "Outils de hacker (simulation)", V2_GLYPH_LOCK, 2, 3},
 #else
     {"Jeux", "La bibliotheque MZ", V2_GLYPH_GAMES, 0, -2},
     {"Favoris", "Tes jeux preferes", V2_GLYPH_STAR, 0, 0},

@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == STI_UL_BUILTIN);
   CHECK(req.index == 1);
 
-  printf("userland: digits in Calculatrice, the Epsilon grid, exam mode\n");
+  printf("userland: digits in Calculatrice (no Epsilon grid any more), exam mode\n");
   script_reset();
   wait_ms(150);
   key(eadk_key_ok);
@@ -122,9 +122,9 @@ int main(int argc, char **argv) {
   wait_ms(150);
   key(eadk_key_ok);
   wait_ms(150);
-  key(eadk_key_up); /* wraps to the last row: the grid */
+  key(eadk_key_up); /* wraps to the last row: Parametres, not a grid */
   key(eadk_key_ok);
-  CHECK(shell(false) == STI_UL_GRID);
+  CHECK(shell(false) == STI_UL_BUILTIN && req.index == N_BUILTIN - 1);
   exam = true;
   script_reset();
   wait_ms(150);
@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
   key(eadk_key_ok);   /* sudo ./tetris.exe */
   wait_ms(1900);
   CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_tetris);
-  CHECK(sti_v2_env() == STI_ENV_CLASSIC);
+  CHECK(sti_v2_env() == STI_ENV_OS); /* leaving the game: MZ's main menu */
 
   printf("userland: favourites of installed games, saved\n");
   fresh();
@@ -176,6 +176,14 @@ int main(int argc, char **argv) {
   sti_load(); /* the favourite comes back from the file */
   CHECK(sti_count_games(true) == 1);
   CHECK(sti_count_games(false) == 2);
+  /* leaving the game: back on MZ's home screen */
+  g_returning = true;
+  script_reset();
+  wait_ms(400);
+  snap("ul_after_fav_game");
+  CHECK(shell(false) == -1);
+  CHECK(sti_v2_env() == STI_ENV_OS);
+  g_returning = false;
 
   printf("userland: My Apps contains only personally injected apps\n");
   fresh();
@@ -225,7 +233,7 @@ int main(int argc, char **argv) {
   key(eadk_key_right); /* Centre de controle */
   key(eadk_key_ok);
   wait_ms(150);
-  key_n(eadk_key_down, 8); /* Parametres NumWorks */
+  key_n(eadk_key_down, 7); /* Parametres NumWorks */
   wait_ms(150);
   snap("ul_control_center");
   key(eadk_key_ok);
@@ -249,7 +257,7 @@ int main(int argc, char **argv) {
   snap("ul_hacker_sudo");
   wait_ms(600);
   CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_tetris);
-  CHECK(sti_v2_env() == STI_ENV_CLASSIC);
+  CHECK(sti_v2_env() == STI_ENV_OS); /* leaving the game: MZ's main menu */
 
   printf("userland: double pi to MZ Play, Toolbox: its Calculatrice card, and back\n");
   fresh();
@@ -280,7 +288,7 @@ int main(int argc, char **argv) {
   wait_ms(150);
   key(eadk_key_down); /* Mes apps */
   key(eadk_key_down); /* Texte defilant */
-  key_n(eadk_key_right, 3); /* Hacker */
+  key_n(eadk_key_right, 3); /* MZ Tools */
   wait_ms(250);
   snap("ul_hacker_tile");
   key(eadk_key_ok);
@@ -340,10 +348,34 @@ int main(int argc, char **argv) {
   wait_ms(300);
   snap("ul_hacker_sat");
   key(eadk_key_back);
-  key(eadk_key_down); /* Pluie Matrix */
+  key(eadk_key_down); /* Animations */
   key(eadk_key_ok);
+  wait_ms(200);
+  snap("ul_hacker_anims");
+  key(eadk_key_ok); /* Pluie Matrix */
   wait_ms(800);
   snap("ul_hacker_matrix");
+  key(eadk_key_back); /* the list */
+  key(eadk_key_down); /* Oeil MZ */
+  key(eadk_key_ok);
+  wait_ms(2500);
+  snap("ul_hacker_anim_eye");
+  key(eadk_key_back);
+  key(eadk_key_down); /* Radar */
+  key(eadk_key_ok);
+  wait_ms(1500);
+  snap("ul_hacker_radar");
+  key(eadk_key_back);
+  key(eadk_key_down); /* Hyperespace */
+  key(eadk_key_ok);
+  wait_ms(1500);
+  snap("ul_hacker_stars");
+  key(eadk_key_back);
+  key(eadk_key_down); /* Hexdump */
+  key(eadk_key_ok);
+  wait_ms(1500);
+  snap("ul_hacker_hex");
+  key(eadk_key_back); /* the list */
   key(eadk_key_back); /* the menu */
   key(eadk_key_back); /* MZ's home */
   wait_ms(300);

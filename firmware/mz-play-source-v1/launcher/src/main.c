@@ -60,6 +60,9 @@ void sti_ul_run(uint8_t *arena, uint32_t size, bool lock, bool returning, sti_ul
     if (r == STI_EXTERNAL && sti_external) {
       out->kind = STI_UL_EXTERNAL;
       out->entry = sti_external;
+      /* leaving the game comes back to MZ's main menu, wherever it was started from
+       * (Favoris, the terminal of Jeux, MZ Play's cards) */
+      if (sti_v2_env() != STI_ENV_OS) sti_v2_set_env(STI_ENV_OS);
       break;
     }
     if (r <= STI_BUILTIN_BASE) {
