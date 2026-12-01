@@ -64,7 +64,8 @@ static const struct {
 uint32_t sti_v2_accent_rgb(int a) { return a > 0 && a < STI_ACCENT_COUNT ? accents[a].rgb : 0; }
 const char *sti_v2_accent_name(int a) { return a >= 0 && a < STI_ACCENT_COUNT ? accents[a].name : "?"; }
 bool sti_v2_wallpaper_available(int w) {
-  return w == STI_WALL_INSTALL || w == STI_WALL_MZ_ROTATION || w == STI_WALL_CHESS || w == STI_WALL_MZ_HANDS;
+  /* (Installation and MZ rotation were removed: only the two animated hands) */
+  return w == STI_WALL_CHESS || w == STI_WALL_MZ_HANDS;
 }
 const char *sti_v2_wallpaper_name(int w) {
   return w == STI_WALL_INSTALL ? "Installation" : w == STI_WALL_MZ_ROTATION ? "MZ rotation"
@@ -328,7 +329,8 @@ static const unsigned char install_art[] = {
 static const volatile unsigned char *const art = install_art + 16;
 uint8_t sti_install_wallpaper_default(void) {
   int mode = art[32 + 9600 + 16];
-  return mode == 1 ? STI_WALL_MZ_ROTATION : mode == 2 ? STI_WALL_CHESS : mode == 3 ? STI_WALL_MZ_HANDS : STI_WALL_INSTALL;
+  /* modes 0 (image) and 1 (rotating MZ) are no longer offered: Mains MZ instead */
+  return mode == 2 ? STI_WALL_CHESS : STI_WALL_MZ_HANDS;
 }
 
 uint32_t sti_install_wallpaper_id(void) {

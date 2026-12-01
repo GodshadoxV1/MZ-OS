@@ -1249,7 +1249,9 @@ int sti_home(bool returning) {
     int r = sti_v2_env() == STI_ENV_OS ? sti_v2_home(returning) : classic_home(returning);
     if (r != STI_V2_SWITCH_ENV) return r;
     sti_v2_pi_reset();
-    returning = false;
+    /* back on MZ's home (Back in the terminal opened by Jeux or the double pi): its
+     * cursor stays where it was; the terminal always starts afresh */
+    returning = sti_v2_env() == STI_ENV_OS;
   }
 }
 #endif
