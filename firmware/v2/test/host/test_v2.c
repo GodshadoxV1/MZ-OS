@@ -471,7 +471,7 @@ static void scenario_control_center(void) {
   CHECK(strstr(t, "A=8") != 0);
   CHECK(strstr(t, "N=0") != 0);
   CHECK(strstr(t, "W=6") != 0);
-  /* theme row changes the shared MZ-Play theme (mzplay.py) */
+  /* theme row changes the shared MZ-Play theme (mzosplay.py) */
   script_reset();
   wait_ms(100);
   key(eadk_key_down);
@@ -487,8 +487,8 @@ static void scenario_control_center(void) {
   key(eadk_key_up);
   key(eadk_key_left);
   run();
-  CHECK(strstr(rec_text("mzplay.py"), "T=0") != 0);
-  CHECK(strstr(rec_text("mzplay.py"), "M=0") != 0);
+  CHECK(strstr(rec_text("mzosplay.py"), "T=0") != 0);
+  CHECK(strstr(rec_text("mzosplay.py"), "M=0") != 0);
 }
 
 static void goto_pin_settings(void) {

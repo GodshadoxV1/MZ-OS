@@ -167,7 +167,7 @@ Reset, uninstall	Effacer, désinstaller
 Up/Down choose   < > change   Back	Haut/Bas choisir   < > changer   Back
 Games: NumPlay by Mason Chen (GPLv3), with permission	Jeux : NumPlay de Mason Chen (GPLv3), avec autorisation
 AI: Matrices  -  .gg/MZ IA	IA : Matrices  -  .gg/MZ IA
-Saved in the Python script mzplay.py	Sauvegardé dans le script Python mzplay.py
+Saved in the Python script mzosplay.py	Sauvegardé dans le script Python mzosplay.py
 L'IA hors ligne de la MZ	L'IA hors ligne de la MZ
 .gg/MZ IA	.gg/MZ IA
 Doodle Jump	Doodle Jump

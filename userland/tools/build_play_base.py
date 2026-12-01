@@ -10,7 +10,7 @@ and firmware/v2 with STI_PACK=1:
   - it opens on its games as a white terminal (launcher/src/hacker.c): each game is a file,
     OK starts the chosen one, Back or Home leave the app, Toolbox shows the cards (Matrices IA, Jeux, Favoris, Parametres);
   - it starts at once the game MZ asks for (G="id" in mzplay.py: MZ's terminal, Jeux and Favoris);
-  - its settings and favourites are in mzplay.py, apart from MZ's mzplay.py;
+  - its settings and favourites are in mzplay.py, apart from MZ's mzosplay.py;
   - Parametres keeps NumPlay's notice (its games are NumPlay's, GPLv3).
 
 base.o keeps every C library, libm and libgcc function a game of the kit calls (as the

@@ -1,7 +1,7 @@
 /* MZ V2 — preferences and date/time.
  *
  * Saved as text in the Python script "mzos.py" (like MZ's
- * mzplay.py): the NumWorks installer keeps Python scripts when apps are
+ * mzosplay.py): the NumWorks installer keeps Python scripts when apps are
  * installed, so the preferences survive updates. The PIN is NOT here
  * (see pin.c). */
 #include <string.h>

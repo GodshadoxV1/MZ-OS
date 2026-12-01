@@ -12,8 +12,8 @@ Changes made to that kit:
   base.o  the launcher's title "MZ Play" and its "MZ" theme named "MZ"; no Credits
           card in the carousel (4 cards instead of 5, see remove_credits_card). NumPlay's
           author, source and version stay in Parametres > Manage games (GPLv3). Its
-          settings and favourites go to mzplay.py: MZ keeps its own in mzplay.py
-          (both wrote mzplay.py, each erasing the other's favourites).
+          settings and favourites go to mzplay.py: MZ keeps its own in mzosplay.py
+          (both wrote mzosplay.py, each erasing the other's favourites).
 
 The kit's base.o is then replaced by a launcher built from this repository's sources
 (build_play_base.py): MZ Play as a terminal, starting the game MZ asks for.
@@ -131,10 +131,10 @@ def main():
     base, n_title = replace_cstring(base, b"MZ-Play", b"MZ Play")
     base, n_theme = replace_cstring(base, b"MZ", b"MZ")
     base, n_text = rewrite_inside(base, b"Installed next to MZ-Play.", b"Installed next to MZ Play.")
-    # the pack's own save file (theme, card, favourites), apart from MZ's mzplay.py
-    base, n_save = replace_cstring(base, b"mzplay.py", b"mzplay.py")
+    # the pack's own save file (theme, card, favourites), apart from MZ's mzosplay.py
+    base, n_save = replace_cstring(base, b"mzosplay.py", b"mzplay.py")
     base, n_head = rewrite_inside(base, b"# MZ-Play : sauvegarde", b"# MZ Play : sauvegarde")
-    base, n_foot = rewrite_inside(base, b"script mzplay.py", b"script mzplay.py")
+    base, n_foot = rewrite_inside(base, b"script mzosplay.py", b"script mzplay.py")
     assert (n_title, n_theme, n_text, n_save, n_head, n_foot) == (1, 1, 1, 1, 1, 1), \
         (n_title, n_theme, n_text, n_save, n_head, n_foot)
     files["base.o"] = remove_credits_card(base)
