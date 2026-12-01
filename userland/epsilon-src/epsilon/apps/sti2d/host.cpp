@@ -527,6 +527,28 @@ bool sti_host_builtin_allowed(int i) {
            (name == I18n::Message::SolverApp && examMode.forbidSolverApp()));
 }
 
+/* Informations systeme: what NUMLED's engine sent to the LED, and what the kernel reads back */
+void sti_host_led_status(char* out) {
+  static const char hx[] = "0123456789ABCDEF";
+  auto put = [](char* o, const char* t) {
+    while (*t) *o++ = *t++;
+    *o = 0;
+    return o;
+  };
+  auto hex = [&](char* o, uint32_t v) {
+    for (int k = 20; k >= 0; k -= 4) *o++ = hx[(v >> k) & 15];
+    *o = 0;
+    return o;
+  };
+  char* o = put(out, "LED : envoi ");
+  uint32_t sent = Led::Engine::lastSent();
+  o = sent == 0xFFFFFFFF ? put(o, "aucun") : hex(o, sent);
+  o = put(o, ", lue ");
+  KDColor c = Ion::LED::getColor();
+  o = hex(o, (uint32_t)c.red() << 16 | (uint32_t)c.green() << 8 | c.blue());
+  if (Led::Engine::blockedByExamMode()) put(o, ", examen");
+}
+
 /* NUMLED's LED app, found by its message (not by its translated name) */
 int sti_host_builtin_led(void) {
   for (int i = 0; i < sti_host_builtin_count(); i++) {

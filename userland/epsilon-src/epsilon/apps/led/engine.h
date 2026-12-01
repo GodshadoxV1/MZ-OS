@@ -64,6 +64,9 @@ void frame();
 void restore();
 // The colour the LED shows now, before brightness (for the previews)
 Rgb color();
+// the last colour sent to the LED (0xFFFFFFFF: none yet), and whether an exam mode keeps it
+uint32_t lastSent();
+bool blockedByExamMode();
 // Morse: the character being sent (-1 between two messages)
 int morseCharacter();
 const char* morseText();

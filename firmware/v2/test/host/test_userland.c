@@ -42,6 +42,7 @@ bool sti_host_builtin_allowed(int i) { return i >= 0 && i < N_BUILTIN && !(exam 
 void sti_host_demo_exam_led(bool enabled) { demo_exam_led = enabled; if (enabled) demo_exam_led_was_enabled = true; }
 int sti_host_builtin_settings(void) { return N_BUILTIN - 1; }
 int sti_host_builtin_led(void) { return LED_INDEX; }
+void sti_host_led_status(char *out) { strcpy(out, "LED : envoi FF0000, lue FF0000"); }
 const void *sti_host_userland_header(void) { return 0; }
 
 /* installed apps (the slot's app area) */
