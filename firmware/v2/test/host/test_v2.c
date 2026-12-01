@@ -242,6 +242,27 @@ static void test_cfg(void) {
     CHECK(np_file_write("mzos.py", other, sizeof other - 1));
     sti_v2_load();
     CHECK(sti_v2_cfg()->env == STI_ENV_OS && sti_v2_cfg()->accent == 3 && sti_v2_cfg()->wallpaper == d.wallpaper);
+    /* files from before the STI2D -> MZ rename move to the new names */
+    static const char play[] = "T=2\nF=\"tetris\"\n";
+    static const char pin[] = "PINDATA";
+    mock_fs_reset();
+    CHECK(np_file_write("sti2dos.py", other, sizeof other - 1));
+    CHECK(np_file_write("sti2dplay.py", play, sizeof play - 1));
+    CHECK(np_file_write("sti2dos.pin", pin, sizeof pin - 1));
+    sti_v2_load();
+    CHECK(sti_v2_cfg()->accent == 3);
+    uint32_t ln = 0;
+    const uint8_t *r = np_file_read("mzosplay.py", &ln);
+    CHECK(r && ln == sizeof play - 1 && !memcmp(r, play, ln));
+    r = np_file_read("mzos.pin", &ln);
+    CHECK(r && ln == sizeof pin - 1 && !memcmp(r, pin, ln));
+    CHECK(!np_file_read("sti2dos.py", &ln) && !np_file_read("sti2dplay.py", &ln) && !np_file_read("sti2dos.pin", &ln));
+    /* a new file already there wins; the old one is still removed */
+    mock_fs_reset();
+    CHECK(np_file_write("mzos.py", gradient, sizeof gradient - 1));
+    CHECK(np_file_write("sti2dos.py", other, sizeof other - 1));
+    sti_v2_load();
+    CHECK(sti_v2_cfg()->env == STI_ENV_CLASSIC && !np_file_read("sti2dos.py", &ln));
     mock_fs_reset();
     sti_v2_load();
   }

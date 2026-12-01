@@ -10,6 +10,7 @@
 
 const uint8_t *np_file_read(const char *name, uint32_t *len);
 bool np_file_write(const char *name, const void *data, uint32_t len);
+bool np_storage_delete(const char *name);
 
 #define CFG_NAME "mzos.py"
 
@@ -129,7 +130,32 @@ bool sti_v2_cfg_parse(sti_v2_cfg_t *c, const char *s, uint32_t n) {
   return any;
 }
 
+/* Files written before the STI2D -> MZ rename: their content moves to the new names
+ * (unless the new file already exists), then the old file is deleted. */
+static void migrate_legacy(void) {
+  static const char *const names[][2] = {
+      {"sti2dos.py", "mzos.py"},
+      {"sti2dos.pin", "mzos.pin"},
+      {"sti2dplay.py", "mzosplay.py"},
+      {"sti2dos-pin-setup.py", "mzos-pin-setup.py"},
+  };
+  static uint8_t buf[2048];
+  for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+    uint32_t n = 0;
+    const uint8_t *old = np_file_read(names[i][0], &n);
+    if (!old) continue;
+    uint32_t m = 0;
+    if (!np_file_read(names[i][1], &m)) {
+      if (n > sizeof buf) continue; /* never lose a file: keep the old one */
+      memcpy(buf, old, n);           /* (writing may move the old record) */
+      if (!np_file_write(names[i][1], buf, n)) continue;
+    }
+    np_storage_delete(names[i][0]);
+  }
+}
+
 void sti_v2_load(void) {
+  migrate_legacy();
   sti_v2_cfg_defaults(&g_cfg);
   uint32_t n = 0;
   const char *d = (const char *)np_file_read(CFG_NAME, &n);
