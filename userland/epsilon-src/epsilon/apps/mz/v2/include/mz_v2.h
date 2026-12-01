@@ -151,6 +151,7 @@ int sti_v2_control_center(void);
 int sti_v2_clock(void);
 int sti_v2_terminal(void);
 int sti_v2_banner(void); /* Texte defilant (banner.c) */
+int sti_v2_hacktools(void); /* Hacker: fake tools, visual only (hacktools.c) */
 int sti_v2_files(void);
 int sti_v2_calendar(void);
 int sti_v2_pin_settings(void);

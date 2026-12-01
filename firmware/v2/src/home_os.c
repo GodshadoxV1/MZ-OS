@@ -8,7 +8,7 @@
  * Userland build (STI_USERLAND, the calculator's home screen):
  *   row 0   Calculatrice  Jeux  Favoris  Matrices IA
  *   row 1        Mes apps  Horloge  Calendrier
- *   row 2   Texte defilant  Terminal  Centre  LED (NUMLED)
+ *   row 2   Texte defilant  Terminal  Centre  Hacker
  *
  * Arrows move between the cells (up/down go to the nearest cell of the row
  * above/below), OK opens, Back or Home quits to the calculator. Two presses of
@@ -46,7 +46,7 @@ static const struct {
     {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 2, -3},
     {"Terminal", "Diagnostic du systeme", V2_GLYPH_TERMINAL, 2, -1},
     {"Centre de controle", "Theme, PIN, systeme", V2_GLYPH_CONTROL, 2, 1},
-    {"LED", "Effets lumineux, Simon, Reflexes", V2_GLYPH_FILES, 2, 3},
+    {"Hacker", "Outils de hacker (simulation)", V2_GLYPH_LOCK, 2, 3},
 #else
     {"Jeux", "La bibliotheque MZ", V2_GLYPH_GAMES, 0, -2},
     {"Favoris", "Tes jeux preferes", V2_GLYPH_STAR, 0, 0},
@@ -149,23 +149,6 @@ static int move(int sel, uint64_t p) {
 }
 
 /* opens a cell: a game index, STI_QUIT, STI_EXTERNAL, STI_V2_SWITCH_ENV, or -1 to stay */
-#if STI_USERLAND
-/* NUMLED's LED app (github.com/derim00/numled), one of Epsilon's apps in this userland */
-static int led_app(void) {
-  int i = sti_host_builtin_led();
-  if (i >= 0 && sti_host_builtin_allowed(i)) return STI_BUILTIN_BASE - i;
-  /* what MZ sees, to know what went wrong */
-  char l1[48], l2[96], *o = v2_put_uint(v2_put(l1, "Apps du systeme : "), (uint32_t)sti_host_builtin_count());
-  o = v2_put(o, i >= 0 ? ", LED n" : ", LED absente");
-  if (i >= 0) v2_put_uint(o, (uint32_t)i);
-  o = l2;
-  for (int k = 0; k < sti_host_builtin_count() && o < l2 + sizeof l2 - 16; k++)
-    o = v2_put(v2_put(o, k ? ", " : ""), sti_host_builtin_name(k));
-  v2_message(i >= 0 ? "LED (mode examen)" : "LED introuvable", l1, l2);
-  return -1;
-}
-#endif
-
 static int open_tile(int t) {
   int r = -1;
   switch (t) {
@@ -198,7 +181,7 @@ static int open_tile(int t) {
     case T_TERM: r = sti_v2_terminal(); break;
     case T_CONTROL: r = sti_v2_control_center(); break;
 #if STI_USERLAND
-    case T_FILES: r = led_app(); break; /* the LED app of NUMLED (an Epsilon app) */
+    case T_FILES: r = sti_v2_hacktools(); break; /* fake hacker tools, visual only */
 #else
     case T_FILES: r = sti_v2_files(); break;
 #endif
