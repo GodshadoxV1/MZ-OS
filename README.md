@@ -14,7 +14,7 @@
 - 🧮 **Calculatrice** : toutes les apps NumWorks restent disponibles (Calculs, Grapheur, Python…).
 - 🎮 **MZ Play** : 80 jeux, des favoris, et un accès rapide par double appui sur **π**.
 - 🖼️ **Fonds animés** : Mains MZ ou Chess.
-- 🕶️ **Hacker** : de faux outils de hacker (scan Wi-Fi, craqueur de mot de passe, pluie Matrix…), purement visuels.
+- 👁️ **MZ Tools** : de faux outils de hacker (scan Wi-Fi, craqueur de mot de passe, pluie Matrix…), purement visuels.
 
 ## Installer MZ OS
 

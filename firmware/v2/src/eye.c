@@ -1,5 +1,5 @@
 /* MZ V2 — the eye: an eye drawn with console characters, orange (left) to violet
- * (right), that opens, looks left and right and blinks. Played when the Hacker app
+ * (right), that opens, looks left and right and blinks. Played when the MZ Tools app
  * starts, when the calculator is switched on (or wakes up) and, closing, when it is
  * switched off from MZ's home screen. It cannot be skipped; when switching on, it
  * then waits, looking around, until OK is pressed. */
@@ -123,10 +123,11 @@ static bool eye_at(int mode, int t, eye_t *e) {
     if (t > 3900) e->fade = 32 - (t - 3900) * 32 / 500;
     return t < 4400;
   }
-  /* opening (Hacker app, switching on): open (0-1400), look left (1400-2400),
+  /* opening (MZ Tools app, switching on): open (0-1400), look left (1400-2400),
    * right (2400-3800), back to the centre (3800-4500), blink (4500-5000), the line
    * typed from 4200, fade out (6200-6800) */
-  e->line = mode == MZ_EYE_APP ? "> mz_hacker --boot   [ ACCES ACCORDE ]" : "> mz_os --boot   [ SYSTEME PRET ]";
+  e->line = mode == MZ_EYE_APP ? "> mz_tools --boot   [ ACCES ACCORDE ]"
+          : mode == MZ_EYE_WATCH ? "> mz_tools --watch   [ SURVEILLANCE ]" : "> mz_os --boot   [ SYSTEME PRET ]";
   e->open = ease(t, 1400);
   if (t < 1400) e->look = 0;
   else if (t < 2400) e->look = -ease(t - 1400, 1000);
@@ -138,7 +139,7 @@ static bool eye_at(int mode, int t, eye_t *e) {
     e->open = b < 250 ? 256 - ease(b, 250) : ease(b - 250, 250);
   }
   e->typed = t > 4200 ? (t - 4200) / 40 : 0;
-  if (mode == MZ_EYE_ON) {
+  if (mode == MZ_EYE_ON || mode == MZ_EYE_WATCH) {
     /* switching on: after the opening, it keeps looking around (and blinks now and
      * then) until OK is pressed (mz_eye_play) */
     e->fade = 32;
@@ -152,7 +153,7 @@ static bool eye_at(int mode, int t, eye_t *e) {
       } else {
         e->open = 256;
       }
-      e->prompt = t >= 6000;
+      e->prompt = mode == MZ_EYE_ON && t >= 6000;
     }
     return true;
   }
@@ -181,6 +182,24 @@ void mz_eye_play(int mode) {
       }
     }
     if (e.fade < 0) e.fade = 0;
+    e.frame++;
+    ui_frame(eye_scene, &e);
+  }
+}
+
+/* MZ Tools > Animations > Oeil MZ: the eye, looking around, until Back (or Home:
+ * STI_V2_QUIT) */
+int mz_eye_watch(void) {
+  v2_keys_t k;
+  v2_keys_init(&k);
+  uint32_t start = np_millis();
+  eye_t e;
+  memset(&e, 0, sizeof e);
+  for (;;) {
+    uint64_t p = v2_poll(&k);
+    if (v2_is_home(p)) return STI_V2_QUIT;
+    if (v2_is_back(p)) return STI_V2_BACK;
+    eye_at(MZ_EYE_WATCH, (int)(np_millis() - start), &e);
     e.frame++;
     ui_frame(eye_scene, &e);
   }

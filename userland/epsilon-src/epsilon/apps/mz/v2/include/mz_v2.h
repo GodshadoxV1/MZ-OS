@@ -151,10 +151,11 @@ int sti_v2_control_center(void);
 int sti_v2_clock(void);
 int sti_v2_terminal(void);
 int sti_v2_banner(void); /* Texte defilant (banner.c) */
-int sti_v2_hacktools(void); /* Hacker: fake tools, visual only (hacktools.c) */
-/* The eye of console characters (eye.c): opening the Hacker app, switching on, switching off */
-enum { MZ_EYE_APP, MZ_EYE_ON, MZ_EYE_OFF };
+int sti_v2_hacktools(void); /* MZ Tools: fake hacker tools, visual only (hacktools.c) */
+/* The eye of console characters (eye.c): opening MZ Tools, switching on, switching off */
+enum { MZ_EYE_APP, MZ_EYE_ON, MZ_EYE_OFF, MZ_EYE_WATCH };
 void mz_eye_play(int mode);
+int mz_eye_watch(void); /* until Back (STI_V2_BACK) or Home (STI_V2_QUIT) */
 int sti_v2_files(void);
 int sti_v2_calendar(void);
 int sti_v2_pin_settings(void);
