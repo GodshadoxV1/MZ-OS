@@ -1,4 +1,54 @@
-# MZ pour NumWorks N0120
+<div align="center">
+
+# MZ OS
+
+**Un système d’accueil complet pour la calculatrice NumWorks N0120**
+
+Grille d’apps, carrousel de jeux, fonds animés, LED RGB et installateur 100 % navigateur.
+
+![Epsilon](https://img.shields.io/badge/Epsilon-26.3.0%20%7C%2026.4.0%20%7C%2026.4.1-ffa42b)
+![Modèle](https://img.shields.io/badge/calculatrice-N0120-222)
+![Jeux](https://img.shields.io/badge/jeux-80-4caf50)
+![Installation](https://img.shields.io/badge/installation-WebUSB-1e88e5)
+
+<img src="Accueil-MZ.png" alt="Accueil de MZ OS" width="420">
+
+</div>
+
+---
+
+## ✨ Fonctionnalités
+
+| | |
+|---|---|
+| 🏠 **Accueil MZ** | Grille hexagonale à onze tuiles, thème STI2D-OS V2, centre de contrôle intégré |
+| 🧮 **Calculatrice** | Les douze apps NumWorks d’origine (Calculs, Grapheur, Python, Paramètres…) |
+| 🎮 **MZ Play** | 80 jeux, favoris, carrousel par double appui sur **π**, lanceur style terminal |
+| 🖼️ **Fonds animés** | Mains MZ, Chess, logo MZ tournant ou ta propre image `#STIMG1` |
+| 💡 **LED (NUMLED)** | Effets pour la LED RGB qui persistent dans toutes les apps, plus deux mini-jeux |
+| 🌐 **Installateur web** | WebUSB + GNU ld en WebAssembly : aucun outil à installer, juste Chrome ou Edge |
+
+## 🚀 Installation rapide
+
+1. Télécharge le dépôt (**Code → Download ZIP**) et extrais-le **en entier**.
+2. Windows : double-clique sur **Ouvrir le site MZ.bat**. macOS / Linux : `./start-server.sh` puis ouvre <http://127.0.0.1:8000/web/installer.html>.
+3. Branche ta N0120 (Epsilon 26.3.0, 26.4.0 ou 26.4.1), clique sur **Connecter la calculatrice**, choisis tes jeux et ton fond, puis **Installer MZ**.
+
+> ⚠️ Sauvegarde tes scripts avant l’installation. Le fonctionnement sur N0120 physique reste à confirmer.
+
+Le détail de chaque étape est plus bas.
+
+## 📑 Sommaire
+
+- [Configuration web](#configuration-web)
+- [Essayer et installer](#essayer-et-installer)
+- [MZ Play en terminal](#mz-play-en-terminal)
+- [LED (NUMLED)](#led-numled)
+- [Versions d’Epsilon gérées](#versions-depsilon-gérées-2630-2640-2641)
+- [Simulateur](#simulateur-pour-les-tests)
+- [Sources](#sources)
+
+## 📖 À propos
 
 MZ reprend la grille à trois rangées, la sélection et les couleurs du thème par défaut de STI2D-OS V2. Une double pression sur π bascule entre la grille et le carrousel MZ Play.
 
