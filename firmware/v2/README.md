@@ -1,12 +1,12 @@
 # MZ-OS — couche firmware
 
-Compilée **dans** le launcher STI2D-Play (pas en bibliothèque isolée) par `../sti2d-play-source-v1/Makefile`.
+Compilée **dans** le launcher MZ-Play (pas en bibliothèque isolée) par `../mz-play-source-v1/Makefile`.
 
 | Fichier | Rôle |
 |---|---|
-| `include/sti2d_v2.h` | API publique (préférences, date, PIN, crypto, double π, écrans) |
+| `include/mz_v2.h` | API publique (préférences, date, PIN, crypto, double π, écrans) |
 | `include/sti_v2_ui.h` | kit d'interface interne |
-| `src/config.c` | préférences `sti2dos.py`, interface active, date et heure |
+| `src/config.c` | préférences `mzos.py`, interface active, date et heure |
 | `src/pin.c`, `src/crypto.c` | PIN (PBKDF2-HMAC-SHA256, récupération, attente croissante) ; SHA-256, HMAC, PBKDF2 |
 | `src/gfx_adapt.c` | adaptation au moteur graphique du launcher, clavier, éditeur alphanumérique, fond d'écran |
 | `src/home_os.c` | accueil MZ-OS en nid d'abeilles |
@@ -23,7 +23,7 @@ Compilée **dans** le launcher STI2D-Play (pas en bibliothèque isolée) par `..
 ```bash
 make test        # hôte : le vrai launcher + toute la couche V2, clavier scripté, captures PNG
 make arm-check   # chaque module pour N0110/N0115/N0120 avec -Werror
-python3 test/emu_scenarios.py ../sti2d-play-source-v1 auto build/emu   # binaires ARM dans l'émulateur
+python3 test/emu_scenarios.py ../mz-play-source-v1 auto build/emu   # binaires ARM dans l'émulateur
 ```
 
 Le banc hôte (`test/host/`) remplace EADK par un clavier scripté sur une horloge virtuelle, un écran 320 × 240 capturé et un système de fichiers en mémoire limité à 42 Ko.

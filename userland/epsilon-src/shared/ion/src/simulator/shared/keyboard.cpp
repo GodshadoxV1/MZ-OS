@@ -144,7 +144,7 @@ State scan(bool forPython) {
                        sNumberOfKeyPairsPython);
   }
 
-  /* MZ simulator: the keys of a test script (apps/sti2d/host.cpp), if any */
+  /* MZ simulator: the keys of a test script (apps/mz/host.cpp), if any */
   if (mz_sim_script_scan) {
     state = State(mz_sim_script_scan(static_cast<uint64_t>(state)));
   }

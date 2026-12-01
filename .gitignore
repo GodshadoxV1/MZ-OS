@@ -5,7 +5,7 @@ __pycache__/
 node_modules/
 .env
 firmware/v2/build/
-userland/epsilon-src/epsilon/apps/sti2d/play/
-userland/epsilon-src/epsilon/apps/sti2d/v2/
+userland/epsilon-src/epsilon/apps/mz/play/
+userland/epsilon-src/epsilon/apps/mz/v2/
 userland/epsilon-src/epsilon/tools/
-firmware/sti2d-play-source-v1/games/matrices/output/
+firmware/mz-play-source-v1/games/matrices/output/

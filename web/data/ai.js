@@ -1,4 +1,4 @@
-window.STI2D_AI = [
+window.MZ_AI = [
  {
   "id": "ai-aelyx-ia",
   "title": "Aelyx IA",
@@ -17,7 +17,7 @@ window.STI2D_AI = [
  {
   "id": "ai-matrices-v4",
   "title": "Matrices V4",
-  "description": "L'IA STI2D : fiches de cours, formules et méthodes.",
+  "description": "L'IA MZ : fiches de cours, formules et méthodes.",
   "filename": "Matrices-v4.nwa",
   "downloadName": "Matrices-v4.nwa",
   "path": "../library/ai/Matrices-v4.nwa",

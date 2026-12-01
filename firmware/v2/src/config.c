@@ -1,17 +1,17 @@
 /* MZ V2 — preferences and date/time.
  *
- * Saved as text in the Python script "sti2dos.py" (like MZ's
- * sti2dplay.py): the NumWorks installer keeps Python scripts when apps are
+ * Saved as text in the Python script "mzos.py" (like MZ's
+ * mzplay.py): the NumWorks installer keeps Python scripts when apps are
  * installed, so the preferences survive updates. The PIN is NOT here
  * (see pin.c). */
 #include <string.h>
 #include <eadk.h>
-#include "sti2d_v2.h"
+#include "mz_v2.h"
 
 const uint8_t *np_file_read(const char *name, uint32_t *len);
 bool np_file_write(const char *name, const void *data, uint32_t len);
 
-#define CFG_NAME "sti2dos.py"
+#define CFG_NAME "mzos.py"
 
 static sti_v2_cfg_t g_cfg;
 static bool g_loaded;

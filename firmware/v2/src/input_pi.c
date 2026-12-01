@@ -8,7 +8,7 @@
  *   - two π presses within STI_DOUBLE_PI_WINDOW_MS switch the interface;
  *   - a third press starts a new pair (no triple trigger).
  * π is eadk_key_pi (27) in EADK's keyboard state. */
-#include "sti2d_v2.h"
+#include "mz_v2.h"
 
 static uint32_t first_ms;
 static bool armed;

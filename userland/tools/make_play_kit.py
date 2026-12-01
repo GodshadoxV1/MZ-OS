@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Build the MZ Play pack kit of the browser installer from the MZ-OS installer.
 
-MZ Play is STI2D-Play (the NumPlay launcher with its games, in one app) under the
+MZ Play is MZ-Play (the NumPlay launcher with its games, in one app) under the
 name "MZ Play". Its game objects are not all built from this repository's sources
 (several games' sources are missing): they come, already compiled, from the kit
-embedded in the MZ-OS installer (installer/Installer-STI2D-OS-V2.html of
+embedded in the MZ-OS installer (installer/Installer-MZ-OS-V2.html of
 https://github.com/osyamiii/STI2D-OS-V2).
 
 Changes made to that kit:
-  name.o  the app's name on the calculator: "MZ Play" (was "STI2D-Play")
-  base.o  the launcher's title "MZ Play" and its "STI2D" theme named "MZ"; no Credits
+  name.o  the app's name on the calculator: "MZ Play" (was "MZ-Play")
+  base.o  the launcher's title "MZ Play" and its "MZ" theme named "MZ"; no Credits
           card in the carousel (4 cards instead of 5, see remove_credits_card). NumPlay's
           author, source and version stay in Parametres > Manage games (GPLv3). Its
-          settings and favourites go to mzplay.py: MZ keeps its own in sti2dplay.py
-          (both wrote sti2dplay.py, each erasing the other's favourites).
+          settings and favourites go to mzplay.py: MZ keeps its own in mzplay.py
+          (both wrote mzplay.py, each erasing the other's favourites).
 
 The kit's base.o is then replaced by a launcher built from this repository's sources
 (build_play_base.py): MZ Play as a terminal, starting the game MZ asks for.
@@ -22,7 +22,7 @@ Output, read by web/assets/js/installer.js:
   web/installer/n0120/play/play.json     linker script pieces, link options, games
   web/installer/n0120/play/<name>.o.gz   base, arena, name, icon and each game
 
-  python3 userland/tools/make_play_kit.py path/to/Installer-STI2D-OS-V2.html
+  python3 userland/tools/make_play_kit.py path/to/Installer-MZ-OS-V2.html
 """
 
 import base64
@@ -69,7 +69,7 @@ def rewrite_inside(data, old, new):
     return bytes(out), count
 
 
-# The carousel of STI2D-Play (launcher/src/sti2d.c) has N_CARDS = 5 cards, Credits the last:
+# The carousel of MZ-Play (launcher/src/mz.c) has N_CARDS = 5 cards, Credits the last:
 # Matrices IA, Jeux NumWorks, Favoris, Parametres, Credits. With N_CARDS = 4 the Credits card
 # can never be reached. The kit's base.o was compiled from an older launcher than the sources
 # here, so N_CARDS is changed in its code: (section, offset, original bytes, new bytes).
@@ -125,16 +125,16 @@ def main():
     unpack = lambda b64: gzip.decompress(base64.b64decode(b64))
     files = {name: unpack(data) for name, data in kit["files"].items()}
 
-    files["name.o"], n = replace_cstring(files["name.o"], b"STI2D-Play", b"MZ Play")
+    files["name.o"], n = replace_cstring(files["name.o"], b"MZ-Play", b"MZ Play")
     assert n == 1, "name.o: app name not found"
     base = files["base.o"]
-    base, n_title = replace_cstring(base, b"STI2D-Play", b"MZ Play")
-    base, n_theme = replace_cstring(base, b"STI2D", b"MZ")
-    base, n_text = rewrite_inside(base, b"Installed next to STI2D-Play.", b"Installed next to MZ Play.")
-    # the pack's own save file (theme, card, favourites), apart from MZ's sti2dplay.py
-    base, n_save = replace_cstring(base, b"sti2dplay.py", b"mzplay.py")
-    base, n_head = rewrite_inside(base, b"# STI2D-Play : sauvegarde", b"# MZ Play : sauvegarde")
-    base, n_foot = rewrite_inside(base, b"script sti2dplay.py", b"script mzplay.py")
+    base, n_title = replace_cstring(base, b"MZ-Play", b"MZ Play")
+    base, n_theme = replace_cstring(base, b"MZ", b"MZ")
+    base, n_text = rewrite_inside(base, b"Installed next to MZ-Play.", b"Installed next to MZ Play.")
+    # the pack's own save file (theme, card, favourites), apart from MZ's mzplay.py
+    base, n_save = replace_cstring(base, b"mzplay.py", b"mzplay.py")
+    base, n_head = rewrite_inside(base, b"# MZ-Play : sauvegarde", b"# MZ Play : sauvegarde")
+    base, n_foot = rewrite_inside(base, b"script mzplay.py", b"script mzplay.py")
     assert (n_title, n_theme, n_text, n_save, n_head, n_foot) == (1, 1, 1, 1, 1, 1), \
         (n_title, n_theme, n_text, n_save, n_head, n_foot)
     files["base.o"] = remove_credits_card(base)

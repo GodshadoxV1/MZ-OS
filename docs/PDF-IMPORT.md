@@ -1,6 +1,6 @@
 # Importer un PDF dans MZ-OS
 
-Le lecteur Fichiers de la NumWorks est volontairement un lecteur de texte léger : il ne contient pas de moteur PDF graphique. Pour conserver une consommation mémoire adaptée à la calculatrice, l'extraction du texte du PDF est réalisée sur l'ordinateur, puis le résultat est converti dans le format `STI2D-DOC-V1` déjà compris par le lecteur.
+Le lecteur Fichiers de la NumWorks est volontairement un lecteur de texte léger : il ne contient pas de moteur PDF graphique. Pour conserver une consommation mémoire adaptée à la calculatrice, l'extraction du texte du PDF est réalisée sur l'ordinateur, puis le résultat est converti dans le format `MZ-DOC-V1` déjà compris par le lecteur.
 
 ## Installation
 

@@ -3,7 +3,7 @@
  * The same method as userland/tools/link_apps.py: each relocatable .nwa is linked at
  * its final flash address in the slot's external apps area with the EADK runtime
  * (web/installer/<model>/eadk.o), with GNU ld and objcopy built as WebAssembly
- * (firmware/sti2d-play-source-v1/customize/ld). Each app is aligned on the sector
+ * (firmware/mz-play-source-v1/customize/ld). Each app is aligned on the sector
  * unit; one erased sector after the last app ends the list.
  *
  * Works in the browser (window.MZLink) and in Node (module.exports) for the tests.

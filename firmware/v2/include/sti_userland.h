@@ -1,5 +1,5 @@
 /* MZ-OS userland: the contract between the MZ-OS shell (launcher + V2
- * layer, C) and the Epsilon userland that hosts it (apps/sti2d/host.cpp).
+ * layer, C) and the Epsilon userland that hosts it (apps/mz/host.cpp).
  *
  * In the userland build, the MZ-OS shell is compiled into the Epsilon
  * userland (it is not an app of the external apps area). Each time Epsilon
@@ -31,7 +31,7 @@ typedef struct {
 void sti_ul_run(uint8_t *arena, uint32_t size, bool lock, bool returning, sti_ul_request_t *out);
 bool sti_ul_pin_enabled(void);
 
-/* host side (apps/sti2d/host.cpp) */
+/* host side (apps/mz/host.cpp) */
 const void *sti_host_userland_header(void);
 int sti_host_builtin_count(void);
 const char *sti_host_builtin_name(int i); /* in the calculator's language */

@@ -1,7 +1,7 @@
 /* MZ — browser installer (web/installer.html).
  *
  * Writes MZ to the calculator's INACTIVE slot over WebUSB (DfuSe), the same way
- * userland/installer/sti2dos_install.py does with dfu.py and dfu-util, but with
+ * userland/installer/mzos_install.py does with dfu.py and dfu-util, but with
  * nothing to install on the computer: Chrome or Edge talk to the calculator, and
  * the chosen .nwa apps are linked here with GNU ld as WebAssembly (mzlink.js).
  *
@@ -14,7 +14,7 @@
 
   var MODEL = "n0120";
   var KIT_DIR = "installer/" + MODEL + "/";
-  var LD_DIR = "../firmware/sti2d-play-source-v1/customize/ld/";
+  var LD_DIR = "../firmware/mz-play-source-v1/customize/ld/";
   var SLOT_BASE = { A: 0x90000000, B: 0x90400000 };
   var USB_IDS = [{ vendorId: 0x0483, productId: 0xa291 }];
   var MARK = "MZ:STIMG:DATA:01", END = "MZ:STIMG:END!:02", RESOURCE_SIZE = 32 + 160 * 120 / 2;
@@ -55,8 +55,8 @@
   }
 
   var library = []
-    .concat((window.STI2D_AI || []).map(function (a) { return { id: "ai/" + a.filename, kind: "ai", file: a.filename, name: a.title, size: a.size, cover: a.cover, url: "../library/ai/" + encodeURIComponent(a.filename) }; }))
-    .concat((window.STI2D_GAMES || []).map(function (a) { return { id: "game/" + a.filename, kind: "game", file: a.filename, name: a.title, size: a.size, cover: a.cover, url: "../library/games/" + encodeURIComponent(a.filename) }; }));
+    .concat((window.MZ_AI || []).map(function (a) { return { id: "ai/" + a.filename, kind: "ai", file: a.filename, name: a.title, size: a.size, cover: a.cover, url: "../library/ai/" + encodeURIComponent(a.filename) }; }))
+    .concat((window.MZ_GAMES || []).map(function (a) { return { id: "game/" + a.filename, kind: "game", file: a.filename, name: a.title, size: a.size, cover: a.cover, url: "../library/games/" + encodeURIComponent(a.filename) }; }));
   function apps() {
     return library.concat(Array.from(mine.values()).map(function (m) { return { id: "mine/" + m.file, kind: "mine", file: m.file, name: m.name, size: m.bytes.length, icon: m.icon }; }));
   }

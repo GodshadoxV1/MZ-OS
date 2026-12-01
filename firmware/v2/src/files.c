@@ -1,7 +1,7 @@
 /* MZ V2 — lightweight text document reader.
  *
  * The portal exports a .py script containing comments only:
- *   # STI2D-DOC-V1
+ *   # MZ-DOC-V1
  *   # TITLE: My document
  *   #|first line of text
  *   #|second line
@@ -90,7 +90,7 @@ static bool load_doc(int index) {
       title_seen = true;
       continue;
     }
-    if (n >= 14 && !memcmp(raw + start, "# STI2D-DOC-V1", 14)) {
+    if (n >= 14 && !memcmp(raw + start, "# MZ-DOC-V1", 14)) {
       body = true;
       continue;
     }

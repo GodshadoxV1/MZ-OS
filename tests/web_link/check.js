@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.resolve(__dirname, "../..");
-const LD = path.join(ROOT, "firmware/sti2d-play-source-v1/customize/ld");
+const LD = path.join(ROOT, "firmware/mz-play-source-v1/customize/ld");
 const MZLink = require(path.join(ROOT, "web/assets/js/mzlink.js"));
 
 const factories = { ld: require(path.join(LD, "ld.js")), objcopy: require(path.join(LD, "objcopy.js")) };

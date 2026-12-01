@@ -3,7 +3,7 @@
  *
  * Part 1: units (crypto test vectors, PIN storage, double π, preferences,
  *         images, calendar, terminal interpreter).
- * Part 2: the real launcher (launcher/src: main.c, sti2d.c, gfx.c, ui.c, ...)
+ * Part 2: the real launcher (launcher/src: main.c, mz.c, gfx.c, ui.c, ...)
  *         and every V2 screen, driven by scripted key presses on the mock
  *         EADK; screenshots go to build/host-shots/*.ppm.
  *
@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <eadk.h>
-#include "sti2d_v2.h"
+#include "mz_v2.h"
 #include "sti_v2_ui.h"
 #include "mock.h"
 
@@ -104,15 +104,15 @@ static void test_pin(void) {
     char setup[384];
     setup[0] = 0; /* Python script auto-import disabled */
     int setup_len = snprintf(setup + 1, sizeof setup - 1,
-      "# MZ PIN setup\nSTI2D_PIN_SETUP_V1=1\nPINSALT=%s\nPINHASH=%s\nRECSALT=%s\nRECHASH=%s\n",
+      "# MZ PIN setup\nMZ_PIN_SETUP_V1=1\nPINSALT=%s\nPINHASH=%s\nRECSALT=%s\nRECHASH=%s\n",
       psh, phh, rsh, rhh);
     CHECK(setup_len > 0 && (size_t)setup_len < sizeof setup - 1 &&
-          np_file_write("sti2dos-pin-setup.py", setup, (uint32_t)setup_len + 1));
+          np_file_write("mzos-pin-setup.py", setup, (uint32_t)setup_len + 1));
     sti_v2_pin_reload();
     CHECK(sti_v2_pin_enabled());
     CHECK(sti_v2_pin_check(site_pin));
     CHECK(sti_v2_pin_recovery_check(site_recovery));
-    CHECK(np_file_read("sti2dos-pin-setup.py", 0) == 0); /* consumed and deleted */
+    CHECK(np_file_read("mzos-pin-setup.py", 0) == 0); /* consumed and deleted */
   }
   mock_fs_reset();
   sti_v2_pin_reload();
@@ -125,7 +125,7 @@ static void test_pin(void) {
   CHECK(sti_v2_pin_enabled());
   /* the record holds neither the PIN nor the recovery code */
   uint32_t n;
-  const uint8_t *d = np_file_read("sti2dos.pin", &n);
+  const uint8_t *d = np_file_read("mzos.pin", &n);
   CHECK(d != 0);
   CHECK(!memmem(d, n, "4821", 4));
   CHECK(!memmem(d, n, rec, STI_RECOVERY_LEN));
@@ -158,11 +158,11 @@ static void test_pin(void) {
   CHECK(!sti_v2_pin_enabled());
   /* a damaged record is refused */
   CHECK(sti_v2_pin_set("2468", rec));
-  d = np_file_read("sti2dos.pin", &n);
+  d = np_file_read("mzos.pin", &n);
   uint8_t copy[256];
   memcpy(copy, d, n);
   copy[20] ^= 1;
-  np_file_write("sti2dos.pin", copy, n);
+  np_file_write("mzos.pin", copy, n);
   sti_v2_pin_reload();
   CHECK(!sti_v2_pin_enabled());
   mock_fs_reset();
@@ -215,7 +215,7 @@ static void test_cfg(void) {
   CHECK(sti_v2_wallpaper_available(STI_WALL_MZ_HANDS) && !strcmp(sti_v2_wallpaper_name(STI_WALL_MZ_HANDS), "Mains MZ"));
   CHECK(sti_v2_wallpaper_available(STI_WALL_INSTALL) && sti_v2_wallpaper_available(STI_WALL_MZ_ROTATION) &&
         sti_v2_wallpaper_available(STI_WALL_CHESS) && !sti_v2_wallpaper_available(0) && !sti_v2_wallpaper_available(3));
-  /* the exact file the web portal exports (Profils > sti2dos.py), with and without the record's flag byte */
+  /* the exact file the web portal exports (Profils > mzos.py), with and without the record's flag byte */
   static const char portal[] = "# MZ V2 : reglages (ne pas modifier a la main)\nE=1\nA=4\nN=1\nW=3\nI=stimg_coucher_de_sol.py\n";
   for (int flag = 0; flag < 2; flag++) {
     char rec[160];
@@ -231,7 +231,7 @@ static void test_cfg(void) {
   {
     static const char gradient[] = "# MZ-OS V2 : reglages (ne pas modifier a la main)\nE=1\nA=3\nN=0\nW=1\nI=\n";
     mock_fs_reset();
-    CHECK(np_file_write("sti2dos.py", gradient, sizeof gradient - 1));
+    CHECK(np_file_write("mzos.py", gradient, sizeof gradient - 1));
     sti_v2_load();
     sti_v2_cfg_defaults(&d);
     CHECK(sti_v2_cfg()->env == STI_ENV_CLASSIC && sti_v2_cfg()->accent == 3 && sti_v2_cfg()->animations == 0);
@@ -239,7 +239,7 @@ static void test_cfg(void) {
     /* a file written by another installation (other K=) starts again on the MZ grid */
     static const char other[] = "E=1\nA=3\nN=1\nW=2\nK=1\n";
     mock_fs_reset();
-    CHECK(np_file_write("sti2dos.py", other, sizeof other - 1));
+    CHECK(np_file_write("mzos.py", other, sizeof other - 1));
     sti_v2_load();
     CHECK(sti_v2_cfg()->env == STI_ENV_OS && sti_v2_cfg()->accent == 3 && sti_v2_cfg()->wallpaper == d.wallpaper);
     mock_fs_reset();
@@ -333,7 +333,7 @@ static void test_terminal_exec(void) {
   CHECK(nlines > 8 && strstr(alltext, "pin-status"));
   nlines = 0, alltext[0] = 0;
   sti_v2_term_exec("version", collect, 0);
-  CHECK(strstr(alltext, STI2D_V2_VERSION_STRING) != 0);
+  CHECK(strstr(alltext, MZ_V2_VERSION_STRING) != 0);
   nlines = 0, alltext[0] = 0;
   sti_v2_term_exec("mem", collect, 0);
   CHECK(strstr(alltext, "Memoire de travail") && strstr(alltext, "Fichiers"));
@@ -400,7 +400,7 @@ static void scenario_home_and_pi(void) {
   snap("03_classic_after_double_pi");
   run();
   CHECK(sti_v2_env() == STI_ENV_CLASSIC);
-  CHECK(strstr(rec_text("sti2dos.py"), "E=1") != 0);
+  CHECK(strstr(rec_text("mzos.py"), "E=1") != 0);
 
   /* and back from MZ Classic */
   script_reset();
@@ -411,7 +411,7 @@ static void scenario_home_and_pi(void) {
   snap("04_os_after_double_pi_from_classic");
   run();
   CHECK(sti_v2_env() == STI_ENV_OS);
-  CHECK(strstr(rec_text("sti2dos.py"), "E=0") != 0);
+  CHECK(strstr(rec_text("mzos.py"), "E=0") != 0);
 }
 
 static void scenario_pi_in_list(void) {
@@ -467,11 +467,11 @@ static void scenario_control_center(void) {
   wait_ms(300);
   snap("09_home_after_cc");
   run();
-  const char *t = rec_text("sti2dos.py");
+  const char *t = rec_text("mzos.py");
   CHECK(strstr(t, "A=8") != 0);
   CHECK(strstr(t, "N=0") != 0);
   CHECK(strstr(t, "W=6") != 0);
-  /* theme row changes the shared STI2D-Play theme (sti2dplay.py) */
+  /* theme row changes the shared MZ-Play theme (mzplay.py) */
   script_reset();
   wait_ms(100);
   key(eadk_key_down);
@@ -487,8 +487,8 @@ static void scenario_control_center(void) {
   key(eadk_key_up);
   key(eadk_key_left);
   run();
-  CHECK(strstr(rec_text("sti2dplay.py"), "T=0") != 0);
-  CHECK(strstr(rec_text("sti2dplay.py"), "M=0") != 0);
+  CHECK(strstr(rec_text("mzplay.py"), "T=0") != 0);
+  CHECK(strstr(rec_text("mzplay.py"), "M=0") != 0);
 }
 
 static void goto_pin_settings(void) {

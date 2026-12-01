@@ -1875,7 +1875,7 @@ kbd {
 }
 
 /* ------------------------------------------------------------------ environments */
-/* STI2D Classic: the calculator's V1 carousel, warm orange header strip */
+/* MZ Classic: the calculator's V1 carousel, warm orange header strip */
 [data-skin="classic"] {
   --bg: #12141a;
   --bg-2: #171920;

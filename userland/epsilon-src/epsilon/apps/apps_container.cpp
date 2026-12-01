@@ -150,7 +150,7 @@ void AppsContainer::didSuspend() {
   window()->redraw(true);
   /* MZ-OS: with a PIN, waking up shows the lock screen, whatever app was
    * open (the onboarding and the hardware test excepted). */
-  if (sti2dDidSuspend() && activeApp() &&
+  if (mzDidSuspend() && activeApp() &&
       activeApp()->snapshot() != onBoardingAppSnapshot() &&
       activeApp()->snapshot() != hardwareTestAppSnapshot()) {
     switchToBuiltinApp(homeAppSnapshot());
@@ -242,15 +242,15 @@ bool AppsContainer::processEvent(Ion::Events::Event event) {
   return false;
 }
 
-namespace Sti2d {
+namespace Mz {
 bool ShouldRunShell();
 }
 
 void AppsContainer::switchToBuiltinApp(App::Snapshot* snapshot) {
-  /* MZ-OS: the home screen is the MZ-OS shell (apps/sti2d/host.cpp),
+  /* MZ-OS: the home screen is the MZ-OS shell (apps/mz/host.cpp),
    * which comes back with the app to open, or with Epsilon's grid. */
-  if (snapshot == homeAppSnapshot() && Sti2d::ShouldRunShell()) {
-    snapshot = runSti2dShell();
+  if (snapshot == homeAppSnapshot() && Mz::ShouldRunShell()) {
+    snapshot = runMzShell();
   }
   if (activeApp() && snapshot != activeApp()->snapshot()) {
     resetShiftAlphaStatus();

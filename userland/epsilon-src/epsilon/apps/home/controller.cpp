@@ -16,7 +16,7 @@ extern "C" {
 using namespace Escher;
 using namespace Poincare;
 
-namespace Sti2d {
+namespace Mz {
 bool Available();
 }
 
@@ -75,7 +75,7 @@ bool Controller::handleEvent(Ion::Events::Event event) {
   if (event == Ion::Events::Home || event == Ion::Events::Back) {
     /* MZ-OS: this grid was opened from the MZ-OS shell; Home and Back
      * go back to it (AppsContainer::switchToBuiltinApp runs the shell). */
-    if (Sti2d::Available()) {
+    if (Mz::Available()) {
       AppsContainer::sharedAppsContainer()->switchToBuiltinApp(
           AppsContainer::sharedAppsContainer()->homeAppSnapshot());
       return true;

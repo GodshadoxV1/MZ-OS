@@ -1,4 +1,4 @@
-window.STI2D_GAMES = [
+window.MZ_GAMES = [
  {
   "id": "2048",
   "title": "2048",
@@ -1105,21 +1105,21 @@ window.STI2D_GAMES = [
   "cover": "data/covers/spaceinvaders.png"
  },
  {
-  "id": "sti2d-vs-stmg3",
-  "title": "STI2D vs STMG 3",
-  "filename": "sti2d_vs_stmg3.nwa",
-  "downloadName": "sti2d_vs_stmg3.nwa",
-  "path": "../library/games/sti2d_vs_stmg3.nwa",
+  "id": "mz-vs-stmg3",
+  "title": "MZ vs STMG 3",
+  "filename": "mz_vs_stmg3.nwa",
+  "downloadName": "mz_vs_stmg3.nwa",
+  "path": "../library/games/mz_vs_stmg3.nwa",
   "format": "NWA",
   "category": "Classique",
   "size": 129792,
   "sizeLabel": "127 Ko",
   "kind": "Application NumWorks",
-  "appName": "STI2D vs STMG",
+  "appName": "MZ vs STMG",
   "apiLevel": 0,
   "flash": 42885,
   "ram": 55397,
-  "cover": "data/covers/sti2d-vs-stmg3.png"
+  "cover": "data/covers/mz-vs-stmg3.png"
  },
  {
   "id": "stickmanhook",

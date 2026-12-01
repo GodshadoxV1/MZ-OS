@@ -5,8 +5,8 @@ Le **système** MZ-OS : un userland Epsilon 26.x (le système des apps NumWorks)
 ## Ce qui se passe au démarrage
 
 1. Le noyau officiel (slot A ou B) lance ce userland (écrit dans l'autre slot par `installer/`).
-2. `AppsContainer::switchToBuiltinApp(home)` lance le **shell MZ-OS** (`epsilon/apps/sti2d/host.cpp`) au lieu de la grille d'icônes.
-3. Le shell (C, `firmware/sti2d-play-source-v1/launcher` + `firmware/v2`, compilés avec `STI_USERLAND=1`) reçoit la RAM des apps externes comme arène, tourne avec Home retenu, et rend ce que l'utilisateur ouvre :
+2. `AppsContainer::switchToBuiltinApp(home)` lance le **shell MZ-OS** (`epsilon/apps/mz/host.cpp`) au lieu de la grille d'icônes.
+3. Le shell (C, `firmware/mz-play-source-v1/launcher` + `firmware/v2`, compilés avec `STI_USERLAND=1`) reçoit la RAM des apps externes comme arène, tourne avec Home retenu, et rend ce que l'utilisateur ouvre :
    - une app NumWorks (Calculs, Grapheur, Python… via la tuile **Calculatrice**, ou Paramètres via le Centre de contrôle) ;
    - une app installée (Games = jeux inclus, Favorites = favoris de jeux, Intelligences = Aelyx IA / Matrices V4 / STMG IA, My Apps = uniquement les apps ajoutées personnellement) ;
    - la grille NumWorks d'origine (dernière ligne de Calculatrice).
@@ -19,8 +19,8 @@ Le shell surveille aussi ce que la boucle d'Epsilon ferait : On/Off (veille, pui
 | | |
 |---|---|
 | `epsilon-src/` | arbre Epsilon (`EPSILON_COMMIT`) modifié |
-| `epsilon-src/epsilon/apps/sti2d/` | hôte du shell (`host.cpp`), Makefile, liens vers `firmware/` |
-| `sti2d-os-userland.patch` | les modifications d'Epsilon hors `apps/sti2d/` |
+| `epsilon-src/epsilon/apps/mz/` | hôte du shell (`host.cpp`), Makefile, liens vers `firmware/` |
+| `mz-os-userland.patch` | les modifications d'Epsilon hors `apps/mz/` |
 | `build.sh` | compilation N0110 / N0115 / N0120, slots A et B |
 | `firmware/<modèle>/` | binaires prêts (`.dfu` à flasher, `.elf` sans débogage, pour l'installateur) |
 | `installer/` | installateur local (page web + ligne de commande) |

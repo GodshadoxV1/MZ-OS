@@ -34,7 +34,7 @@ def allowed(path):
     if parts[:3] == ['userland', 'firmware', 'n0120'] and len(parts) == 4:
         return parts[3] in ('mz.A.dfu', 'mz.B.dfu')
     # GNU ld and objcopy as WebAssembly: the browser installer links the chosen apps
-    if parts[:4] == ['firmware', 'sti2d-play-source-v1', 'customize', 'ld'] and len(parts) == 5:
+    if parts[:4] == ['firmware', 'mz-play-source-v1', 'customize', 'ld'] and len(parts) == 5:
         return parts[4] in ('ld.js', 'ld.wasm', 'objcopy.js', 'objcopy.wasm')
     return False
 
@@ -74,7 +74,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if clean == '/':
             return os.path.join(ROOT, 'web', 'index.html')
         if not allowed(clean):
-            return os.path.join(ROOT, '__sti2d_forbidden__')
+            return os.path.join(ROOT, '__mz_forbidden__')
         return os.path.join(ROOT, *[x for x in clean.split('/') if x])
 
     def end_headers(self):

@@ -2,7 +2,7 @@
 """Convert a PDF into a comments-only MZ-OS document script.
 
 The calculator reader does not execute imported Python: it reads only the
-STI2D-DOC-V1 comment records. PDF pages are extracted on the computer and
+MZ-DOC-V1 comment records. PDF pages are extracted on the computer and
 encoded into the same safe format used by the portal for TXT/Markdown/CSV.
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ def safe_title(value: str) -> str:
 
 def encode_document(title: str, page_texts: list[str], max_bytes: int = MAX_BYTES) -> bytes:
     """Encode extracted PDF text as the reader's comments-only document format."""
-    lines = ["# coding: utf-8", "# STI2D-DOC-V1", "# TITLE: " + safe_title(title)]
+    lines = ["# coding: utf-8", "# MZ-DOC-V1", "# TITLE: " + safe_title(title)]
     for page_number, text in enumerate(page_texts, 1):
         lines.append(f"#|--- Page {page_number} ---")
         normalized = text.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")

@@ -4,11 +4,11 @@ from fastapi.testclient import TestClient
 class RelayTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ['STI2D_MESSAGES_DB'] = self.tmp.name + '/test.sqlite3'
-        os.environ['STI2D_INVITE_CODE'] = 'test-invite-code'
+        os.environ['MZ_MESSAGES_DB'] = self.tmp.name + '/test.sqlite3'
+        os.environ['MZ_INVITE_CODE'] = 'test-invite-code'
         from messaging.server import app as relay
-        relay.DB_PATH = __import__('pathlib').Path(os.environ['STI2D_MESSAGES_DB'])
-        relay.INVITE_CODE = os.environ['STI2D_INVITE_CODE']
+        relay.DB_PATH = __import__('pathlib').Path(os.environ['MZ_MESSAGES_DB'])
+        relay.INVITE_CODE = os.environ['MZ_INVITE_CODE']
         relay.init_db()
         self.client = TestClient(relay.app)
         self.a = self.client.post('/v1/register', json={'username':'alice','password':'a-very-long-password-1','invite_code':'test-invite-code'})

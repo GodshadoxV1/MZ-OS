@@ -1,8 +1,8 @@
 # MZ-OS — every build and test from one place (see BUILD.md).
 #
-#   make n0110        firmware app for the N0110            -> release/n0110/STI2D-OS.nwa
-#   make n0115        firmware app for the N0115            -> release/n0115/STI2D-OS.nwa
-#   make n0120        userland app for the N0120 (Epsilon)  -> release/n0120/STI2D-OS.nwa
+#   make n0110        firmware app for the N0110            -> release/n0110/MZ-OS.nwa
+#   make n0115        firmware app for the N0115            -> release/n0115/MZ-OS.nwa
+#   make n0120        userland app for the N0120 (Epsilon)  -> release/n0120/MZ-OS.nwa
 #   make firmware     the three
 #   make host-test    host build of the real launcher + V2, unit and key-driven tests, screenshots
 #   make arm-check    every V2 module compiled for the three models with -Werror
@@ -23,7 +23,7 @@ PY ?= python3
 NWLINK ?= npx --yes -- nwlink@1.0.0
 # The checked-in EADK headers are enough for host tests; device builds still use nwlink.
 EADK_INC ?= -I$(abspath userland/epsilon-src/epsilon/eadk/include/eadk)
-FW = firmware/sti2d-play-source-v1
+FW = firmware/mz-play-source-v1
 V2 = firmware/v2
 MODELS = n0110 n0115 n0120
 
@@ -32,9 +32,9 @@ MODELS = n0110 n0115 n0120
 firmware: $(MODELS)
 
 $(MODELS):
-	$(MAKE) -C $(FW) sti2dos-$@ PY="$(abspath $(PY))" NWLINK="$(NWLINK)"
+	$(MAKE) -C $(FW) mzos-$@ PY="$(abspath $(PY))" NWLINK="$(NWLINK)"
 	mkdir -p release/$@
-	cp $(FW)/build/sti2dos/$@/STI2D-OS.nwa release/$@/STI2D-OS.nwa
+	cp $(FW)/build/mzos/$@/MZ-OS.nwa release/$@/MZ-OS.nwa
 
 host-test:
 	$(MAKE) -C $(V2) test test-userland PY="$(PY)" NWLINK=true EADK_INC="$(EADK_INC)"
@@ -61,9 +61,9 @@ portal:
 web-kit:
 	$(PY) userland/tools/make_web_kit.py n0120
 
-# MZ Play's pack kit, from the MZ-OS installer (STI2D_OS_V2=path/to/Installer-STI2D-OS-V2.html)
+# MZ Play's pack kit, from the MZ-OS installer (MZ_OS_V2=path/to/Installer-MZ-OS-V2.html)
 play-kit:
-	$(PY) userland/tools/make_play_kit.py $(STI2D_OS_V2)
+	$(PY) userland/tools/make_play_kit.py $(MZ_OS_V2)
 
 web-install-test:
 	node tests/web_link/install_test.js A
@@ -89,4 +89,4 @@ serve:
 
 clean:
 	$(MAKE) -C $(V2) clean
-	rm -rf $(FW)/build/sti2dos
+	rm -rf $(FW)/build/mzos

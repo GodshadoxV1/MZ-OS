@@ -1,7 +1,7 @@
 """MZ Play, the pack app, runs: its launcher built from the sources (userland/tools/build_play_base.py).
 
 Links an MZ Play pack from the installer's kit (web/installer/n0120/play) as the installer does,
-and runs it in the ARM emulator (firmware/sti2d-play-source-v1/tools/emu.py):
+and runs it in the ARM emulator (firmware/mz-play-source-v1/tools/emu.py):
   - it opens on its games as a terminal (white on black, the chosen file on a white bar);
   - Down then OK types sudo and starts a game (the terminal is gone);
   - Back leaves the app (back to MZ's home);
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / "web" / "installer" / "n0120" / "play"
-EMU = ROOT / "firmware" / "sti2d-play-source-v1" / "tools" / "emu.py"
+EMU = ROOT / "firmware" / "mz-play-source-v1" / "tools" / "emu.py"
 GAMES = ["tetris", "snake", "g2048", "pacman", "balatro", "sudoku"]
 NWLINK = os.environ.get("NWLINK") or shutil.which("nwlink") or "/tmp/claude-0/nw/node_modules/.bin/nwlink"
 

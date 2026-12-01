@@ -1,4 +1,4 @@
-/* Runs firmware/sti2d-play-source-v1/launcher/src/pack.c on a linked MZ Play image (tests/test_pack_scan.py).
+/* Runs firmware/mz-play-source-v1/launcher/src/pack.c on a linked MZ Play image (tests/test_pack_scan.py).
  *
  *   main <image.bin> <base address>   prints each game found: id<TAB>title<TAB>tagline, then checks mzplay.py
  */

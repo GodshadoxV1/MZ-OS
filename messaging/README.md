@@ -1,4 +1,4 @@
-# STI2D Messages — relais et compagnon PC
+# MZ Messages — relais et compagnon PC
 
 Cette livraison ajoute une messagerie réelle **entre comptes PC** : inscription sur invitation, authentification, envoi, réception en direct, boîte de réception persistante, compagnon CLI Windows/macOS/Linux et adaptateur de pont série prêt pour le protocole calculatrice.
 
@@ -8,14 +8,14 @@ Python 3.11+ et Docker Compose sont nécessaires pour le serveur conteneurisé.
 
 ```sh
 cp messaging/.env.example messaging/.env
-# Remplacer STI2D_INVITE_CODE par une longue valeur aléatoire
+# Remplacer MZ_INVITE_CODE par une longue valeur aléatoire
 cd messaging
 docker compose --env-file .env up --build -d
 ```
 
 Le service écoute uniquement sur `127.0.0.1:8765`. Pour l'ouvrir sur Internet, placer un reverse proxy TLS devant lui (HTTPS/WSS), limiter l'accès réseau et ne jamais exposer le port sans TLS. Le relais n'active pas CORS et n'inclut pas d'interface d'administration.
 
-Pour un test sur un seul PC, sans Docker, définir `STI2D_INVITE_CODE` puis lancer `messaging/start-local.sh` (macOS/Linux) ou `messaging\start-local.bat` (Windows). Le relais local est alors disponible sur `http://127.0.0.1:8765`. Ce mode local ne rend pas le service accessible depuis Internet.
+Pour un test sur un seul PC, sans Docker, définir `MZ_INVITE_CODE` puis lancer `messaging/start-local.sh` (macOS/Linux) ou `messaging\start-local.bat` (Windows). Le relais local est alors disponible sur `http://127.0.0.1:8765`. Ce mode local ne rend pas le service accessible depuis Internet.
 
 ## 2. Installer le compagnon
 
@@ -29,32 +29,32 @@ pip install -r requirements-messages.txt
 Créer un compte (le code d'invitation est celui du serveur) :
 
 ```sh
-python messaging/companion/sti2d_messages.py --server https://messages.example.org register Quassim
+python messaging/companion/mz_messages.py --server https://messages.example.org register Quassim
 ```
 
 Se connecter sur un deuxième ordinateur avec un autre pseudo :
 
 ```sh
-python messaging/companion/sti2d_messages.py --server https://messages.example.org register Imad
+python messaging/companion/mz_messages.py --server https://messages.example.org register Imad
 ```
 
 Envoyer et recevoir :
 
 ```sh
-python messaging/companion/sti2d_messages.py --server https://messages.example.org send Imad "Salut, ça marche !"
-python messaging/companion/sti2d_messages.py --server https://messages.example.org listen
+python messaging/companion/mz_messages.py --server https://messages.example.org send Imad "Salut, ça marche !"
+python messaging/companion/mz_messages.py --server https://messages.example.org listen
 # Pour révoquer la session sur le serveur :
-python messaging/companion/sti2d_messages.py --server https://messages.example.org logout
+python messaging/companion/mz_messages.py --server https://messages.example.org logout
 ```
 
-Le jeton est stocké dans `~/.config/sti2d-messages/account.json` avec des permissions restrictives quand le système le permet. `logout` est disponible via l'API ; supprimer ce fichier ne révoque pas le jeton serveur.
+Le jeton est stocké dans `~/.config/mz-messages/account.json` avec des permissions restrictives quand le système le permet. `logout` est disponible via l'API ; supprimer ce fichier ne révoque pas le jeton serveur.
 
 ## 3. Pont calculatrice
 
 Quand le firmware exposera un port série USB applicatif, lancer :
 
 ```sh
-python messaging/companion/sti2d_messages.py --server https://messages.example.org bridge --port COM5
+python messaging/companion/mz_messages.py --server https://messages.example.org bridge --port COM5
 # macOS/Linux : --port /dev/ttyACM0 (nom dépendant du pilote)
 ```
 
