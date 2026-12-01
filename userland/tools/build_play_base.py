@@ -7,9 +7,9 @@ web/installer/n0120/play. The games' objects come from the STI2D-OS V2 kit
 (make_play_kit.py); the launcher is built here from firmware/sti2d-play-source-v1/launcher
 and firmware/v2 with STI_PACK=1:
 
-  - it opens on MZ Play in orbit (launcher/src/orbit.c): the pack's games are planets,
-    OK starts the chosen one, Toolbox shows the cards (Matrices IA, Jeux, Favoris, Parametres);
-  - it starts at once the game MZ asks for (G="id" in mzplay.py: MZ's orbit, Jeux and Favoris);
+  - it opens on its games as a white terminal (launcher/src/hacker.c): each game is a file,
+    OK starts the chosen one, Back or Home leave the app, Toolbox shows the cards (Matrices IA, Jeux, Favoris, Parametres);
+  - it starts at once the game MZ asks for (G="id" in mzplay.py: MZ's terminal, Jeux and Favoris);
   - its settings and favourites are in mzplay.py, apart from MZ's sti2dplay.py;
   - Parametres keeps NumPlay's notice (its games are NumPlay's, GPLv3).
 

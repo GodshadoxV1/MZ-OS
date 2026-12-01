@@ -360,7 +360,7 @@
     $("pack-tools").classList.toggle("hidden", !pack);
     $("t-apps").textContent = pack ? "Jeux de l’app pack MZ Play" : "Jeux et applications dans le menu";
     $("apps-note").textContent = pack
-      ? "En option : l’app pack MZ Play, une seule app avec son lanceur (" + kb(play.overhead) + ") et les jeux cochés ici. Elle s’ouvre en orbite (chaque jeu est une planète) ; ses jeux apparaissent aussi dans les onglets Jeux et Favoris de MZ, qui les lancent directement."
+      ? "En option : l’app pack MZ Play, une seule app avec son lanceur (" + kb(play.overhead) + ") et les jeux cochés ici. Elle s’ouvre sur un terminal blanc façon hacker (chaque jeu est un fichier .exe) ; ses jeux apparaissent aussi dans les onglets Jeux et Favoris de MZ, qui les lancent directement."
       : "Chaque jeu coché s’installe à part : il apparaît dans les onglets Jeux et Favoris de l’accueil MZ et dans le carrousel MZ Play (double π). Laisse tout décoché pour installer MZ seul.";
   }
   function renderApps() {

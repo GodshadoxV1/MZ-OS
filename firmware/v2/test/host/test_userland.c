@@ -229,7 +229,7 @@ int main(int argc, char **argv) {
   key(eadk_key_ok);
   CHECK(shell(false) == STI_UL_BUILTIN && req.index == N_BUILTIN - 1);
 
-  printf("userland: double pi to MZ Play: the games in orbit, a planet takes off\n");
+  printf("userland: double pi to MZ Play: the games in the terminal, sudo starts one\n");
   fresh();
   n_apps = 6;
   script_reset();
@@ -237,14 +237,15 @@ int main(int argc, char **argv) {
   key(eadk_key_pi);
   key(eadk_key_pi);
   wait_ms(600);
-  snap("ul_orbit");
-  key(eadk_key_right); /* Tetris */
+  wait_ms(800); /* (the code rain) */
+  snap("ul_hacker");
+  key(eadk_key_down); /* Tetris */
   wait_ms(300);
-  snap("ul_orbit_tetris");
-  key(eadk_key_ok);    /* take off */
-  wait_ms(150);
-  snap("ul_orbit_takeoff");
-  wait_ms(900);
+  snap("ul_hacker_tetris");
+  key(eadk_key_ok);   /* sudo ./tetris.exe */
+  wait_ms(1300);
+  snap("ul_hacker_sudo");
+  wait_ms(600);
   CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_tetris);
   CHECK(sti_v2_env() == STI_ENV_CLASSIC);
 
@@ -265,9 +266,7 @@ int main(int argc, char **argv) {
   CHECK(sti_v2_env() == STI_ENV_CLASSIC);
   script_reset();
   wait_ms(150);
-  key(eadk_key_back); /* nothing to quit to */
-  key(eadk_key_pi);
-  key(eadk_key_pi);
+  key(eadk_key_back); /* the terminal's Back: MZ's home */
   wait_ms(300);
   snap("ul_back_to_os");
   CHECK(shell(false) == -1);

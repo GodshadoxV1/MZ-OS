@@ -24,7 +24,7 @@
  "head": "SECTIONS {\n  .rodata.eadk_app_name : { KEEP(*(.rodata.eadk_app_name)) }\n  .rodata.eadk_api_level : { KEEP(*(.rodata.eadk_api_level)) }\n  .rodata.eadk_app_icon : { KEEP(*(.rodata.eadk_app_icon)) }\n  .rodata.np_games : {\n    np_games = .;\n    KEEP(*(SORT_BY_NAME(.rodata.np_games.*)))\n    np_games_end = .;\n  }\n",
  "block": "  .rodata.np.@I.@G : {\n    np_@G_begin = .;\n    KEEP(*(.rodata.np.@I.@G.0head))\n    *(.rodata.np.@I.@G)\n    *(.rodata.np.@I.@G.init)\n    KEEP(*(.rodata.np.@I.@G.shots))\n    KEEP(*(.rodata.np.@I.@G.zztail))\n    np_@G_end = .;\n  }\n",
  "tail": "  .text : { *(.text .text.*) }\n  .rodata : { *(.rodata .rodata.*) }\n  .data : { *(.data .data.*) }\n  .bss : { *(.bss .bss.* COMMON) *(.np_arena) }\n  /DISCARD/ : { *(.comment) *(.note*) *(.ARM.exidx*) *(.ARM.extab*) }\n}\n",
- "overhead": 92516,
+ "overhead": 91860,
  "games": [
   {
    "id": "asphalt",

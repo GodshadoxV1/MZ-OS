@@ -96,7 +96,7 @@ int sti_v2_sysinfo(char lines[][44], int max) {
   o = v2_put(o, sti_v2_target_name());
   v2_put(o, ")");
   LINE();
-  v2_put(o, "Mise a jour : 30/11/2026 (MZ Play en orbite)");
+  v2_put(o, "Mise a jour : 01/12/2026 (MZ Play terminal)");
   {
     int games, n_apps = sti_pack_info(&games);
     LINE();

@@ -2,9 +2,10 @@
 
 Links an MZ Play pack from the installer's kit (web/installer/n0120/play) as the installer does,
 and runs it in the ARM emulator (firmware/sti2d-play-source-v1/tools/emu.py):
-  - it opens on its games in orbit (the sun in the middle, "MZ PLAY" in gold);
-  - Right then OK starts a game (the orbit is gone);
-  - G="snake" in mzplay.py (written by MZ: its orbit, Jeux and Favoris tabs) starts Snake at once,
+  - it opens on its games as a terminal (white on black, the chosen file on a white bar);
+  - Down then OK types sudo and starts a game (the terminal is gone);
+  - Back leaves the app (back to MZ's home);
+  - G="snake" in mzplay.py (written by MZ: its terminal, Jeux and Favoris tabs) starts Snake at once,
     and is then removed from the file (asked once), the favourites kept.
 
     python3 -m unittest tests/test_play_pack.py   (needs arm-none-eabi-gcc, unicorn, pyelftools, pypng, nwlink)
@@ -93,21 +94,29 @@ class PlayPack(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         return out
 
-    def assert_orbit(self, shot, yes=True):
-        r, g, b = pixel(shot, 160, 100)  # the sun
-        sun = r > 200 and 120 < g < 230 and b < 120
-        gold = any(p[0] > 200 and p[1] > 150 and p[2] < 120 for p in (pixel(shot, x, 12) for x in range(8, 60)))
-        self.assertEqual(sun and gold, yes, f"{shot.name}: sun {(r, g, b)}, gold title {gold}")
+    def assert_terminal(self, shot, yes=True):
+        bar = pixel(shot, 120, 30)  # the chosen file's white bar
+        black = pixel(shot, 120, 150)  # the list's black background
+        term = min(bar) > 150 and max(black) < 40
+        self.assertEqual(term, yes, f"{shot.name}: bar {bar}, background {black}")
 
-    def test_orbit_then_a_game(self):
-        out = self.run_emu("orbit", 5000, "2400-2500:right,3000-3100:ok", [2200, 4800])
-        self.assert_orbit(out / "shot_002200.png", True)
-        self.assert_orbit(out / "shot_004800.png", False)
+    def test_terminal_then_a_game(self):
+        out = self.run_emu("term", 6500, "2400-2500:down,3000-3100:ok", [2200, 6300])
+        self.assert_terminal(out / "shot_002200.png", True)
+        self.assert_terminal(out / "shot_006300.png", False)
+
+    def test_back_leaves(self):
+        out = self.t / "back"
+        out.mkdir()
+        run = subprocess.run([sys.executable, str(EMU), str(self.t / "MZPlay.nwa"), "--ms", "4000", "--keys",
+                              "2400-2500:back", "--out", str(out), "--nwlink", NWLINK],
+                             capture_output=True, text=True, timeout=900)
+        self.assertIn("exited=True", run.stdout + run.stderr)
 
     def test_game_asked_by_mz(self):
         body = b"\0# MZ Play : sauvegarde (ne pas modifier)\nT=0\nM=0\nC=1\nF=\"tetris\"\nG=\"snake\"\n\0"
         out = self.run_emu("launch", 2500, "", [2000], record("mzplay.py", body) + b"\0\0")
-        self.assert_orbit(out / "shot_002000.png", False)
+        self.assert_terminal(out / "shot_002000.png", False)
         saved = records((out / "storage").read_bytes())["mzplay.py"]
         self.assertNotIn(b"G=", saved)
         self.assertIn(b'F="tetris"', saved)
