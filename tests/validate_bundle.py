@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the STI2D-OS V2 bundle: original resources, manifests, links, portal files, firmware builds.
+"""Checks the MZ-OS bundle: original resources, manifests, links, portal files, firmware builds.
 
     python3 tests/validate_bundle.py
 
@@ -64,7 +64,7 @@ for f in ["web/index.html", "web/assets/styles.css", "web/assets/js/app.js", "we
 html = (ROOT / "web/index.html").read_text(encoding="utf-8")
 for ref in re.findall(r'(?:src|href)="([^"#:]+)"', html):
     check((ROOT / "web" / ref).is_file(), f"index.html référence un fichier existant : {ref}")
-check('href="https://discord.gg/sti2d"' in html and 'aria-label="Rejoindre le Discord STI2D-OS"' in html, "lien Discord dans le pied de page de toutes les pages")
+check('href="https://discord.gg/sti2d"' in html and 'aria-label="Rejoindre le Discord MZ-OS"' in html, "lien Discord dans le pied de page de toutes les pages")
 check("<style>" in html and "--boot-bg" in html, "styles critiques en ligne (page lisible sans styles.css)")
 root_index = (ROOT / "index.html").read_text(encoding="utf-8")
 check("web/index.html" in root_index, "index.html racine → web/index.html (fonctionne aussi en file://)")

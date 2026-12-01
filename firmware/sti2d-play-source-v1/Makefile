@@ -261,8 +261,8 @@ check: nwa apps
 	  echo "$$v.nwa installs as $$n bytes ($$(( $(APP_SPACE) - n )) to spare); its RAM and any game's fit in $(RAM_LIMIT) bytes"; \
 	  [ $$n -le $(APP_SPACE) ] || { echo "$$v.nwa is bigger than the calculator's app space ($(APP_SPACE) bytes)"; exit 1; }; done
 
-# ------------------------------------------------------------------ STI2D-OS V2
-# STI2D-OS.nwa: the whole launcher (launcher/src) and every STI2D-OS V2 module (../v2/src) in one
+# ------------------------------------------------------------------ MZ-OS
+# STI2D-OS.nwa: the whole launcher (launcher/src) and every MZ-OS module (../v2/src) in one
 # EADK app, linked like NumPlay.nwa (same kit: base.o, arena, game blocks), one build per model:
 #
 #   make sti2dos-n0110   build/sti2dos/n0110/STI2D-OS.nwa   N0110, Epsilon >= 23.2 (or Upsilon >= 06/2026)
@@ -323,7 +323,7 @@ $(SD)/base.o: $(SD_LAUNCHER_OBJS) $(SD_GAMES) tools/kit_base.ld
 	  $$(arm-none-eabi-nm -u $(SD_GAMES) | awk '$$1 == "U" || $$1 == "w" {print "-Wl,-u," $$2}' | sort -u) -lm -lgcc -o $@
 $(SD)/name.o: launcher/app_name.c Makefile
 	@mkdir -p $(SD)
-	$(ARM_CC) $(SD_CFLAGS) '-DNP_APP_NAME="STI2D-OS"' -c $< -o $@
+	$(ARM_CC) $(SD_CFLAGS) '-DNP_APP_NAME="MZ-OS"' -c $< -o $@
 $(SD)/icon.o: launcher/assets/sti2d/icon.png
 	@mkdir -p $(SD)
 	$(NWLINK) png-icon-o $< $@

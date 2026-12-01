@@ -1,4 +1,4 @@
-# Architecture — STI2D-OS V2.2 fusion
+# Architecture — MZ-OS.2 fusion
 
 ## 1. Principe général
 
@@ -30,13 +30,13 @@ Le bootloader n'est pas modifié par cette fusion. L'installateur écrit dans le
 
 ### Userland NumWorks
 
-- Accueil STI2D-OS : disposition V1 4-3-4 préservée, icônes rondes, effet de grossissement de la sélection, transitions adaptées à 320 × 240.
+- Accueil MZ-OS : disposition V1 4-3-4 préservée, icônes rondes, effet de grossissement de la sélection, transitions adaptées à 320 × 240.
 - Double appui sur π depuis un écran d'accueil uniquement : passage à STI2D Classic. Un appui simple reste neutre sur l'accueil ; ailleurs, π garde sa fonction normale.
 - STI2D Classic : carrousel V1 conservé. Le faux mode examen est une démonstration visuelle, ne déclenche pas le mode examen officiel et ne bloque aucune application. La LED n'est sollicitée que pour la démonstration, avec remise en état à la sortie.
 
 ### Portail web
 
-Dix aperçus sont disponibles : STI2D-OS, STI2D Classic, Nintendo 3DS, PlayStation 5, iOS, Windows, Xbox, Linux/GNOME, Android et macOS. La sélection est une préférence du navigateur. Seul STI2D-OS est le Userland cible de la calculatrice ; les autres aperçus ne sont pas installables.
+Dix aperçus sont disponibles : MZ-OS, STI2D Classic, Nintendo 3DS, PlayStation 5, iOS, Windows, Xbox, Linux/GNOME, Android et macOS. La sélection est une préférence du navigateur. Seul MZ-OS est le Userland cible de la calculatrice ; les autres aperçus ne sont pas installables.
 
 ## 4. Catalogue et classement
 

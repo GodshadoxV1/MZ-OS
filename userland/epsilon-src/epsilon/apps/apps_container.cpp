@@ -148,7 +148,7 @@ void AppsContainer::didSuspend() {
   m_backlightDimmingTimer.reset();
   m_window.updateBatteryAnimation();
   window()->redraw(true);
-  /* STI2D-OS: with a PIN, waking up shows the lock screen, whatever app was
+  /* MZ-OS: with a PIN, waking up shows the lock screen, whatever app was
    * open (the onboarding and the hardware test excepted). */
   if (sti2dDidSuspend() && activeApp() &&
       activeApp()->snapshot() != onBoardingAppSnapshot() &&
@@ -247,7 +247,7 @@ bool ShouldRunShell();
 }
 
 void AppsContainer::switchToBuiltinApp(App::Snapshot* snapshot) {
-  /* STI2D-OS: the home screen is the STI2D-OS shell (apps/sti2d/host.cpp),
+  /* MZ-OS: the home screen is the MZ-OS shell (apps/sti2d/host.cpp),
    * which comes back with the app to open, or with Epsilon's grid. */
   if (snapshot == homeAppSnapshot() && Sti2d::ShouldRunShell()) {
     snapshot = runSti2dShell();
@@ -349,7 +349,7 @@ void AppsContainer::run() {
   Ion::Events::setSpinner(true);
   Ion::Display::setScreenshotCallback(ShowCursor);
 
-  /* STI2D-OS: this userland is started by the official one (the other slot)
+  /* MZ-OS: this userland is started by the official one (the other slot)
    * through DFU. The kernel may still hold the checkpoints the official
    * userland set, and setCheckpoint ignores a checkpoint that is already set:
    * Home (or waking up) would then jump back into the official userland. Drop

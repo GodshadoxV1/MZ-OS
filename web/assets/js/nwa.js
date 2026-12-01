@@ -1,8 +1,8 @@
-/* STI2D-OS V2 — éléments originaux : Copyright © 2026 Yamii (cjnw) et Derim (irationnel).
+/* MZ-OS — éléments originaux : Copyright © 2026 Yamii (cjnw) et Derim (irationnel).
  * Tous droits réservés. Voir /LICENSE et web/LEGAL.html. Les composants tiers gardent
  * leurs licences propres. Contact : https://discord.gg/sti2d
  */
-/* STI2D-OS portal — reading .nwa files in the browser.
+/* MZ-OS portal — reading .nwa files in the browser.
  *
  * A .nwa is an EADK app for NumWorks: an ELF 32-bit little-endian ARM *relocatable* object
  * (the installer links it at its place in flash). This checks the format and reads what the file

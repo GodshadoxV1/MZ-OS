@@ -1,4 +1,4 @@
-# Importer un PDF dans STI2D-OS
+# Importer un PDF dans MZ-OS
 
 Le lecteur Fichiers de la NumWorks est volontairement un lecteur de texte léger : il ne contient pas de moteur PDF graphique. Pour conserver une consommation mémoire adaptée à la calculatrice, l'extraction du texte du PDF est réalisée sur l'ordinateur, puis le résultat est converti dans le format `STI2D-DOC-V1` déjà compris par le lecteur.
 
@@ -16,7 +16,7 @@ Ou directement : `python -m pip install pypdf`.
 python tools/pdf_to_stidoc.py mon-cours.pdf
 ```
 
-Le convertisseur crée `stidoc_mon_cours.py`. Transfère ce script sur la calculatrice comme un script Python, puis ouvre `STI2D-OS > Fichiers`.
+Le convertisseur crée `stidoc_mon_cours.py`. Transfère ce script sur la calculatrice comme un script Python, puis ouvre `MZ-OS > Fichiers`.
 
 Pour n'extraire que certaines pages :
 

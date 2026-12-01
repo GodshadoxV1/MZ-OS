@@ -49,7 +49,7 @@ static int header_kind(uint32_t address, bool past) {
 static bool upsilon;
 
 #if STI_USERLAND
-/* STI2D-OS userland: the shell is part of the userland itself, so its header
+/* MZ-OS userland: the shell is part of the userland itself, so its header
  * is the running userland's own (given by the host, apps/sti2d/host.cpp). */
 const void *sti_host_userland_header(void);
 const np_userland_t *np_userland(void) { return (const np_userland_t *)sti_host_userland_header(); }

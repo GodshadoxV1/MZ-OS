@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""STI2D-OS V2 on the real ARM build: scenarios run in the project's Cortex-M7 emulator
+"""MZ-OS on the real ARM build: scenarios run in the project's Cortex-M7 emulator
 (firmware/sti2d-play-source-v1/tools/emu.py, Unicorn), against build/sti2dos/<model>/STI2D-OS.nwa.
 
 Each scenario is a list of key presses (one every 180 ms) and screenshot times; the emulator's
@@ -87,7 +87,7 @@ def storage_records(path):
 
 
 for model in ("n0120", "n0110", "n0115"):
-    print(f"[{model}] boot to the STI2D-OS home, double pi to Classic")
+    print(f"[{model}] boot to the MZ-OS home, double pi to Classic")
     log, out = run(f"{model}_boot", model, "wait600 pi pi", shots=(1100, -1))
     check("exited=False" in log and "sti2dos.py" in log, f"{model}: runs, writes sti2dos.py ({log.strip().splitlines()[0] if log.strip() else 'no output'})")
 
@@ -97,7 +97,7 @@ check("exited=False" in log, "n0110 on Upsilon runs")
 
 print("[n0120] games list, start Chrome Dino (screenshot in game), Home leaves the app")
 log, out = run("n0120_game", "n0120", "ok wait300 down down ok wait800 ok wait1500 home", extra_ms=600, shots=(3600,))
-check("exited=True" in log, "a game starts from the list, Home inside it leaves STI2D-OS (exited=True)")
+check("exited=True" in log, "a game starts from the list, Home inside it leaves MZ-OS (exited=True)")
 
 print("[n0120] Control Center: accent, then Classic through the Interface row")
 st = OUT / "n0120_storage.bin"

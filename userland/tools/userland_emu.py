@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Boot the real STI2D-OS userland (userland.allow3rdparty.B.elf) in the Unicorn
+"""Boot the real MZ-OS userland (userland.allow3rdparty.B.elf) in the Unicorn
 Cortex-M emulator, with the NumWorks kernel's system calls (SVC) serviced here.
 
 This is not the calculator: the kernel, the screen controller and the
 keyboard matrix are modelled at the level of the system calls the userland
 makes. It runs the userland's own code end to end (crt0, Ion::Init, Escher,
-AppsContainer, the STI2D-OS shell, Epsilon's apps) and records the screen, so
+AppsContainer, the MZ-OS shell, Epsilon's apps) and records the screen, so
 start-up, the home screen, the keys and the app transitions can be checked
 before flashing a real calculator.
 

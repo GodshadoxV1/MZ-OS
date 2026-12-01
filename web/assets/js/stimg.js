@@ -1,8 +1,8 @@
-/* STI2D-OS V2 — éléments originaux : Copyright © 2026 Yamii (cjnw) et Derim (irationnel).
+/* MZ-OS — éléments originaux : Copyright © 2026 Yamii (cjnw) et Derim (irationnel).
  * Tous droits réservés. Voir /LICENSE et web/LEGAL.html. Les composants tiers gardent
  * leurs licences propres. Contact : https://discord.gg/sti2d
  */
-/* STI2D-OS portal — pictures for the calculator ("stimg").
+/* MZ-OS portal — pictures for the calculator ("stimg").
  *
  * The calculator cannot open PNG, JPEG or GIF files, and its file system holds about 42 KB in
  * all. So a picture is turned into a small palette image the firmware reads

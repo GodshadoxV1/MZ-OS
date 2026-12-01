@@ -1,4 +1,4 @@
-# STI2D-OS V2 — every build and test from one place (see BUILD.md).
+# MZ-OS — every build and test from one place (see BUILD.md).
 #
 #   make n0110        firmware app for the N0110            -> release/n0110/STI2D-OS.nwa
 #   make n0115        firmware app for the N0115            -> release/n0115/STI2D-OS.nwa
@@ -61,7 +61,7 @@ portal:
 web-kit:
 	$(PY) userland/tools/make_web_kit.py n0120
 
-# MZ Play's pack kit, from the STI2D-OS V2 installer (STI2D_OS_V2=path/to/Installer-STI2D-OS-V2.html)
+# MZ Play's pack kit, from the MZ-OS installer (STI2D_OS_V2=path/to/Installer-STI2D-OS-V2.html)
 play-kit:
 	$(PY) userland/tools/make_play_kit.py $(STI2D_OS_V2)
 

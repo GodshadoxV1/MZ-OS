@@ -1,6 +1,6 @@
-/* STI2D-OS userland — the host of the STI2D-OS shell.
+/* MZ-OS userland — the host of the MZ-OS shell.
  *
- * The STI2D-OS shell (the STI2D-Play launcher and the STI2D-OS V2 layer, in C:
+ * The MZ-OS shell (the STI2D-Play launcher and the MZ-OS layer, in C:
  * firmware/sti2d-play-source-v1/launcher and firmware/v2) is compiled into
  * this Epsilon userland with STI_USERLAND=1. It replaces Epsilon's home screen:
  * every time Epsilon would show its grid of apps, AppsContainer calls

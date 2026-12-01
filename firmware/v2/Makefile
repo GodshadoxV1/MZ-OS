@@ -1,4 +1,4 @@
-# STI2D-OS V2 layer.
+# MZ-OS layer.
 #
 # The V2 modules are not a separate library any more: they are compiled into
 # the STI2D-Play launcher by ../sti2d-play-source-v1/Makefile (LAUNCHER_SRC,
@@ -40,7 +40,7 @@ test: $(B)/test_v2
 	./$(B)/test_v2 $(B)/host-shots
 	@$(PY) test/host/ppm2png.py $(B)/host-shots 2>/dev/null || echo "(Pillow absent: screenshots stay in PPM)"
 
-# the shell as the STI2D-OS userland runs it (STI_USERLAND=1, see userland/)
+# the shell as the MZ-OS userland runs it (STI_USERLAND=1, see userland/)
 UL_LAUNCHER = $(filter-out $(LAUNCHER)/main.c,$(HOST_LAUNCHER)) $(LAUNCHER)/main.c
 $(B)/test_userland: $(V2_SRC) $(wildcard src/*.inc) $(HOST_LAUNCHER) test/host/mock.c test/host/test_userland.c test/host/mock.h include/*.h
 	@mkdir -p $(B)

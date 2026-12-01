@@ -1,4 +1,4 @@
-/* Host harness for STI2D-OS V2 (see mock.c). */
+/* Host harness for MZ-OS (see mock.c). */
 #ifndef MOCK_H
 #define MOCK_H
 #include <stdbool.h>

@@ -1,4 +1,4 @@
-/* STI2D-OS userland: the few C library functions the shell uses that Epsilon's
+/* MZ-OS userland: the few C library functions the shell uses that Epsilon's
  * own C library (liba) does not have. Force-included in the userland build
  * only (apps/sti2d/Makefile); the .nwa build uses newlib's. */
 #ifndef STI_LIBC_COMPAT_H

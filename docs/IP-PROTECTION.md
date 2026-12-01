@@ -1,7 +1,7 @@
 # Protection de la propriété intellectuelle et du portail
 
 ## Licence
-Les contributions originales identifiables de STI2D-OS V2 sont couvertes par la licence propriétaire `../LICENSE`. Les jeux, Epsilon/NumWorks et autres composants tiers ne sont pas revendiqués : leurs licences et crédits continuent de s'appliquer.
+Les contributions originales identifiables de MZ-OS sont couvertes par la licence propriétaire `../LICENSE`. Les jeux, Epsilon/NumWorks et autres composants tiers ne sont pas revendiqués : leurs licences et crédits continuent de s'appliquer.
 
 ## Ce que le serveur local protège
 `scripts/serve.py` n'expose plus l'arborescence complète du dépôt. Il ne sert que le portail `web/`, les téléchargements `.nwa` autorisés, les fichiers `.dfu` prévus pour l'installation et la page d'installation. Les dossiers `firmware/`, `userland/epsilon-src/`, `messaging/`, `docs/`, `tests/`, les scripts de construction et les fichiers de configuration ne sont pas accessibles via ce serveur. Des en-têtes HTTP de sécurité sont ajoutés et l'indexation des dossiers n'est pas proposée.

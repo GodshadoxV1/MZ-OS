@@ -73,7 +73,7 @@ bool Controller::handleEvent(Ion::Events::Event event) {
     return true;
   }
   if (event == Ion::Events::Home || event == Ion::Events::Back) {
-    /* STI2D-OS: this grid was opened from the STI2D-OS shell; Home and Back
+    /* MZ-OS: this grid was opened from the MZ-OS shell; Home and Back
      * go back to it (AppsContainer::switchToBuiltinApp runs the shell). */
     if (Sti2d::Available()) {
       AppsContainer::sharedAppsContainer()->switchToBuiltinApp(

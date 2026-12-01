@@ -1,4 +1,4 @@
-# STI2D-OS V2 — couche firmware
+# MZ-OS — couche firmware
 
 Compilée **dans** le launcher STI2D-Play (pas en bibliothèque isolée) par `../sti2d-play-source-v1/Makefile`.
 
@@ -9,7 +9,7 @@ Compilée **dans** le launcher STI2D-Play (pas en bibliothèque isolée) par `..
 | `src/config.c` | préférences `sti2dos.py`, interface active, date et heure |
 | `src/pin.c`, `src/crypto.c` | PIN (PBKDF2-HMAC-SHA256, récupération, attente croissante) ; SHA-256, HMAC, PBKDF2 |
 | `src/gfx_adapt.c` | adaptation au moteur graphique du launcher, clavier, éditeur alphanumérique, fond d'écran |
-| `src/home_os.c` | accueil STI2D-OS en nid d'abeilles |
+| `src/home_os.c` | accueil MZ-OS en nid d'abeilles |
 | `src/input_pi.c` | détecteur du double π (accueils seulement) |
 | `src/control_center.c` | Centre de contrôle et informations système |
 | `src/pin_screen.c` | écran de verrouillage, création/modification/désactivation, récupération |

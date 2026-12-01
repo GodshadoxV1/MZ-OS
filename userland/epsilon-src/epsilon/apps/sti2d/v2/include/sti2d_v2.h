@@ -1,4 +1,4 @@
-/* STI2D-OS V2 — public API of the V2 layer.
+/* MZ-OS — public API of the V2 layer.
  *
  * The V2 layer runs inside the STI2D-Play launcher (an Epsilon userland app,
  * .nwa). It draws with the launcher's strip renderer (launcher/src/gfx.h) and
@@ -46,7 +46,7 @@ const char *sti_v2_target_name(void);
  * project (3DS, PS5, iOS, Windows, Xbox) are visual skins of the web portal
  * only, not calculator firmwares. */
 typedef enum {
-  STI_ENV_OS = 0,      /* STI2D-OS: honeycomb home + V2 apps */
+  STI_ENV_OS = 0,      /* MZ-OS: honeycomb home + V2 apps */
   STI_ENV_CLASSIC = 1, /* STI2D Classic: the V1 carousel */
   STI_ENV_COUNT
 } sti_env_t;

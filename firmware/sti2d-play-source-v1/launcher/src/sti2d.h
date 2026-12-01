@@ -20,16 +20,16 @@ void sti_reinit_ram(void);
 
 /* Ce que l'accueil demande a main() */
 enum { STI_QUIT = -2, STI_EXTERNAL = -3, STI_GRID = -4 };
-/* STI2D-OS userland: an Epsilon app to open, STI_BUILTIN_BASE - index */
+/* MZ-OS userland: an Epsilon app to open, STI_BUILTIN_BASE - index */
 #define STI_BUILTIN_BASE (-100)
 extern void (*sti_external)(void);   /* l'app a lancer quand sti_home() rend STI_EXTERNAL */
 
 void sti_load(void);                  /* reglages et favoris (sti2dplay.py) */
 /* un jeu de np_games a lancer, STI_QUIT ou STI_EXTERNAL. Ouvre l'accueil de
- * l'interface choisie : STI2D-OS (nid d'abeilles, V2) ou STI2D Classic. */
+ * l'interface choisie : MZ-OS (nid d'abeilles, V2) ou STI2D Classic. */
 int sti_home(bool returning);
 
-/* ---- partage avec la couche STI2D-OS V2 (firmware/v2) : un seul theme */
+/* ---- partage avec la couche MZ-OS (firmware/v2) : un seul theme */
 typedef struct {
   color_t bg, panel, line, text, dim, acc, acc2, dark;
   uint32_t bg888, top888, bottom888, acc888;
@@ -43,7 +43,7 @@ void sti_theme_set(int theme);        /* enregistre */
 const char *sti_theme_name(int theme);
 bool sti_light_get(void);
 void sti_light_set(bool light);       /* enregistre */
-/* les ecrans de STI2D-Play, ouverts aussi depuis l'accueil STI2D-OS :
+/* les ecrans de STI2D-Play, ouverts aussi depuis l'accueil MZ-OS :
  * un jeu, -1 (retour), STI_QUIT ou STI_EXTERNAL */
 int sti_run_list(bool apps, bool favs);
 /* the apps installed, and the games read in MZ Play, the pack app (-1: no pack installed) */

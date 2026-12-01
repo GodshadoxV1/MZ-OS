@@ -1,6 +1,6 @@
-/* STI2D-Play + STI2D-OS V2 layer
+/* STI2D-Play + MZ-OS layer
  * The V1 launcher with the V2 layer (firmware/v2): preferences, PIN gate, and
- * sti_home() opening the chosen interface (STI2D-OS or STI2D Classic).
+ * sti_home() opening the chosen interface (MZ-OS or STI2D Classic).
  */
 #include <eadk.h>
 #include "np.h"
@@ -32,7 +32,7 @@ static bool home_pressed;
 
 #if STI_USERLAND
 /* ------------------------------------------------------------------------
- * STI2D-OS userland: no main(). The Epsilon userland calls sti_ul_run() every
+ * MZ-OS userland: no main(). The Epsilon userland calls sti_ul_run() every
  * time its home screen is shown (apps/sti2d/host.cpp), with the external apps
  * RAM as arena. The shell returns what the user opened: an Epsilon app, an
  * installed app, or the Epsilon grid. */
@@ -85,7 +85,7 @@ int main(void) {
     np_progress_restore();
     np_progress_backup();
 
-    /* STI2D-OS V2: preferences, then the theme (shared with STI2D Classic), then the PIN gate.
+    /* MZ-OS: preferences, then the theme (shared with STI2D Classic), then the PIN gate.
      * The gate draws with the launcher's renderer, so the buffers are set up first. */
     sti_v2_load();
     sti_load();
