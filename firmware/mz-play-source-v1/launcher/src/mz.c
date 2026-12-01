@@ -48,7 +48,7 @@ static struct {
 
 #if STI_USERLAND
 /* MZ userland: the games are apps installed in the slot's app area, so
- * the favourites are app names (kept as FNV-1a checksums in mzplay.py). */
+ * the favourites are app names (kept as FNV-1a checksums in mzosplay.py). */
 #define APP_FAV_MAX 24
 static uint32_t app_fav[APP_FAV_MAX];
 static int app_fav_n;
@@ -288,10 +288,10 @@ static char key_letter(uint64_t p) {
 /* ------------------------------------------------------------------ sauvegarde */
 /* Un script Python : seuls ceux-ci survivent quand on installe des apps. */
 #if STI_PACK
-/* MZ Play, the pack app: its own file (MZ keeps its settings in mzplay.py) */
+/* MZ Play, the pack app: its own file (MZ keeps its settings in mzosplay.py) */
 #define SAVE_NAME "mzplay.py"
 #else
-#define SAVE_NAME "mzplay.py"
+#define SAVE_NAME "mzosplay.py"
 #endif
 #if STI_PACK
 /* G="id": the game MZ asked to start (its terminal, its Jeux and Favoris tabs); read once */

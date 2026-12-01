@@ -24,7 +24,7 @@ enum { STI_QUIT = -2, STI_EXTERNAL = -3, STI_GRID = -4 };
 #define STI_BUILTIN_BASE (-100)
 extern void (*sti_external)(void);   /* l'app a lancer quand sti_home() rend STI_EXTERNAL */
 
-void sti_load(void);                  /* reglages et favoris (mzplay.py) */
+void sti_load(void);                  /* reglages et favoris (mzosplay.py) */
 /* un jeu de np_games a lancer, STI_QUIT ou STI_EXTERNAL. Ouvre l'accueil de
  * l'interface choisie : MZ-OS (nid d'abeilles, V2) ou MZ Classic. */
 int sti_home(bool returning);

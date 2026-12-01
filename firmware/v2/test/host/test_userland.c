@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_snake);
   {
     uint32_t n = 0;
-    const uint8_t *d = np_file_read("mzplay.py", &n);
+    const uint8_t *d = np_file_read("mzosplay.py", &n);
     CHECK(d && memmem(d, n, "A=\"", 3));
   }
   sti_load(); /* the favourite comes back from the file */

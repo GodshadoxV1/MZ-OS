@@ -90,7 +90,7 @@ static bool load_doc(int index) {
       title_seen = true;
       continue;
     }
-    if (n >= 14 && !memcmp(raw + start, "# MZ-DOC-V1", 14)) {
+    if (n >= 11 && !memcmp(raw + start, "# MZ-DOC-V1", 11)) {
       body = true;
       continue;
     }
