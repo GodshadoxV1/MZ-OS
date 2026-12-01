@@ -14,7 +14,7 @@ Dans l’installateur, **Fond à installer** propose **Mains MZ** (par défaut :
 
 1. Ouvre `Accueil-MZ.png` pour voir l’accueil testé sur ordinateur.
 2. Sur Windows, extrais le ZIP **en entier**, puis double-clique sur **Ouvrir le site MZ.bat**. Dans l’onglet qui s’ouvre (Chrome ou Edge), choisis **Installation → N0120 → Ouvrir l’installateur MZ**. Sur macOS et Linux, lance **start-server.sh** puis ouvre `http://127.0.0.1:8000/web/installer.html`.
-3. Vérifie **N0120** au dos de la calculatrice et **26.3.0** dans **Paramètres → À propos**. Sauvegarde tes scripts et données avant tout transfert.
+3. Vérifie **N0120** au dos de la calculatrice et une version **Epsilon gérée** (26.3.0, 26.4.0 ou 26.4.1) dans **Paramètres → À propos**. Sauvegarde tes scripts et données avant tout transfert.
 4. Branche la calculatrice : elle doit afficher « La calculatrice est connectée ». Si elle est sur l’accueil MZ, appuie d’abord sur **Reset** au dos. Ferme my.numworks.com et les autres pages connectées à la calculatrice.
 5. Clique sur **Connecter la calculatrice** et choisis-la dans la fenêtre du navigateur.
 6. Coche tes jeux, dans un onglet ou les deux (ils s’installent ensemble) :
@@ -39,6 +39,12 @@ Touches : ▲ ▼ choisissent un jeu, ◀ ▶ changent de page, **OK** le lance,
 ## LED (NUMLED)
 
 Sur l’accueil MZ, la tuile **LED** ouvre l’app de [NUMLED](https://github.com/derim00/numled) par derim00 : des effets pour la LED RGB de la calculatrice (menu lumineux, couleur fixe, arc-en-ciel, respiration, gyrophare, feu, disco, Morse, éteinte ; **+** et **−** pour la luminosité) et deux jeux, **Simon** et **Réflexes**. L’effet choisi continue dans toutes les apps et sur l’accueil MZ. NUMLED est sous licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (usage non commercial, même licence pour ses modifications) : voir `userland/epsilon-src/epsilon/apps/led/LICENSE-NUMLED`.
+
+## Versions d’Epsilon gérées (26.3.0, 26.4.0, 26.4.1)
+
+MZ s’installe sur une N0120 en **Epsilon 26.3.0, 26.4.0 ou 26.4.1**. Le noyau officiel ne démarre un userland que si la version qu’il annonce est la sienne (`userland_header.cpp`, `m_expectedSoftwareVersion`). Or l’interface entre le noyau et le userland (le trampoline, les appels système, le découpage de la flash) est fixée par le bootloader, pas par le numéro de version : le code de MZ est le **même binaire** pour tout 26.x. Seuls ces 8 octets changent.
+
+L’installateur lit la version officielle de la calculatrice et **inscrit** cette version dans l’en-tête de MZ avant de l’écrire (`web/assets/js/installer.js` `stampVersion`, `userland/installer/wallpaper.py` `stamp_version`). Le résultat est, octet pour octet, celui qu’on obtiendrait en recompilant avec `APP_VERSION=<la version>` (vérifié par un test). Pour gérer une version de plus, il suffit de l’ajouter à la liste `versions` (générée dans `kit.json`) et à `SUPPORTED_VERSIONS` ; aucune recompilation n’est nécessaire tant que NumWorks ne change pas cette interface noyau/userland. **Non testé sur une 26.4.0/26.4.1 physique** : la compatibilité repose sur la stabilité de cette interface entre 26.3 et 26.4.
 
 ## Simulateur (pour les tests)
 

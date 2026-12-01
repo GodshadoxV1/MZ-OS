@@ -270,7 +270,8 @@ function renderCap() {
 }
 
 function updateButton() {
-  const versionOK = !calc?.manualVersionAllowed || $("epsilon-version").value.trim() === calc.firmwareVersion;
+  const supported = calc?.supportedVersions || (calc?.firmwareVersion ? [calc.firmwareVersion] : []);
+  const versionOK = !calc?.manualVersionAllowed || supported.includes($("epsilon-version").value.trim());
   const bytes = used();
   const compatible = versionOK && (capacity == null || bytes <= capacity)
     && (!calc?.manualVersionAllowed || calc.manualAppsAllowed || bytes === 0);
@@ -342,10 +343,11 @@ $("wall-file").addEventListener("change", async (event) => {
 function displayVersion() {
   const typed = $("epsilon-version").value.trim();
   const valid = /^\d+\.\d+\.\d+$/.test(typed);
+  const supported = calc?.supportedVersions || (calc?.firmwareVersion ? [calc.firmwareVersion] : []);
   $("version-hint").textContent = !typed || !calc?.manualVersionAllowed ? ""
     : !valid ? "Saisis les trois nombres séparés par des points."
-    : typed !== calc.firmwareVersion ? "Cette version ne correspond pas au firmware MZ disponible."
-    : "La version saisie correspond au firmware MZ.";
+    : !supported.includes(typed) ? "MZ gère Epsilon " + supported.join(", ") + " : une autre version serait refusée."
+    : "Version gérée : MZ s’installera.";
   $("i-official").textContent = calc?.officialVersion ? "Epsilon " + calc.officialVersion + " · USB"
     : calc?.manualVersionAllowed && valid ? "Epsilon " + typed + " · saisie"
     : calc?.manualVersionAllowed ? "À relever sur la NumWorks" : "Lecture USB indisponible";
@@ -397,18 +399,19 @@ function renderCalc(c) {
   info.classList.remove("hidden");
   $("i-model").textContent = c.model.toUpperCase();
   displayVersion();
-  $("i-ours").textContent = c.firmwareVersion ? "Epsilon " + c.firmwareVersion : "non compilé";
+  const supportedV = c?.supportedVersions || (c?.firmwareVersion ? [c.firmwareVersion] : []);
+  $("i-ours").textContent = supportedV.length ? "Epsilon " + supportedV.join(", ") : "non compilé";
   $("i-slot").textContent = c.inactiveSlot || "?";
   c.blocking = false;
   if (!c.firmwareVersion) {
     c.blocking = true;
     note.className = "note bad";
     note.textContent = `MZ n'est pas compilé pour ${c.model.toUpperCase()} slot ${c.inactiveSlot}. Lance : userland/build.sh ${c.model}`;
-  } else if (c.officialVersion && c.officialVersion !== c.firmwareVersion) {
+  } else if (c.officialVersion && !supportedV.includes(c.officialVersion)) {
     c.blocking = true;
     dot.className = "dot err";
     note.className = "note bad";
-    note.textContent = `Versions différentes : le noyau officiel ${c.officialVersion} refuserait un userland ${c.firmwareVersion}. Recompile : APP_VERSION=${c.officialVersion} userland/build.sh ${c.model}`;
+    note.textContent = `La calculatrice a Epsilon ${c.officialVersion} ; MZ gère ${supportedV.join(", ")} : le noyau officiel refuserait les autres. Recompile : APP_VERSION=${c.officialVersion} userland/build.sh ${c.model}`;
   } else if (manual) {
     note.textContent = "Relève la version dans Paramètres → À propos sur la NumWorks, puis rebranche-la et saisis la version ici. Sauvegarde tes données avant l’installation.";
   } else if (!c.officialVersion) {

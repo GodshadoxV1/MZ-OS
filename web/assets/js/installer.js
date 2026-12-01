@@ -413,10 +413,27 @@
     $("bar").classList.toggle("over", !!cap && u > cap);
     updateButton();
   }
+  /* The Epsilon versions MZ can be installed on (kit.json). MZ's code is the same for every
+     26.x; only the version MZ declares to the kernel changes (stampVersion). */
+  function supportedVersions() { return (kit && kit.versions) || (kit ? [kit.slots.A.version] : []); }
+  /* the official version MZ must match: the one read from the calculator, or the one typed */
+  function targetVersion() {
+    if (!calc) return "";
+    return calc.official || $("epsilon-version").value.trim();
+  }
   function versionOK() {
     if (!calc || !kit) return false;
-    var ours = kit.slots[calc.slot].version;
-    return calc.official ? calc.official === ours : $("epsilon-version").value.trim() === ours;
+    return supportedVersions().indexOf(targetVersion()) >= 0;
+  }
+  /* MZ's userland declares the official version it expects (userland_header.cpp,
+     m_expectedSoftwareVersion): the kernel only boots a userland whose version equals its
+     own. The compiled code is the same for every 26.x; only these 8 bytes change (offset 4,
+     right after the header magic 0xDEC0EDFE). Stamp them with the calculator's version. */
+  function stampVersion(userland, version) {
+    if (userland[0] !== 0xFE || userland[1] !== 0xED || userland[2] !== 0xC0 || userland[3] !== 0xDE)
+      throw new Error("En-tête du userland MZ introuvable : impossible d’ajuster la version.");
+    if (!/^\d+\.\d+\.\d+$/.test(version) || version.length > 7) throw new Error("Version invalide : " + version);
+    for (var i = 0; i < 8; i++) userland[4 + i] = i < version.length ? version.charCodeAt(i) : 0;
   }
   function updateButton() {
     var cap = capacity();
@@ -427,23 +444,23 @@
   /* ------------------------------------------------------------ calculator */
   function setNote(text, cls) { $("calc-note").className = "note" + (cls ? " " + cls : ""); $("calc-note").textContent = text; }
   function showCalc() {
-    var ours = kit.slots[calc.slot].version;
     $("dot").className = "dot on";
     $("calc-title").textContent = "Calculatrice connectée";
     $("calc-info").classList.remove("hidden");
     $("i-model").textContent = MODEL.toUpperCase();
     $("i-official").textContent = calc.official ? "Epsilon " + calc.official : "À relever sur la NumWorks";
-    $("i-ours").textContent = "Epsilon " + ours;
+    $("i-ours").textContent = "Epsilon " + supportedVersions().join(", ");
     $("i-slot").textContent = calc.slot;
     $("connect").textContent = "Reconnecter";
     $("confirm-version").classList.toggle("hidden", !!calc.official);
-    if (calc.official && calc.official !== ours) {
+    var supported = supportedVersions();
+    if (calc.official && supported.indexOf(calc.official) < 0) {
       $("dot").className = "dot err";
-      setNote("La calculatrice a Epsilon " + calc.official + " ; ce MZ est fait pour " + ours + " : le logiciel officiel le refuserait. Mets la calculatrice en " + ours + " ou recompile MZ (APP_VERSION=" + calc.official + ").", "bad");
+      setNote("La calculatrice a Epsilon " + calc.official + " ; ce MZ gère " + supported.join(", ") + " : le logiciel officiel refuserait les autres. Mets la calculatrice sur une version gérée ou recompile MZ (APP_VERSION=" + calc.official + ").", "bad");
     } else if (!calc.official) {
-      setNote("La version n’a pas pu être lue par USB : recopie celle de Paramètres → À propos.");
+      setNote("La version n’a pas pu être lue par USB : recopie celle de Paramètres → À propos (gérées : " + supported.join(", ") + ").");
     } else {
-      setNote("Prête. Le slot " + calc.slot + " sera remplacé par MZ ; l’autre slot (logiciel officiel) ne change pas.");
+      setNote("Prête (Epsilon " + calc.official + "). Le slot " + calc.slot + " sera remplacé par MZ ; l’autre slot (logiciel officiel) ne change pas.");
     }
     renderApps();
     renderCap();
@@ -524,6 +541,7 @@
       var elements = parseDfu(await fetchBytes(target.dfu));
       var userland = elements.filter(function (e) { return e.address === target.userland; })[0];
       if (!userland) throw new Error("Fichier MZ du slot " + slot + " invalide.");
+      stampVersion(userland.data, targetVersion()); /* MZ declares the calculator's own version */
       var wallMode = $("wall-mode").value;
       customize(userland.data, wallMode === "import" ? wallpaperResource : null, WALL_MODES[wallMode === "import" ? "image" : wallMode]);
 
@@ -659,13 +677,13 @@
     });
   });
   $("epsilon-version").addEventListener("input", function () {
-    var typed = $("epsilon-version").value.trim(), ours = kit.slots[calc ? calc.slot : "A"].version;
+    var typed = $("epsilon-version").value.trim(), supported = supportedVersions();
     $("version-hint").textContent = !typed ? "" : !/^\d+\.\d+\.\d+$/.test(typed) ? "Saisis les trois nombres séparés par des points."
-      : typed !== ours ? "Ce MZ est fait pour Epsilon " + ours + " : le logiciel officiel refuserait une autre version." : "La version correspond.";
+      : supported.indexOf(typed) < 0 ? "MZ gère Epsilon " + supported.join(", ") + " : le logiciel officiel refuserait une autre version." : "Version gérée : MZ s’installera.";
     updateButton();
   });
   $("connect").addEventListener("click", onConnect);
-  window.MZInstaller = { runTool: runTool, decodeStimg: decodeStimg, customize: customize, parseDfu: parseDfu };
+  window.MZInstaller = { runTool: runTool, decodeStimg: decodeStimg, customize: customize, parseDfu: parseDfu, stampVersion: stampVersion };
   $("install").addEventListener("click", install);
 
   /* ------------------------------------------------------------ start */

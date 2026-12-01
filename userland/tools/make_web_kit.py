@@ -76,7 +76,14 @@ def main():
             subprocess.run(["arm-none-eabi-ar", "x", libgcc, *sorted(members)], cwd=tmp, check=True)
             subprocess.run(["arm-none-eabi-ar", "rcs", str(out / "libgcc.a"),
                             *[os.path.join(tmp, m) for m in sorted(members)]], check=True)
-    kit = {"model": model, "sector": link_apps.SECTOR,
+    # The Epsilon versions MZ installs on. MZ's code is the same for every 26.x (the
+    # kernel/userland ABI is fixed by the bootloader, not the version): the installer only
+    # changes the version MZ declares in its header (userland_header.cpp,
+    # m_expectedSoftwareVersion), which the kernel checks. The DFU is built as the first one;
+    # the others differ only by those 8 bytes.
+    base = dfu_userland(firmware / f"mz.A.dfu")[2]
+    versions = [base] + [v for v in ("26.3.0", "26.4.0", "26.4.1") if v != base]
+    kit = {"model": model, "sector": link_apps.SECTOR, "versions": versions,
            "linker": link_apps.linker_template(), "libgcc": bool(members), "slots": {}}
     for slot in SLOTS:
         start, end, ram_start, ram_end = link_apps.area(str(firmware / f"mz.{slot}.elf"))
