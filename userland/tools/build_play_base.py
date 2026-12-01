@@ -4,13 +4,13 @@
 MZ Play is one app: its launcher (base.o) and the games picked in the installer, linked
 together by the browser installer (web/assets/js/mzlink.js) from the kit in
 web/installer/n0120/play. The games' objects come from the MZ-OS kit
-(make_play_kit.py); the launcher is built here from firmware/sti2d-play-source-v1/launcher
+(make_play_kit.py); the launcher is built here from firmware/mz-play-source-v1/launcher
 and firmware/v2 with STI_PACK=1:
 
   - it opens on its games as a white terminal (launcher/src/hacker.c): each game is a file,
     OK starts the chosen one, Back or Home leave the app, Toolbox shows the cards (Matrices IA, Jeux, Favoris, Parametres);
   - it starts at once the game MZ asks for (G="id" in mzplay.py: MZ's terminal, Jeux and Favoris);
-  - its settings and favourites are in mzplay.py, apart from MZ's sti2dplay.py;
+  - its settings and favourites are in mzplay.py, apart from MZ's mzplay.py;
   - Parametres keeps NumPlay's notice (its games are NumPlay's, GPLv3).
 
 base.o keeps every C library, libm and libgcc function a game of the kit calls (as the
@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "firmware" / "sti2d-play-source-v1"
+SRC = ROOT / "firmware" / "mz-play-source-v1"
 V2 = ROOT / "firmware" / "v2"
 KIT = ROOT / "web" / "installer" / "n0120" / "play"
 EADK = ROOT / "userland" / "epsilon-src" / "epsilon" / "eadk" / "include" / "eadk"

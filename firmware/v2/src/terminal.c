@@ -89,7 +89,7 @@ static int exec(const char *cmd, sti_term_print_t print, void *ctx) {
     print("Alpha : lettres/chiffres. 0 = espace.", ctx);
   } else if (starts(cmd, "version")) {
     char *o = v2_put(line, "MZ ");
-    o = v2_put(o, STI2D_V2_VERSION_STRING);
+    o = v2_put(o, MZ_V2_VERSION_STRING);
     o = v2_put(o, " - build ");
     v2_put(o, sti_v2_target_name());
     print(line, ctx);
@@ -211,7 +211,7 @@ int sti_v2_terminal(void) {
   T.scroll = 0;
   T.hpos = T.nhist;
   v2_edit_init(&T.ed, 36, true);
-  out_line("MZ " STI2D_V2_VERSION_STRING " - terminal de diagnostic", 0);
+  out_line("MZ " MZ_V2_VERSION_STRING " - terminal de diagnostic", 0);
   out_line("Tape help puis OK.", 0);
   v2_keys_t k;
   v2_keys_init(&k);

@@ -192,7 +192,7 @@ h1 {font-size:34px;line-height:1.15}
 <script>
 "use strict";
 const SECTOR = 65536;
-const covers = new Map([...window.STI2D_GAMES, ...window.STI2D_AI].map(app => [app.filename, "/web/" + app.cover]));
+const covers = new Map([...window.MZ_GAMES, ...window.MZ_AI].map(app => [app.filename, "/web/" + app.cover]));
 const importedIcons = new Map();
 let wallpaperText = null, wallpaperReady = true, wallpaperGeneration = 0;
 let apps = [], capacity = null, filter = "all", busy = false, calc = null;

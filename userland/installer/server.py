@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MZ userland installer: a small local web page around sti2dos_install.py.
+"""MZ userland installer: a small local web page around mzos_install.py.
 
 Listens on 127.0.0.1 only. Shows the calculator (model, official version,
 free slot), the apps of the project's library (library/ai, library/games) and
@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-import sti2dos_install as inst
+import mzos_install as inst
 import wallpaper
 
 HERE = Path(__file__).resolve().parent
@@ -172,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
         public = (parts[0] == "web"
                   or len(parts) == 3 and parts[:2] in (["library", "games"], ["library", "ai"]) and parts[-1].endswith(".nwa")
                   or public_path in ("/tools/pdf_to_stidoc.py", "/userland/firmware/n0120/mz.A.dfu", "/userland/firmware/n0120/mz.B.dfu")
-                  or public_path in tuple("/firmware/sti2d-play-source-v1/customize/ld/" + f
+                  or public_path in tuple("/firmware/mz-play-source-v1/customize/ld/" + f
                                           for f in ("ld.js", "ld.wasm", "objcopy.js", "objcopy.wasm")))
         if safe and public:
             resource = PROJECT.joinpath(*parts).resolve()

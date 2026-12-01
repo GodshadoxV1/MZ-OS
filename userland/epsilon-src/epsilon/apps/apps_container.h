@@ -43,10 +43,10 @@ class AppsContainer : public Escher::Container, Ion::Storage::StorageDelegate {
   bool dispatchEvent(Ion::Events::Event event) override;
   void switchToBuiltinApp(Escher::App::Snapshot* snapshot) override;
   void switchToExternalApp(Ion::ExternalApps::App app);
-  /* MZ-OS: the shell that replaces the home grid (apps/sti2d/host.cpp).
+  /* MZ-OS: the shell that replaces the home grid (apps/mz/host.cpp).
    * Returns the snapshot to open once the user chose something. */
-  Escher::App::Snapshot* runSti2dShell();
-  bool sti2dDidSuspend();  // true when the PIN lock screen must show
+  Escher::App::Snapshot* runMzShell();
+  bool mzDidSuspend();  // true when the PIN lock screen must show
   void run() override;
   bool updateBatteryState();
   void refreshPreferences();

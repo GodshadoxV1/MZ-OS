@@ -1,7 +1,7 @@
 /* MZ V2 — Control Center.
  *
- * Every row acts and is saved at once (sti2dos.py for the V2 preferences,
- * sti2dplay.py for the theme shared with MZ Classic):
+ * Every row acts and is saved at once (mzos.py for the V2 preferences,
+ * mzplay.py for the theme shared with MZ Classic):
  *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran (Installation, MZ rotation, Chess, Mains MZ),
  *   Code PIN (screen), Informations systeme (screen), Parametres avances
  *   (MZ's reset / uninstall screen). */
@@ -91,7 +91,7 @@ int sti_v2_sysinfo(char lines[][44], int max) {
 #define LINE() (n < max ? (o = lines[n++]) : (o = lines[max - 1]))
   LINE();
   o = v2_put(o, "MZ ");
-  o = v2_put(o, STI2D_V2_VERSION_STRING);
+  o = v2_put(o, MZ_V2_VERSION_STRING);
   o = v2_put(o, " (build ");
   o = v2_put(o, sti_v2_target_name());
   v2_put(o, ")");

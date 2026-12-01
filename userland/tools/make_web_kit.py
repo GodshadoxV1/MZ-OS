@@ -3,7 +3,7 @@
 
 The browser installer writes MZ over WebUSB, without Python, libusb or dfu-util
 on the computer, and links the chosen .nwa apps in the browser with GNU ld built
-as WebAssembly (firmware/sti2d-play-source-v1/customize/ld). It needs, per model:
+as WebAssembly (firmware/mz-play-source-v1/customize/ld). It needs, per model:
 
   web/installer/<model>/kit.json  the apps area of each slot (from mz.<slot>.elf),
                                   the userland address and version of each DFU

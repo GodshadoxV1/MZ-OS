@@ -1,6 +1,6 @@
 import importlib.util, pathlib, unittest
-p=pathlib.Path(__file__).parents[1]/'companion'/'sti2d_messages.py'
-spec=importlib.util.spec_from_file_location('sti2d_messages',p); mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+p=pathlib.Path(__file__).parents[1]/'companion'/'mz_messages.py'
+spec=importlib.util.spec_from_file_location('mz_messages',p); mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 class ProtocolTests(unittest.TestCase):
     def test_round_trip_frame(self):
         frame=mod.serial_packet({'v':1,'type':'send','id':'abc123456','to':'alice','text':'Salut'})

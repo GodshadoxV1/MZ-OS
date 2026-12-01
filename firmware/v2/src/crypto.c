@@ -3,7 +3,7 @@
  * code: only salted, iterated hashes are stored, never the codes.
  * Checked against the published test vectors (firmware/v2/test). */
 #include <string.h>
-#include "sti2d_v2.h"
+#include "mz_v2.h"
 
 typedef struct {
   uint32_t h[8];

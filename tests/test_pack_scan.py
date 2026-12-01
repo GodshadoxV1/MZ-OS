@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / "web" / "installer" / "n0120" / "play"
-SRC = ROOT / "firmware" / "sti2d-play-source-v1" / "launcher" / "src"
+SRC = ROOT / "firmware" / "mz-play-source-v1" / "launcher" / "src"
 sys.path.insert(0, str(ROOT / "userland" / "tools"))
 GAMES = ["tetris", "snake", "g2048", "pacman", "chess", "balatro", "matrices"]
 

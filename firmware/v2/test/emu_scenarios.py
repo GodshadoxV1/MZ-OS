@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """MZ-OS on the real ARM build: scenarios run in the project's Cortex-M7 emulator
-(firmware/sti2d-play-source-v1/tools/emu.py, Unicorn), against build/sti2dos/<model>/STI2D-OS.nwa.
+(firmware/mz-play-source-v1/tools/emu.py, Unicorn), against build/mzos/<model>/MZ-OS.nwa.
 
 Each scenario is a list of key presses (one every 180 ms) and screenshot times; the emulator's
 record listing and storage file are then checked. Needs: unicorn, pyelftools, Pillow, nwlink.
@@ -49,7 +49,7 @@ def run(name, model, seq, extra_ms=800, shots=(), system="epsilon", storage=None
     ks, end = keys(seq)
     out = OUT / name
     out.mkdir(exist_ok=True)
-    cmd = [sys.executable, str(SRC / "tools/emu.py"), str(SRC / f"build/sti2dos/{model}/STI2D-OS.nwa"), "--nwlink", NWLINK,
+    cmd = [sys.executable, str(SRC / "tools/emu.py"), str(SRC / f"build/mzos/{model}/MZ-OS.nwa"), "--nwlink", NWLINK,
            "--model", "n0110" if model != "n0120" else "n0120", "--system", system, "--ms", str(end + extra_ms),
            "--out", str(out), "--records"]
     if ks:
@@ -89,7 +89,7 @@ def storage_records(path):
 for model in ("n0120", "n0110", "n0115"):
     print(f"[{model}] boot to the MZ-OS home, double pi to Classic")
     log, out = run(f"{model}_boot", model, "wait600 pi pi", shots=(1100, -1))
-    check("exited=False" in log and "sti2dos.py" in log, f"{model}: runs, writes sti2dos.py ({log.strip().splitlines()[0] if log.strip() else 'no output'})")
+    check("exited=False" in log and "mzos.py" in log, f"{model}: runs, writes mzos.py ({log.strip().splitlines()[0] if log.strip() else 'no output'})")
 
 print("[n0110] Upsilon: boot")
 log, out = run("n0110_upsilon_boot", "n0110", "", system="upsilon", shots=(1500,))
@@ -105,14 +105,14 @@ if st.exists():
     st.unlink()
 log, out = run("n0120_cc", "n0120", "down down ok wait300 down down down right right wait200", shots=(-1,), storage=st)
 recs = storage_records(st) if st.exists() else {}
-check(b"A=2" in recs.get("sti2dos.py", b""), "accent saved in sti2dos.py (A=2)")
+check(b"A=2" in recs.get("mzos.py", b""), "accent saved in mzos.py (A=2)")
 
 print("[n0120] create a PIN, then a new start shows the lock and the PIN opens the home")
 seq = "down down ok wait300 " + "down " * 7 + "ok wait200 ok 1 4 7 9 ok 1 4 7 9 ok wait1200 ok wait300 back back"
 log, out = run("n0120_pin_create", "n0120", seq, extra_ms=1500, shots=(-1,), storage=st)
 recs = storage_records(st)
-pin = recs.get("sti2dos.pin", b"")
-check(len(pin) > 100 and b"1479" not in pin, f"sti2dos.pin written ({len(pin)} bytes), no clear PIN inside")
+pin = recs.get("mzos.pin", b"")
+check(len(pin) > 100 and b"1479" not in pin, f"mzos.pin written ({len(pin)} bytes), no clear PIN inside")
 log, out = run("n0120_pin_lock", "n0120", "wait400", shots=(1300,), storage=st)
 log2, out2 = run("n0120_pin_unlock", "n0120", "wait300 1 4 7 9 ok wait1500", extra_ms=1500, shots=(-1,), storage=st)
 check("exited=False" in log2, "unlocked with the right PIN (see n0120_pin_unlock screenshot)")

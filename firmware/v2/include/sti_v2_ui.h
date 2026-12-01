@@ -3,13 +3,13 @@
  * Built on the launcher's strip renderer (gfx.h / ui.h): a screen is a scene
  * function called once per 16-row strip by ui_frame(). Everything here clips
  * itself to the current strip. Colours come from the launcher's theme
- * (sti_palette()), so MZ-OS and STI2D Classic always share one theme. */
+ * (sti_palette()), so MZ-OS and MZ Classic always share one theme. */
 #ifndef STI_V2_UI_H
 #define STI_V2_UI_H
 #include <eadk.h>
-#include "sti2d_v2.h"
+#include "mz_v2.h"
 #include "ui.h"
-#include "sti2d.h"
+#include "mz.h"
 
 #define V2_HEAD_H 28
 #define V2_FOOT_Y 222
@@ -112,7 +112,7 @@ bool stimg_load(const char *name, stimg_t *img);
 bool stimg_decode(const char *s, uint32_t n, stimg_t *img, uint8_t *out, uint32_t cap);
 /* Draws the image scaled into (x, y, w, h) of the current strip, dimmed. */
 void stimg_draw(const stimg_t *img, int x, int y, int w, int h, int dim256);
-/* ---- userland build only (maths.c, launcher/src/sti2d.c) */
+/* ---- userland build only (maths.c, launcher/src/mz.c) */
 #if STI_USERLAND
 int sti_v2_maths(void);   /* STI_BUILTIN_BASE - app, STI_GRID, STI_V2_BACK or STI_V2_QUIT */
 int sti_ai_open(void);    /* the AI app (STI_EXTERNAL), the list, or -2 if none is installed */

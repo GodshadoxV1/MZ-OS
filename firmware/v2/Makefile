@@ -1,8 +1,8 @@
 # MZ-OS layer.
 #
 # The V2 modules are not a separate library any more: they are compiled into
-# the STI2D-Play launcher by ../sti2d-play-source-v1/Makefile (LAUNCHER_SRC,
-# targets sti2dos-n0110 / sti2dos-n0115 / sti2dos-n0120). This Makefile runs the
+# the MZ-Play launcher by ../mz-play-source-v1/Makefile (LAUNCHER_SRC,
+# targets mzos-n0110 / mzos-n0115 / mzos-n0120). This Makefile runs the
 # host tests and a quick ARM compile check of the modules.
 #
 #   make test        host build of the real launcher + every V2 screen, run the
@@ -11,7 +11,7 @@
 #   make arm-check   compile every V2 module with the calculator's flags
 #   make clean
 
-LAUNCHER = ../sti2d-play-source-v1/launcher/src
+LAUNCHER = ../mz-play-source-v1/launcher/src
 NWLINK ?= npx --yes -- nwlink@1.0.0
 EADK_INC ?= $(shell $(NWLINK) eadk-cflags-simulator 2>/dev/null | sed -e 's/-fPIC//')
 EADK_DEV := $(shell $(NWLINK) eadk-cflags-device 2>/dev/null)
@@ -19,7 +19,7 @@ PY ?= python3
 B = build
 
 V2_SRC = $(wildcard src/*.c)
-HOST_LAUNCHER = $(LAUNCHER)/main.c $(LAUNCHER)/sti2d.c $(LAUNCHER)/sti2d_assets.c $(LAUNCHER)/gfx.c \
+HOST_LAUNCHER = $(LAUNCHER)/main.c $(LAUNCHER)/mz.c $(LAUNCHER)/mz_assets.c $(LAUNCHER)/gfx.c \
   $(LAUNCHER)/ui.c $(LAUNCHER)/inflate.c $(LAUNCHER)/live.c $(LAUNCHER)/icons.c $(LAUNCHER)/font_data.c \
   $(LAUNCHER)/platform.c $(LAUNCHER)/sys.c $(LAUNCHER)/apps.c $(LAUNCHER)/xfont.c $(LAUNCHER)/pack.c $(LAUNCHER)/hacker.c
 HOST_CFLAGS = -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-deprecated-declarations -Wno-comment \

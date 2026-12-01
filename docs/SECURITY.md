@@ -2,11 +2,11 @@
 
 ## Configuration depuis le portail
 
-Le PIN est **exactement composé de quatre chiffres** (0000 à 9999, zéros initiaux compris). Il peut être choisi dans la page Profils du portail, qui génère un fichier de configuration à usage unique `sti2dos-pin-setup.py`.
+Le PIN est **exactement composé de quatre chiffres** (0000 à 9999, zéros initiaux compris). Il peut être choisi dans la page Profils du portail, qui génère un fichier de configuration à usage unique `mzos-pin-setup.py`.
 
 Pendant cette opération, le navigateur reçoit momentanément le PIN saisi afin de calculer son empreinte PBKDF2-HMAC-SHA256 (4 000 itérations, sel aléatoire de 16 octets). Le fichier téléchargé contient seulement les deux sels et les deux empreintes (PIN et code de récupération), jamais le PIN ni le code de récupération en clair. Le code de récupération de 12 chiffres est généré aléatoirement et affiché une seule fois. Il faut le conserver séparément.
 
-Après transfert du script sur la calculatrice, le Userland le consomme au démarrage, crée l'enregistrement binaire privé `sti2dos.pin`, puis supprime le script de configuration. Le PIN n'est pas inclus dans les profils JSON ni dans les codes de partage. Le navigateur ne le conserve pas dans `localStorage`, mais il est présent temporairement en mémoire pendant la génération : ne configure pas ton PIN sur un ordinateur partagé ou compromis.
+Après transfert du script sur la calculatrice, le Userland le consomme au démarrage, crée l'enregistrement binaire privé `mzos.pin`, puis supprime le script de configuration. Le PIN n'est pas inclus dans les profils JSON ni dans les codes de partage. Le navigateur ne le conserve pas dans `localStorage`, mais il est présent temporairement en mémoire pendant la génération : ne configure pas ton PIN sur un ordinateur partagé ou compromis.
 
 Le PIN peut également être créé depuis l'interface MZ-OS. Dans ce parcours local, le sel est généré par le générateur aléatoire de la calculatrice.
 
@@ -22,7 +22,7 @@ Le PIN peut également être créé depuis l'interface MZ-OS. Dans ce parcours l
 
 1. **Ce PIN protège l'interface MZ-OS, pas la calculatrice entière.** Les autres applications Epsilon (Calculs, Python, etc.) restent accessibles selon le contexte. Les fichiers ne sont pas chiffrés.
 2. **Un PIN de quatre chiffres est faible par conception.** Il n'existe que 10 000 combinaisons. PBKDF2 ralentit les essais, mais 4 000 itérations ne transforment pas ce code court en secret fort.
-3. **Réinstaller des applications depuis un ordinateur peut effacer `sti2dos.pin`** selon le flux de stockage utilisé. Cela peut permettre de retirer le verrou sans connaître le code. Conserver une copie du code de récupération.
+3. **Réinstaller des applications depuis un ordinateur peut effacer `mzos.pin`** selon le flux de stockage utilisé. Cela peut permettre de retirer le verrou sans connaître le code. Conserver une copie du code de récupération.
 4. **Attaque hors ligne :** une personne ayant accès au stockage ou à une copie du fichier privé peut tester les combinaisons. L'enregistrement contient des empreintes et sels, pas le PIN.
 5. Un enregistrement endommagé ou dont le contrôle d'intégrité échoue est refusé ; le shell peut alors démarrer sans verrou. Ce mécanisme n'est pas une protection anti-altération certifiée.
 6. Les échecs sont conservés dans l'enregistrement ; après cinq erreurs, l'attente augmente. L'horloge n'étant pas garantie persistante lorsque la calculatrice est éteinte, la durée d'attente n'est pas une défense inviolable.

@@ -11,8 +11,8 @@
 (function () {
   "use strict";
 
-  var GAMES = Array.isArray(window.STI2D_GAMES) ? window.STI2D_GAMES : [];
-  var AIS = Array.isArray(window.STI2D_AI) ? window.STI2D_AI : [];
+  var GAMES = Array.isArray(window.MZ_GAMES) ? window.MZ_GAMES : [];
+  var AIS = Array.isArray(window.MZ_AI) ? window.MZ_AI : [];
   var Store = window.STIStore, Nwa = window.STINwa, Img = window.STIImage;
   var VERSION = "2.2.0";
 
@@ -70,7 +70,7 @@
     { id: 8, name: "Or", hex: "#f2c14e" },
   ];
   var SKINS = [
-    { id: "sti2d", name: "MZ-OS", note: "Signature", sw: ["#0b0c0f", "#1a1d23", "#ffa42b"] },
+    { id: "mz", name: "MZ-OS", note: "Signature", sw: ["#0b0c0f", "#1a1d23", "#ffa42b"] },
     { id: "classic", name: "MZ Play", note: "Carrousel V1", sw: ["#12141a", "#ffbe28", "#f57c00"] },
     { id: "3ds", name: "Nintendo 3DS", note: "Clair et arrondi", sw: ["#eef0f3", "#ffffff", "#e60012"] },
     { id: "ps5", name: "PlayStation 5", note: "Nuit bleue", sw: ["#050816", "#13235a", "#2f7dff"] },
@@ -87,7 +87,7 @@
     n0120: { name: "N0120", cpu: "550 MHz", note: "Epsilon officiel (userland)" },
   };
   var DEFAULTS = {
-    skin: "sti2d",
+    skin: "mz",
     accent: 6,
     motion: true,
     calcEnv: 0, /* 0 MZ-OS, 1 MZ Play */
@@ -280,7 +280,7 @@
   var afterRender = {};
 
   function fileModeNote() {
-    if (!isFile || sessionStorage.getItem("sti2d.fileNote")) return "";
+    if (!isFile || sessionStorage.getItem("mz.fileNote")) return "";
     return (
       '<div class="note warn" style="margin-bottom:24px">' + icon("alert") +
       '<div style="flex:1"><strong style="color:var(--text)">Portail ouvert comme fichier local.</strong> La navigation et l\'import fonctionnent ; certains navigateurs bloquent les téléchargements de la bibliothèque et le stockage dans ce mode. ' +
@@ -893,7 +893,7 @@
   function systemPreview(id) {
     var apps = '<i>▦</i><i>◉</i><i>✉</i><i>⚙</i><i>▣</i><i>♫</i><i>◷</i><i>⌕</i>';
     var layouts = {
-      sti2d: '<div class="mock-watch"><div class="mock-watch-head"><span>MZ-OS</span><span>● 100%</span></div><div class="mock-honey">' + apps + '</div><small>CONTROL CENTER</small></div>',
+      mz: '<div class="mock-watch"><div class="mock-watch-head"><span>MZ-OS</span><span>● 100%</span></div><div class="mock-honey">' + apps + '</div><small>CONTROL CENTER</small></div>',
       classic: '<div class="mock-classic"><header>NumWorks <span>●</span></header><div class="mock-classic-grid">' + apps + '</div><footer>Calculs · Fonctions · Suites</footer></div>',
       "3ds": '<div class="mock-3ds"><div class="mock-3ds-top"><div class="mock-3ds-grid">' + apps + '</div></div><div class="mock-3ds-hinge"></div><div class="mock-3ds-bottom"><div>●　●　●</div><span>Nintendo 3DS</span></div></div>',
       ps5: '<div class="mock-console mock-ps5"><header>Bonjour, joueur <span>◉</span></header><div class="mock-console-tiles"><i>🎮</i><i>🎧</i><i>🌐</i><i>⚙</i><i>▣</i></div><h3>Explorer</h3><div class="mock-wide-tiles"><b>Bibliothèque</b><b>PlayStation Store</b></div></div>',
@@ -904,7 +904,7 @@
       android: '<div class="mock-phone mock-android"><header>9:41 <span>◉</span></header><div class="mock-android-widget">20<br><small>Ven. novembre</small></div><div class="mock-android-apps">' + apps + '</div><div class="mock-android-search">⌕　Rechercher</div></div>',
       macos: '<div class="mock-desktop mock-macos"><header>●　●　● <span>Fichier　Édition　Présentation</span></header><div class="mock-macos-window"><b>Macintosh HD</b><div>Applications　　Documents<br>Bureau　　　　Téléchargements</div></div><div class="mock-macos-dock">' + apps + '</div></div>'
     };
-    return layouts[id] || layouts.sti2d;
+    return layouts[id] || layouts.mz;
   }
   function viewSystems() {
     return pageHead("Systèmes", "Choisis ton univers.", "Dix environnements visuels sont disponibles dans le portail. La sélection modifie l'apparence web et reste enregistrée dans ce navigateur.") +
@@ -926,7 +926,7 @@
       '<ol class="steps"><li>Installe la dépendance : <code>python -m pip install pypdf</code>.</li><li>Télécharge le convertisseur <a href="../tools/pdf_to_stidoc.py" download style="color:var(--accent)">pdf_to_stidoc.py</a>.</li><li>Lance <code>python pdf_to_stidoc.py mon-cours.pdf</code>.</li><li>Transfère le <code>stidoc_*.py</code> généré sur la NumWorks.</li></ol>' +
       '<p class="faint small">Tu peux sélectionner certaines pages : <code>--pages 1-3,5</code>. Le résultat doit rester sous 16 Ko ; réduis la sélection si nécessaire.</p></section></div>' +
       '<section class="card section"><div class="card-head"><h3>Sur la calculatrice</h3></div><ol class="steps"><li>Transfère le script <code>stidoc_*.py</code> comme un script Python.</li><li>Ouvre l’application <strong>Fichiers</strong> dans MZ-OS.</li><li>Choisis le document, puis fais défiler les pages avec les flèches.</li></ol></section>' +
-      '<div class="note section">' + icon("shield") + '<span>Le lecteur analyse uniquement les commentaires <code>#|</code> du format STI2D-DOC-V1. Le code Python importé n’est jamais exécuté. Les PDF scannés sans couche texte doivent être traités par OCR sur ordinateur avant conversion.</span></div>';
+      '<div class="note section">' + icon("shield") + '<span>Le lecteur analyse uniquement les commentaires <code>#|</code> du format MZ-DOC-V1. Le code Python importé n’est jamais exécuté. Les PDF scannés sans couche texte doivent être traités par OCR sur ordinateur avant conversion.</span></div>';
   }
 
   function exportTextDocument(file) {
@@ -941,7 +941,7 @@
       var title = file.name.replace(/\.(txt|md|csv)$/i, "").replace(/[\r\n]/g, " ").slice(0, 30) || "Document";
       var slug = title.normalize ? title.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : title;
       slug = slug.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || "document";
-      var script = "# coding: utf-8\n# STI2D-DOC-V1\n# TITLE: " + title + "\n" + text.split("\n").map(function (line) {
+      var script = "# coding: utf-8\n# MZ-DOC-V1\n# TITLE: " + title + "\n" + text.split("\n").map(function (line) {
         return "#|" + line;
       }).join("\n") + "\n";
       download(new Blob([script], { type: "text/x-python;charset=utf-8" }), "stidoc_" + slug + ".py");
@@ -1097,7 +1097,7 @@
   function profile() {
     var w = currentWall();
     return {
-      format: "sti2d-profile",
+      format: "mz-profile",
       version: 3,
       portal: { skin: prefs.skin, accent: prefs.accent, motion: prefs.motion },
       calculator: { env: prefs.calcEnv, accent: prefs.accent, animations: prefs.calcAnim, wallpaper: w ? "image" : "gradient", wallpaperFile: w && conv.result ? conv.result.filename : "" },
@@ -1115,16 +1115,16 @@
     var p = profile();
     return "MZ3-" + b64url(JSON.stringify({ s: p.portal.skin, a: p.portal.accent, m: p.portal.motion ? 1 : 0, e: p.calculator.env, n: p.calculator.animations ? 1 : 0 }));
   }
-  /* accepts a JSON profile (v2 or v3) or a share code (STI2D3- or the old STI2D2:); never a PIN */
+  /* accepts a JSON profile (v2 or v3) or a share code (MZ3- or the old MZ2:); never a PIN */
   function applyProfileData(d) {
     var next = {};
-    if (d && d.format === "sti2d-profile" && d.version === 3) {
+    if (d && d.format === "mz-profile" && d.version === 3) {
       Object.assign(next, sanitize({ skin: d.portal && d.portal.skin, accent: d.portal && d.portal.accent, motion: d.portal && d.portal.motion }));
       if (d.calculator) Object.assign(next, sanitize({ calcEnv: d.calculator.env, calcAnim: d.calculator.animations }));
-    } else if (d && d.format === "sti2d-profile" && d.version === 2) {
-      var old = { lichen: "sti2d", obsidienne: "sti2d", glacier: "ios", neon: "xbox" };
-      Object.assign(next, sanitize({ skin: d.skin === "sti2d" ? "sti2d" : d.skin, motion: d.reduceMotion === undefined ? undefined : !d.reduceMotion }));
-      if (!next.skin && d.theme) next.skin = old[String(d.theme).toLowerCase()] || "sti2d";
+    } else if (d && d.format === "mz-profile" && d.version === 2) {
+      var old = { lichen: "mz", obsidienne: "mz", glacier: "ios", neon: "xbox" };
+      Object.assign(next, sanitize({ skin: d.skin === "mz" ? "mz" : d.skin, motion: d.reduceMotion === undefined ? undefined : !d.reduceMotion }));
+      if (!next.skin && d.theme) next.skin = old[String(d.theme).toLowerCase()] || "mz";
     } else if (d && d.s !== undefined) {
       Object.assign(next, sanitize({ skin: d.s, accent: d.a, motion: d.m === 1, calcEnv: d.e, calcAnim: d.n === 1 }));
     } else {
@@ -1137,8 +1137,8 @@
   }
   function parseCode(code) {
     code = (code || "").trim();
-    if (/^(MZ3-|STI2D3-)/.test(code)) return JSON.parse(unb64url(code.slice(code.indexOf("-") + 1)));
-    if (/^STI2D2:/.test(code)) return JSON.parse(decodeURIComponent(escape(atob(code.slice(7)))));
+    if (/^(MZ3-|MZ3-)/.test(code)) return JSON.parse(unb64url(code.slice(code.indexOf("-") + 1)));
+    if (/^MZ2:/.test(code)) return JSON.parse(decodeURIComponent(escape(atob(code.slice(7)))));
     throw new Error("prefix");
   }
   /* the preferences file the firmware reads (firmware/v2/src/config.c): no PIN, no date */
@@ -1185,13 +1185,13 @@
     btn.disabled = true;
     Promise.all([pinHash(chosen, pinSalt), pinHash(recovery, recSalt)]).then(function (hashes) {
       var script = String.fromCharCode(0) + "# MZ-OS PIN setup (hashes only; consumed by the Userland)\n" +
-        "STI2D_PIN_SETUP_V1=1\n" + "PINSALT=" + bytesToHex(pinSalt) + "\n" +
+        "MZ_PIN_SETUP_V1=1\n" + "PINSALT=" + bytesToHex(pinSalt) + "\n" +
         "PINHASH=" + bytesToHex(hashes[0]) + "\n" + "RECSALT=" + bytesToHex(recSalt) + "\n" +
         "RECHASH=" + bytesToHex(hashes[1]) + "\n";
-      download(new Blob([script], { type: "text/x-python" }), "sti2dos-pin-setup.py");
+      download(new Blob([script], { type: "text/x-python" }), "mzos-pin-setup.py");
       pin.value = "";
       confirm.value = "";
-      openSheet("PIN configuré", '<div class="note">' + icon("check") + '<span>Le fichier <strong>sti2dos-pin-setup.py</strong> a été généré. Il ne contient pas ton PIN en clair : uniquement les sels et les empreintes cryptographiques.</span></div>' +
+      openSheet("PIN configuré", '<div class="note">' + icon("check") + '<span>Le fichier <strong>mzos-pin-setup.py</strong> a été généré. Il ne contient pas ton PIN en clair : uniquement les sels et les empreintes cryptographiques.</span></div>' +
         '<section class="card" style="margin-top:14px"><div class="card-head"><h3>Code de récupération — à conserver</h3></div><div class="cmd"><code>' + esc(recovery) + '</code><button class="icon-btn" type="button" data-act="copy" data-text="' + esc(recovery) + '" aria-label="Copier le code de récupération">' + icon("copy") + '</button></div><p class="muted small" style="margin:10px 0 0">Ce code ne sera plus affiché. Garde-le en lieu sûr.</p></section>' +
         '<p class="muted small" style="margin-top:14px">Transfère ce script Python sur ta NumWorks avec le gestionnaire de scripts officiel ou ton outil de synchronisation. Au prochain démarrage du Userland, MZ-OS crée son enregistrement PIN privé puis supprime automatiquement le script de configuration. Il faut que le Userland démarre pour consommer le fichier.</p>',
         '<button class="btn btn-primary" type="button" data-act="sheet-close">J’ai conservé mon code</button>');
@@ -1222,10 +1222,10 @@
       '<label class="field"><span>Confirmer le PIN</span><input class="input" id="site-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="Répéter le PIN"></label></div>' +
       '<div class="page-actions" style="margin-top:14px"><button class="btn btn-primary" id="pin-export" type="button" data-act="pin-export">' + icon("check") + 'Générer le fichier de configuration PIN</button></div>' +
       '<p class="faint small" style="margin-top:10px">Le PIN ne sera pas inclus dans les profils ni dans les codes de partage. Le code de récupération sera affiché une seule fois.</p></section>' +
-      '<section class="card section"><div class="card-head"><h3>Réglages pour la calculatrice</h3><span class="badge accent">sti2dos.py</span></div>' +
-      '<p class="muted small" style="margin-bottom:12px">MZ-OS lit ses préférences dans le script <code>sti2dos.py</code>. Ce fichier reprend l\'interface, la couleur et les animations (le fond se choisit à l\'installation). Envoie-le comme un script Python (my.numworks.com ou nwlink). Le PIN se configure séparément avec le fichier sti2dos-pin-setup.py.</p>' +
+      '<section class="card section"><div class="card-head"><h3>Réglages pour la calculatrice</h3><span class="badge accent">mzos.py</span></div>' +
+      '<p class="muted small" style="margin-bottom:12px">MZ-OS lit ses préférences dans le script <code>mzos.py</code>. Ce fichier reprend l\'interface, la couleur et les animations (le fond se choisit à l\'installation). Envoie-le comme un script Python (my.numworks.com ou nwlink). Le PIN se configure séparément avec le fichier mzos-pin-setup.py.</p>' +
       '<pre class="code-box" style="margin:0">' + esc(calcPrefsFile()) + "</pre>" +
-      '<div class="page-actions" style="margin-top:14px"><button class="btn" type="button" data-act="calc-prefs">' + icon("download") + "Télécharger sti2dos.py</button></div></section>"
+      '<div class="page-actions" style="margin-top:14px"><button class="btn" type="button" data-act="calc-prefs">' + icon("download") + "Télécharger mzos.py</button></div></section>"
     );
   }
 
@@ -1316,7 +1316,7 @@
             '<a class="btn" href="' + (document.documentElement.hasAttribute("data-local-installer") ? "/install" : "http://127.0.0.1:8766/install") + '">Installateur Python (dfu-util)</a></div>' +
             '<p class="faint small">Fichiers DFU pour N0120 · <a download href="../userland/firmware/n0120/mz.A.dfu">Slot A</a> · <a download href="../userland/firmware/n0120/mz.B.dfu">Slot B</a></p></section>') +
       '<div class="note section' + (isIOS ? " warn" : "") + '">' + icon(isIOS ? "alert" : "info") + "<span><strong style=\"color:var(--text)\">iPhone et iPad :</strong> aucun navigateur iOS ne peut transférer une app vers la calculatrice (pas de WebUSB). Télécharge les fichiers ici, puis installe-les depuis un ordinateur.</span></div>" +
-      '<div class="note section">' + icon("info") + "<span>Installer des apps efface les fichiers de la calculatrice sauf les scripts Python, et remplace les apps installées avant : ajoute ensemble toutes celles que tu veux garder. Les réglages de MZ-OS (<code>sti2dos.py</code>) sont conservés ; le code PIN (<code>sti2dos.pin</code>) est effacé.</span></div>"
+      '<div class="note section">' + icon("info") + "<span>Installer des apps efface les fichiers de la calculatrice sauf les scripts Python, et remplace les apps installées avant : ajoute ensemble toutes celles que tu veux garder. Les réglages de MZ-OS (<code>mzos.py</code>) sont conservés ; le code PIN (<code>mzos.pin</code>) est effacé.</span></div>"
     );
   }
 
@@ -1433,7 +1433,7 @@
         closeSheet();
         break;
       case "dismiss-file-note":
-        try { sessionStorage.setItem("sti2d.fileNote", "1"); } catch (_) {}
+        try { sessionStorage.setItem("mz.fileNote", "1"); } catch (_) {}
         t.closest(".note").remove();
         break;
       case "doc-import":
@@ -1537,8 +1537,8 @@
         });
         break;
       case "calc-prefs":
-        download(new Blob([calcPrefsFile()], { type: "text/x-python" }), "sti2dos.py");
-        toast("sti2dos.py téléchargé.");
+        download(new Blob([calcPrefsFile()], { type: "text/x-python" }), "mzos.py");
+        toast("mzos.py téléchargé.");
         break;
       case "usb-detect":
         usbDetect();

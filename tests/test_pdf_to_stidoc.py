@@ -11,10 +11,10 @@ spec.loader.exec_module(mod)
 
 class PdfDocumentEncodingTests(unittest.TestCase):
     def test_document_uses_only_comment_records(self):
-        payload = mod.encode_document("Cours STI2D", ["ligne 1\nprint('not code')", "deuxième page"])
+        payload = mod.encode_document("Cours MZ", ["ligne 1\nprint('not code')", "deuxième page"])
         text = payload.decode("utf-8")
-        self.assertIn("# STI2D-DOC-V1", text)
-        self.assertIn("# TITLE: Cours STI2D", text)
+        self.assertIn("# MZ-DOC-V1", text)
+        self.assertIn("# TITLE: Cours MZ", text)
         self.assertIn("#|print('not code')", text)
         self.assertIn("#|--- Page 2 ---", text)
         self.assertTrue(all(line.startswith("#") for line in text.splitlines()))
@@ -28,7 +28,7 @@ class PdfDocumentEncodingTests(unittest.TestCase):
             mod.encode_document("Cours", ["x" * 400], max_bytes=256)
 
     def test_slug_is_portable(self):
-        self.assertEqual(mod.safe_slug("Économie & STI2D.pdf"), "economie_sti2d_pdf")
+        self.assertEqual(mod.safe_slug("Économie & MZ.pdf"), "economie_mz_pdf")
 
 
 if __name__ == "__main__":

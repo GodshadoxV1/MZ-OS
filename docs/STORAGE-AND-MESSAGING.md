@@ -2,14 +2,14 @@
 
 ## PDF : import de texte paginé
 
-Le lecteur Fichiers ne contient pas de moteur PDF graphique embarqué. Le projet fournit maintenant `tools/pdf_to_stidoc.py` : il extrait le texte d’un PDF sur ordinateur et le convertit dans le format de commentaires `STI2D-DOC-V1`, que le lecteur sait déjà afficher. Le script limite la sortie à 16 Kio et refuse de tronquer silencieusement le document. Les images, la mise en page complexe et les PDF scannés sans OCR ne sont pas rendus. Voir `docs/PDF-IMPORT.md`.
+Le lecteur Fichiers ne contient pas de moteur PDF graphique embarqué. Le projet fournit maintenant `tools/pdf_to_stidoc.py` : il extrait le texte d’un PDF sur ordinateur et le convertit dans le format de commentaires `MZ-DOC-V1`, que le lecteur sait déjà afficher. Le script limite la sortie à 16 Kio et refuse de tronquer silencieusement le document. Les images, la mise en page complexe et les PDF scannés sans OCR ne sont pas rendus. Voir `docs/PDF-IMPORT.md`.
 
 ## Stockage : ce que signifie « 6 Mo »
 
 Le projet contient plusieurs valeurs qui désignent des choses différentes :
 
 - `userland/installer/server.py` : `MAX_UPLOAD = 6 * 1024 * 1024` est la taille maximale d'un fichier `.nwa` accepté par le serveur local. Ce n'est pas la place installable sur la calculatrice.
-- `userland/epsilon-src/epsilon/apps/sti2d/play/Makefile` : `APP_SPACE = 2031616` représente une zone standard utilisée par les tests d'installation. Une configuration N0120/Epsilon 26.4 peut disposer d'une zone de départ plus basse, documentée dans ce Makefile.
+- `userland/epsilon-src/epsilon/apps/mz/play/Makefile` : `APP_SPACE = 2031616` représente une zone standard utilisée par les tests d'installation. Une configuration N0120/Epsilon 26.4 peut disposer d'une zone de départ plus basse, documentée dans ce Makefile.
 - `XL_APP_SPACE = 6291456` est une variante élargie qui étend la zone jusqu'à `0x90800000` et passe sur l'espace normalement réservé à l'autre copie du logiciel.
 - La RAM du shell, le heap d'un jeu, les fichiers de l'archive Python et le binaire Userland sont encore d'autres ressources.
 

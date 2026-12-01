@@ -2,9 +2,9 @@
 /* MZ userland — host tests of the shell as the userland runs it.
  *
  * The real launcher and V2 sources, compiled with STI_USERLAND=1 as in
- * userland/epsilon-src/epsilon/apps/sti2d/Makefile, driven through
+ * userland/epsilon-src/epsilon/apps/mz/Makefile, driven through
  * sti_ul_run() (the entry the Epsilon userland calls) with scripted keys on
- * the mock EADK (mock.c). The host side (apps/sti2d/host.cpp) is replaced by
+ * the mock EADK (mock.c). The host side (apps/mz/host.cpp) is replaced by
  * the sti_host_* functions below: a list of Epsilon apps and installed apps.
  *
  * Build and run: make -C firmware/v2 test-userland */
@@ -12,8 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <eadk.h>
-#include "sti2d.h"
-#include "sti2d_v2.h"
+#include "mz.h"
+#include "mz_v2.h"
 #include "sti_userland.h"
 #include "mock.h"
 
@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_snake);
   {
     uint32_t n = 0;
-    const uint8_t *d = np_file_read("sti2dplay.py", &n);
+    const uint8_t *d = np_file_read("mzplay.py", &n);
     CHECK(d && memmem(d, n, "A=\"", 3));
   }
   sti_load(); /* the favourite comes back from the file */

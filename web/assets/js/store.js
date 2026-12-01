@@ -4,7 +4,7 @@
  */
 /* MZ-OS portal — personal storage (IndexedDB).
  *
- * Two object stores in the database "sti2d-os":
+ * Two object stores in the database "mz-os":
  *   items  metadata of an imported file   { id, kind: "nwa" | "wallpaper", name, size, importedAt, ... }
  *   blobs  the file itself                { id, blob }  (and the cover image: id + ":cover")
  * Binary files never go to localStorage (5 MB, strings only). A metadata record and its blob are

@@ -1,4 +1,4 @@
-"""STI2D Messages relay API. Requires TLS termination in public deployments."""
+"""MZ Messages relay API. Requires TLS termination in public deployments."""
 from __future__ import annotations
 import hashlib, hmac, os, re, secrets, sqlite3, time
 from contextlib import asynccontextmanager, contextmanager
@@ -8,9 +8,9 @@ from typing import Optional
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-DB_PATH = Path(os.environ.get("STI2D_MESSAGES_DB", "./sti2d-messages.sqlite3"))
-INVITE_CODE = os.environ.get("STI2D_INVITE_CODE", "")
-TOKEN_TTL = int(os.environ.get("STI2D_TOKEN_TTL", str(30 * 24 * 3600)))
+DB_PATH = Path(os.environ.get("MZ_MESSAGES_DB", "./mz-messages.sqlite3"))
+INVITE_CODE = os.environ.get("MZ_INVITE_CODE", "")
+TOKEN_TTL = int(os.environ.get("MZ_TOKEN_TTL", str(30 * 24 * 3600)))
 MAX_TEXT = 1000
 USERNAME_RE = re.compile(r"^[a-zA-Z0-9_]{3,24}$")
 
@@ -63,7 +63,7 @@ async def lifespan(application):
     init_db()
     yield
 
-app = FastAPI(title="STI2D Messages Relay", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="MZ Messages Relay", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 class RegisterBody(BaseModel):
     username: str = Field(min_length=3, max_length=24)
@@ -116,12 +116,12 @@ def _public_message(row: sqlite3.Row) -> dict:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "sti2d-messages", "version": "1.0.0"}
+    return {"status": "ok", "service": "mz-messages", "version": "1.0.0"}
 
 @app.post("/v1/register")
 def register(body: RegisterBody):
     if not INVITE_CODE:
-        raise HTTPException(503, "Inscription désactivée : l'administrateur doit définir STI2D_INVITE_CODE")
+        raise HTTPException(503, "Inscription désactivée : l'administrateur doit définir MZ_INVITE_CODE")
     if not hmac.compare_digest(body.invite_code, INVITE_CODE):
         raise HTTPException(403, "Code d'invitation incorrect")
     if not USERNAME_RE.fullmatch(body.username):

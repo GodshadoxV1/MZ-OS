@@ -1,4 +1,4 @@
-# Protocole STI2D Messages v1 (pont calculatrice ↔ compagnon)
+# Protocole MZ Messages v1 (pont calculatrice ↔ compagnon)
 
 Transport visé : flux série USB 115200 bauds, 8N1, lignes JSON UTF-8 terminées par LF. Une trame ne dépasse pas 4096 octets. Le compagnon valide chaque trame et n'exécute jamais son contenu.
 

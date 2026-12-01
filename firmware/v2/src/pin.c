@@ -17,18 +17,18 @@
  * reinstall apps (which erases this record) or read the record and try every
  * 4 digit PIN offline. The calculator's own apps are not locked.
  *
- * Record "sti2dos.pin": not a Python script on purpose, so it is neither
+ * Record "mzos.pin": not a Python script on purpose, so it is neither
  * listed nor editable in the Python app. */
 #include <stddef.h>
 #include <string.h>
-#include "sti2d_v2.h"
+#include "mz_v2.h"
 
 const uint8_t *np_file_read(const char *name, uint32_t *len);
 bool np_file_write(const char *name, const void *data, uint32_t len);
 bool np_storage_delete(const char *name);
 
-#define PIN_NAME "sti2dos.pin"
-#define PIN_SETUP_NAME "sti2dos-pin-setup.py"
+#define PIN_NAME "mzos.pin"
+#define PIN_SETUP_NAME "mzos-pin-setup.py"
 
 typedef struct {
   uint8_t magic[4]; /* 'S','P','I','N' */
