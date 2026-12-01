@@ -53,8 +53,8 @@ static bool starts(const char *cmd, const char *word) {
 
 /* prints the lines of sti_v2_sysinfo whose key starts with one of `keys` ('|' separated) */
 static void sysinfo_filtered(const char *keys, sti_term_print_t print, void *ctx) {
-  char lines[10][44];
-  int n = sti_v2_sysinfo(lines, 10);
+  char lines[12][44];
+  int n = sti_v2_sysinfo(lines, 12);
   for (int i = 0; i < n; i++) {
     const char *k = keys;
     while (*k) {

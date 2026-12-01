@@ -96,7 +96,7 @@ int sti_v2_sysinfo(char lines[][44], int max) {
   o = v2_put(o, sti_v2_target_name());
   v2_put(o, ")");
   LINE();
-  v2_put(o, "Mise a jour : 01/12/2026 (MZ Play terminal)");
+  v2_put(o, "Mise a jour : 01/12/2026 (LED reparee)");
   {
     int games, n_apps = sti_pack_info(&games);
     LINE();
@@ -106,6 +106,10 @@ int sti_v2_sysinfo(char lines[][44], int max) {
     if (games < 0) v2_put(o, "absent");
     else v2_put(v2_put_uint(o, (uint32_t)games), " jeux");
   }
+#if STI_USERLAND
+  LINE();
+  sti_host_led_status(o);
+#endif
   LINE();
   o = v2_put(o, "Interface : ");
   v2_put(o, sti_v2_env_name(sti_v2_env()));
@@ -168,7 +172,7 @@ int sti_v2_sysinfo(char lines[][44], int max) {
 }
 
 typedef struct {
-  char lines[10][44];
+  char lines[12][44];
   int n;
 } sys_t;
 
@@ -177,11 +181,11 @@ static void sys_scene(void *ctx) {
   const sti_palette_t *p = sti_palette();
   v2_background();
   v2_header("Informations systeme", NULL);
-  v2_panel(10, V2_HEAD_H + 8, SCREEN_W - 20, 18 + s->n * 18, 10);
+  v2_panel(10, V2_HEAD_H + 6, SCREEN_W - 20, 8 + s->n * 15, 10);
   for (int i = 0; i < s->n; i++) {
     const char *l = s->lines[i];
     const char *colon = strstr(l, " : ");
-    int y = V2_HEAD_H + 26 + i * 18;
+    int y = V2_HEAD_H + 21 + i * 15;
     if (colon && i > 0) {
       char key[32];
       int k = (int)(colon - l);
@@ -199,7 +203,7 @@ static void sys_scene(void *ctx) {
 
 static int system_screen(void) {
   static sys_t s;
-  s.n = sti_v2_sysinfo(s.lines, 10);
+  s.n = sti_v2_sysinfo(s.lines, 12);
   v2_keys_t k;
   v2_keys_init(&k);
   ui_frame(sys_scene, &s);
@@ -210,7 +214,7 @@ static int system_screen(void) {
     if (v2_is_back(p) || v2_is_ok(p)) return STI_V2_BACK;
     if (np_millis() - last > 2000) { /* battery and charging change */
       last = np_millis();
-      s.n = sti_v2_sysinfo(s.lines, 10);
+      s.n = sti_v2_sysinfo(s.lines, 12);
       ui_frame(sys_scene, &s);
     }
     np_sleep(20);

@@ -2,6 +2,7 @@
 
 #include <apps/exam_mode_manager.h>
 #include <ion/led.h>
+#include <ion/src/shared/led.h>
 #include <ion/timing.h>
 #include <kandinsky/color.h>
 #include <math.h>
@@ -282,6 +283,16 @@ void send(bool force) {
   if (examMode()) {
     return;
   }
+  /* MZ: the kernel's LED lock (and an exam mode's blinking) may be left over from the
+   * software that ran before (the official one in the other slot, a DFU session): Epsilon
+   * only releases it when it reads an exam mode, which a third-party userland never does.
+   * Released once, before the first colour; MZ's exam demo locks it again on purpose. */
+  static bool s_unlocked = false;
+  if (!s_unlocked) {
+    s_unlocked = true;
+    Ion::LED::setLock(false);
+    force = true;
+  }
   if (s_mode == Mode::Off && !s_held) {
     return;
   }
@@ -497,6 +508,9 @@ void restore() {
   }
   apply();
 }
+
+uint32_t lastSent() { return s_sent; }
+bool blockedByExamMode() { return examMode(); }
 
 Rgb color() {
   if (period() > 0) {
