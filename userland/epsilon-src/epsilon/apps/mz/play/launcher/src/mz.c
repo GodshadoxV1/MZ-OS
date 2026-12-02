@@ -8,6 +8,7 @@
 #include "mz.h"
 #include "../../games/common/np_text.h"
 #include "mz_v2.h"
+#include "sti_v2_ui.h"
 #if STI_USERLAND
 #include "sti_userland.h"
 #endif
@@ -29,7 +30,7 @@ typedef struct {
 } theme_t;
 enum { TH_MZ, TH_MANGA, TH_MINECRAFT, TH_HACKER, TH_ZELDA, TH_CITY, N_THEMES };
 static const theme_t themes[N_THEMES] = {
-  {"MZ", 0xFF9800, 0xFFBE28, 0xF57C00},
+  {"MZ", 0x28FF6E, 0x0A3D1C, 0x000000}, /* the hacker look (black, the accent's colour) */
   {"Manga", 0xFF5C93, 0xFFAAC8, 0xE91E63},
   {"Minecraft", 0x6EB43C, 0x7DBE46, 0x79553A},
   {"Hacker", 0x00E65A, 0x00963C, 0x00280F},
@@ -121,7 +122,13 @@ static void apply_theme(void) {
   if (!acc888) acc888 = t->acc;
   c_acc = gfx_rgb(acc888);
   c_acc2 = gfx_rgb(gfx_lerp888(acc888, 0, 90));
-  if (cfg.light) {
+  if (cfg.theme == TH_MZ) {
+    /* MZ: black, everything in the accent's colour, whatever the light mode */
+    bg888 = 0x000000;
+    c_panel = gfx_rgb(gfx_lerp888(0, acc888, 26)), c_line = gfx_rgb(gfx_lerp888(0, acc888, 70));
+    c_text = c_acc, c_dim = gfx_rgb(gfx_lerp888(0, acc888, 150));
+    c_acc = gfx_rgb(gfx_lerp888(acc888, 0xFFFFFF, 60));
+  } else if (cfg.light) {
     bg888 = 0xF0F1F5;
     c_panel = RGB(255, 255, 255), c_line = RGB(212, 215, 224), c_text = RGB(25, 28, 35), c_dim = RGB(105, 110, 125);
   } else if (cfg.theme == TH_HACKER) {
@@ -137,31 +144,12 @@ static void apply_theme(void) {
 /* ---- partage avec MZ V2 (mz.h) */
 static void save(void);
 static sti_palette_t palette;
-/* The hacker look of MZ's apps (opened from its home screen): black, in the colour
- * chosen in MZ Tools (mzhack.py), whatever the theme */
-static bool hacker_on;
-static sti_palette_t hacker_pal;
-void sti_hacker_mode(bool on) {
-  hacker_on = on;
-  if (!on) return;
-  uint32_t c = mz_tools_rgb();
-  hacker_pal = (sti_palette_t){RGB(0, 0, 0),
-                               gfx_rgb(gfx_lerp888(0, c, 26)),
-                               gfx_rgb(gfx_lerp888(0, c, 70)),
-                               gfx_rgb(c),
-                               gfx_rgb(gfx_lerp888(0, c, 150)),
-                               gfx_rgb(gfx_lerp888(c, 0xFFFFFF, 60)),
-                               gfx_rgb(gfx_lerp888(c, 0, 110)),
-                               RGB(0, 0, 0),
-                               0, gfx_lerp888(0, c, 22), 0, c, false};
-}
-bool sti_hacker_mode_on(void) { return hacker_on; }
-
 const sti_palette_t *sti_palette(void) {
-  if (hacker_on) return &hacker_pal;
   const theme_t *t = &themes[cfg.theme];
-  palette = (sti_palette_t){c_bg, c_panel, c_line, c_text, c_dim, c_acc, c_acc2, C_DARK,
-                            bg888, t->top, t->bottom, acc888, cfg.light != 0};
+  bool mz = cfg.theme == TH_MZ;
+  palette = (sti_palette_t){c_bg, c_panel, c_line, c_text, c_dim, c_acc, c_acc2, mz ? RGB(0, 0, 0) : C_DARK,
+                            bg888, mz ? gfx_lerp888(0, acc888, 22) : t->top, mz ? 0 : t->bottom, acc888,
+                            cfg.light != 0 && !mz};
   return &palette;
 }
 void sti_apply_theme(void) { apply_theme(); }
@@ -221,6 +209,10 @@ static void strip_rows(int y0) {
 #define FOOT_Y 222
 
 static void header(const char *title, const char *right, bool panel) {
+  if (cfg.theme == TH_MZ) { /* the MZ look: MZ's apps' console title */
+    v2_header(title, right);
+    return;
+  }
   if (gfx_y0 >= HEAD_H) return;
   gfx_fill(0, 0, SCREEN_W, HEAD_H - 6, panel ? c_panel : c_acc);
   strip_rows(HEAD_H - 6);
@@ -235,7 +227,10 @@ static void footer(const char *hint) { (void)hint; }
 /* une carte au degrade du theme ; dim : 0..256 vers le fond */
 static void card(int x, int y, int w, int h, int r, int dim) {
   const theme_t *t = &themes[cfg.theme];
-  gfx_vgrad(x, y, w, h, gfx_lerp888(t->top, bg888, dim), gfx_lerp888(t->bottom, bg888, dim));
+  uint32_t top = cfg.theme == TH_MZ ? gfx_lerp888(0, acc888, 70) : t->top;
+  uint32_t bottom = cfg.theme == TH_MZ ? gfx_lerp888(0, acc888, 14) : t->bottom;
+  gfx_vgrad(x, y, w, h, gfx_lerp888(top, bg888, dim), gfx_lerp888(bottom, bg888, dim));
+  if (cfg.theme == TH_MZ) v2_corners(x, y, w, h, 7, c_text);
 }
 
 /* ------------------------------------------------------------------ texte */
@@ -686,8 +681,7 @@ static void preview(list_t *l) {
     gfx_corners(x, y, w, ih, 10, c_bg);
     int b = gfx_paragraph(&np_font_small, x + w / 2, y + ih + 16, w, 13, pack_tagline(k), c_text, 256);
     gfx_paragraph(&np_font_small, x + w / 2, b + 4, w, 13,
-                  pack_fav[k] ? "Dans MZ Play. Favori. OK le lance, Shift le retire."
-                              : "Dans MZ Play. OK le lance, Shift : favori.",
+                  pack_fav[k] ? "Dans MZ Play. Favori" : "Dans MZ Play",
                   c_dim, 230);
     return;
   }
@@ -725,7 +719,9 @@ static void preview(list_t *l) {
 
 static void list_scene(void *ctx) {
   list_t *l = ctx;
-  gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, c_bg);
+  bool mz = cfg.theme == TH_MZ;
+  if (mz) v2_background();
+  else gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, c_bg);
   char right[16];
   put_uint(right, (uint32_t)l->n);
 #if STI_USERLAND
@@ -747,8 +743,14 @@ static void list_scene(void *ctx) {
     int y = y0 + s * ROW_H;
     if (y >= gfx_y1 || y + ROW_H <= gfx_y0) continue;
     bool sel = k == l->sel;
-    if (sel) gfx_rrect(4, y + 1, LIST_W - 6, ROW_H - 2, 7, c_acc, 256);
-    color_t fg = sel ? C_DARK : c_text;
+    if (sel && mz) {
+      for (int x = 0; x < LIST_W - 10; x += 6) gfx_fill(6 + x, y + 1, 6, ROW_H - 2, gfx_mix(c_bg, c_text, 10 - x * 10 / (LIST_W - 10)));
+      gfx_fill(6, y + 1, 3, ROW_H - 2, c_text);
+      v2_corners(4, y, LIST_W - 4, ROW_H, 5, c_text);
+    } else if (sel) {
+      gfx_rrect(4, y + 1, LIST_W - 6, ROW_H - 2, 7, c_acc, 256);
+    }
+    color_t fg = sel ? (mz ? RGB(255, 255, 255) : C_DARK) : c_text;
     int idx = l->item[k];
 #if STI_USERLAND
     bool fav = l->apps && (idx >= PACK_ITEM ? pack_fav[idx - PACK_ITEM] : app_is_fav(apps[idx].name));
@@ -756,7 +758,9 @@ static void list_scene(void *ctx) {
     bool fav = !l->apps && cfg.fav[idx];
 #endif
     bool ram = !l->apps && np_game_ram_missing(idx);
-    if (fav) gfx_icon(&np_icon_heart, 10, y + 6, sel ? C_DARK : C_YELLOW, 256);
+    if (mz) {
+      gfx_icon(fav ? &np_icon_heart : &np_icon_play, 12, y + (fav ? 6 : 5), ram ? C_RED : sel ? RGB(255, 255, 255) : c_dim, 256);
+    } else if (fav) gfx_icon(&np_icon_heart, 10, y + 6, sel ? C_DARK : C_YELLOW, 256);
     else gfx_icon(&np_icon_play, 10, y + 5, sel ? C_DARK : ram ? C_RED : C_GREEN, 256);
     gfx_text(&np_font_body, 26, y + 15, item_name(l, k), fg, 256);
   }
@@ -768,7 +772,7 @@ static void list_scene(void *ctx) {
 #if STI_USERLAND
   if (!l->n) {
     const char *msg = l->qn ? "Rien trouve" : l->favs ? "Aucun favori" : l->only == 2 ? "Aucune IA installee" : "Aucune app installee";
-    const char *hint = l->favs ? "Dans Jeux, Shift ajoute un jeu aux favoris."
+    const char *hint = l->favs ? "Ajoute des jeux a tes favoris depuis Jeux."
                                : "Le portail MZ les installe avec le systeme (installateur).";
     gfx_text_center(&np_font_body, LIST_W / 2, 110, msg, c_dim, 256);
     if (!l->qn) gfx_paragraph(&np_font_small, LIST_W / 2, 130, LIST_W - 16, 13, hint, c_dim, 220);

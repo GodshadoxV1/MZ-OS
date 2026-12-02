@@ -114,7 +114,7 @@ void v2_background(void) {
   const sti_palette_t *p = sti_palette();
   for (int y = gfx_y0; y < gfx_y1; y++) {
     int g = y < 90 ? (90 - y) / 30 : 0;
-    color_t c = y % 3 == 2 ? gfx_mix(p->bg, RGB(0, 0, 0), 10) : gfx_mix(p->bg, p->acc, g);
+    color_t c = y % 3 == 2 && !p->light ? gfx_mix(p->bg, RGB(0, 0, 0), 10) : gfx_mix(p->bg, p->acc, g);
     gfx_fill(0, y, SCREEN_W, 1, c);
     if (y % 24 == 12)
       for (int x = 12; x < SCREEN_W; x += 24) gfx_fill(x, y, 1, 1, p->line);
@@ -159,6 +159,12 @@ void v2_header(const char *title, const char *right) {
   *o++ = ' ';
   for (const char *c = title; *c && o < t + sizeof t - 2; c++) *o++ = (*c >= 'a' && *c <= 'z') ? (char)(*c - 32) : *c;
   *o = 0;
+  /* a soft glow behind the title, as on a cathode-ray screen */
+  if (!p->light) {
+    gfx_text(&np_font_small, 11, 18, t, p->text, 50);
+    gfx_text(&np_font_small, 13, 18, t, p->text, 50);
+    gfx_text(&np_font_small, 12, 17, t, p->text, 40);
+  }
   int tx = gfx_text(&np_font_small, 12, 18, t, p->text, 256);
   if ((np_millis() / 500) & 1) gfx_fill(tx + 2, 9, 5, 10, p->text);
   for (int x = 0; x < SCREEN_W - 20; x += 4)

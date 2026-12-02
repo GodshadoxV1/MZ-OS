@@ -233,7 +233,7 @@ int main(int argc, char **argv) {
   key(eadk_key_right); /* Centre de controle */
   key(eadk_key_ok);
   wait_ms(150);
-  key_n(eadk_key_down, 7); /* Parametres NumWorks */
+  key_n(eadk_key_down, 8); /* Parametres NumWorks */
   wait_ms(150);
   snap("ul_control_center");
   key(eadk_key_ok);
@@ -360,6 +360,13 @@ int main(int argc, char **argv) {
   key(eadk_key_ok);
   wait_ms(2500);
   snap("ul_hacker_anim_eye");
+  key(eadk_key_back);
+  key(eadk_key_down); /* Lycoris */
+  key(eadk_key_ok);
+  wait_ms(1200);
+  snap("ul_lycoris_bloom");
+  wait_ms(2500);
+  snap("ul_lycoris_open");
   key(eadk_key_back);
   key(eadk_key_down); /* Radar */
   key(eadk_key_ok);

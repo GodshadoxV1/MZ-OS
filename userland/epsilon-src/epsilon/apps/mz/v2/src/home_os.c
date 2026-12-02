@@ -151,7 +151,6 @@ static int move(int sel, uint64_t p) {
 /* opens a cell: a game index, STI_QUIT, STI_EXTERNAL, STI_V2_SWITCH_ENV, or -1 to stay */
 static int open_tile(int t) {
   int r = -1;
-  sti_hacker_mode(true); /* MZ's apps in the hacker look */
   switch (t) {
 #if STI_USERLAND
     case T_MATHS: r = sti_v2_maths(); break;
@@ -195,7 +194,6 @@ static int open_tile(int t) {
 #endif
     default: break;
   }
-  sti_hacker_mode(false);
   if (r == STI_V2_QUIT) return STI_QUIT;
   return r;
 }
