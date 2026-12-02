@@ -34,8 +34,12 @@ static void maths_scene(void *ctx) {
     int r = s->top + i;
     if (r >= total) break;
     int y = V2_HEAD_H + 6 + i * ROW_STEP;
+    static const uint32_t colors[] = {0xFFB531, 0x3E8BFF, 0xF5C400, 0x22C08A, 0xA66CFF, 0xFF6B5E,
+                                      0x2EC5E0, 0xFF8A3D, 0x5B6CFF, 0x48C774, 0xE0569B, 0x8C99AA};
     bool ok = sti_host_builtin_allowed(r);
-    v2_row(y, ROW_H, r == s->row, sti_host_builtin_name(r), ok ? ">" : "Examen", false);
+    char badge[4] = "";
+    if (r < 9) badge[0] = (char)('1' + r);
+    v2_row_badge(y, ROW_H, r == s->row, ok ? colors[r % 12] : 0x6A6F78, badge, sti_host_builtin_name(r), ok ? NULL : "Examen", false);
   }
   if (total > VISIBLE) {
     int h = VISIBLE * ROW_STEP - 3, bh = h * VISIBLE / total;

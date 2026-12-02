@@ -117,7 +117,7 @@ static void home_scene(void *ctx) {
     gfx_text_center(&np_font_title, SCREEN_W / 2, 213, tiles[t].name, p->text, 256);
   }
   if (gfx_y1 > V2_FOOT_Y) {
-    v2_footer(tiles[st->sel].sub);
+    v2_caption(tiles[st->sel].sub);
   }
 }
 

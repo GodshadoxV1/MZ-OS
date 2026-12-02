@@ -87,7 +87,9 @@
   Dfu.prototype.status = async function () {
     var r = await this.device.controlTransferIn(this.setup(GETSTATUS, 0), 6);
     var d = r.data, poll = d.getUint8(1) | (d.getUint8(2) << 8) | (d.getUint8(3) << 16);
-    if (poll > 0) await sleep(Math.min(poll, 5000));
+    /* the calculator asks for 1 ms: it answers the next request once its flash write is
+     * done anyway, and a browser timer costs 4 ms or more, so only longer waits are kept */
+    if (poll > 5) await sleep(Math.min(poll, 5000));
     return { status: d.getUint8(0), state: d.getUint8(4) };
   };
   Dfu.prototype.waitIdle = async function (what) {
@@ -115,13 +117,26 @@
       else await this.out(CLRSTATUS, 0);
     }
   };
+  function erasedChunk(chunk) {
+    for (var i = 0; i < chunk.length; i++) if (chunk[i] !== 0xff) return false;
+    return true;
+  }
+  /* The calculator writes block n at pointer + (n - 2) * 2048 (ion dfu_interface.cpp): the
+   * address is given once for 64 MiB, and blocks of 0xFF (the erased flash already holds
+   * them) are skipped. Faster than an address and a block 2 for each 2 KiB. */
   Dfu.prototype.write = async function (address, data, onProgress) {
-    for (var offset = 0; offset < data.length; offset += this.transferSize) {
-      var chunk = data.subarray(offset, Math.min(offset + this.transferSize, data.length));
-      await this.setAddress(address + offset);
-      await this.out(DNLOAD, 2, chunk);
-      await this.waitIdle("écriture " + hex(address + offset));
-      onProgress(chunk.length);
+    var size = this.transferSize, step = size === 2048 ? 0xFFF0 : 1, block = 2;
+    for (var offset = 0; offset < data.length; offset += size, block++) {
+      var chunk = data.subarray(offset, Math.min(offset + size, data.length));
+      if (block === 2 || block - 2 >= step) {
+        await this.setAddress(address + offset);
+        block = 2;
+      }
+      if (!erasedChunk(chunk)) {
+        await this.out(DNLOAD, block, chunk);
+        await this.waitIdle("écriture " + hex(address + offset));
+      }
+      if (onProgress) onProgress(chunk.length);
     }
   };
   /* DfuSe upload: address pointer, back to idle, then block 2 reads from the pointer */

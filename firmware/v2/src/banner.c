@@ -138,21 +138,33 @@ static void banner_scene(void *ctx) {
     gfx_text(&np_font_body, 16, y + 16, "Ecris ton texte", p->dim, 200);
   char v[16];
   v2_put_uint(v, (uint32_t)b->size);
-  v2_row(y + ROW_STEP, ROW_H, b->row == R_SIZE, "Taille", v, true);
-  v2_row(y + 2 * ROW_STEP, ROW_H, b->row == R_COLOR, "Couleur", colors[b->color].name, true);
+  v2_row_badge(y + ROW_STEP, ROW_H, b->row == R_SIZE, 0x3E8BFF, "T", "Taille", v, true);
+  v2_row_badge(y + 2 * ROW_STEP, ROW_H, b->row == R_COLOR, 0xFF6B9E, "C", "Couleur", colors[b->color].name, true);
   int sy = y + 2 * ROW_STEP;
-  if (sy < gfx_y1 && sy + ROW_H > gfx_y0) gfx_rrect(150, sy + 6, 12, 12, 4, text_color(b), 256);
-  v2_row(y + 3 * ROW_STEP, ROW_H, b->row == R_SPEED, "Vitesse", speeds[b->speed].name, true);
+  if (sy < gfx_y1 && sy + ROW_H > gfx_y0) {
+    gfx_rrect(160, sy + 6, 12, 12, 4, text_color(b), 256);
+    gfx_rrect_outline(160, sy + 6, 12, 12, 4, 1, RGB(255, 255, 255), 160);
+  }
+  v2_row_badge(y + 3 * ROW_STEP, ROW_H, b->row == R_SPEED, 0x22C08A, "V", "Vitesse", speeds[b->speed].name, true);
   /* preview: the start of the text at its size, on black */
-  int py = y + 4 * ROW_STEP + 4, ph = V2_FOOT_Y - 4 - py;
-  gfx_rrect(8, py, SCREEN_W - 16, ph, 8, 0, 256);
+  int py = y + 4 * ROW_STEP + 6, ph = SCREEN_H - 8 - py;
+  /* a screen in a glowing frame, with a LIVE chip */
+  gfx_shadow(8, py + 2, SCREEN_W - 16, ph, 10, 6, 110);
+  gfx_rrect(8, py, SCREEN_W - 16, ph, 10, 0, 256);
+  for (int k = 0; k < 4; k++) /* faint scanlines */
+    for (int yy = py + 3 + k; yy < py + ph - 3; yy += 4)
+      if (k == 0 && yy >= gfx_y0 && yy < gfx_y1) gfx_fill(12, yy, SCREEN_W - 24, 1, RGB(14, 14, 18));
   int size = b->size, h = (np_font_title.ascent + np_font_title.descent) * size;
   while (size > 1 && h > ph - 6) size--, h = (np_font_title.ascent + np_font_title.descent) * size;
   if (py + 2 < gfx_y1 && py + ph - 2 > gfx_y0)
     gfx_text_scaled(&np_font_title, 16, py + ph / 2 + (np_font_title.ascent - np_font_title.descent) * size / 2,
                     shown(b), text_color(b), size);
-  gfx_rrect_outline(8, py, SCREEN_W - 16, ph, 8, 1, p->line, 256);
-  v2_footer(b->row == R_TEXT ? "Alpha lettres  Shift majuscule  OK lancer" : "< > modifier   OK lancer   Back");
+  gfx_rrect_outline(8, py, SCREEN_W - 16, ph, 10, 1, p->acc, 150);
+  if (py + 14 > gfx_y0 && py + 2 < gfx_y1) {
+    gfx_rrect(SCREEN_W - 58, py + 5, 44, 13, 6, RGB(220, 40, 60), 256);
+    gfx_circle(SCREEN_W - 50, py + 11, 2, RGB(255, 255, 255), 256);
+    gfx_text(&np_font_small, SCREEN_W - 45, py + 15, "LIVE", RGB(255, 255, 255), 256);
+  }
 }
 
 int sti_v2_banner(void) {

@@ -203,7 +203,7 @@ static void form_scene(void *ctx) {
   gfx_text_center(&np_font_body, SCREEN_W / 2, 52, d, p->acc, 256);
   gfx_text(&np_font_small, 16, 76, "Titre", p->dim, 256);
   v2_edit_draw(&f->title, 12, 82, SCREEN_W - 24, f->field == 0);
-  gfx_text(&np_font_small, 16, 124, "Heure (Haut/Bas ; <- : sans heure)", p->dim, 256);
+  gfx_text(&np_font_small, 16, 124, "Heure", p->dim, 256);
   for (int i = 0; i < 2; i++) {
     int x = 110 + i * 56;
     bool sel = f->field == i + 1;

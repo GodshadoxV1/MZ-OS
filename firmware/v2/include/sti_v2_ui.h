@@ -42,9 +42,12 @@ const char *sti_v2_wallpaper_name(int w);
 /* ---- drawing */
 void v2_background(void);                         /* plain fill of the current strip */
 void v2_header(const char *title, const char *right);
-void v2_footer(const char *hint);
+void v2_footer(const char *hint);              /* (draws nothing any more) */
+void v2_caption(const char *text);             /* the home screen's description line */
 void v2_row(int y, int h, bool selected, const char *label, const char *value, bool arrows);
 void v2_panel(int x, int y, int w, int h, int r);
+void v2_row_badge(int y, int h, bool sel, uint32_t badge_rgb, const char *badge, const char *label, const char *value,
+                  bool arrows);
 void v2_hex(int cx, int cy, int r, color_t c, int a256);
 void v2_line(int x0, int y0, int x1, int y1, int t, color_t c);
 /* Homogeneous 2-px line glyphs for the V2 apps, about 26 px wide. */
