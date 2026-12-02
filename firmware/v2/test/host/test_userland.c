@@ -300,7 +300,7 @@ int main(int argc, char **argv) {
   snap("ul_hacker_boot_right");
   wait_ms(2300);
   snap("ul_hacker_boot_text");
-  wait_ms(1500);
+  wait_ms(2600);
   key(eadk_key_up); /* the colour row (the menu wraps) */
   key(eadk_key_right); /* Ambre */
   wait_ms(200);

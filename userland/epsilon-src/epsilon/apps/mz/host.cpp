@@ -293,6 +293,11 @@ static uint64_t watch(uint64_t state) {
     Ion::USB::clearEnumerationInterrupt();
     s_usbEnabled = false;
   }
+  /* On/Off held: MZ switches off (with its closing screen), before the events
+   * below, where the same press can also show up as an OnOff event */
+  if (Ion::Keyboard::State(state).keyDown(Ion::Keyboard::Key::OnOff)) {
+    longjmp(s_exit, Suspended);
+  }
   /* The events the kernel produces for the run loop (the shell reads the
    * keyboard state, not events): the enumeration by a computer, and a wake-up
    * when the kernel suspended on On/Off by itself. Key events are dropped. */

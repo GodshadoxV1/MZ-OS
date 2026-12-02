@@ -81,6 +81,7 @@ typedef struct {
 } sti_v2_cfg_t;
 
 void sti_v2_load(void);
+bool sti_v2_loaded(void); /* the settings are in memory */
 bool sti_v2_save(void);
 const sti_v2_cfg_t *sti_v2_cfg(void);
 sti_v2_cfg_t *sti_v2_cfg_mut(void);
