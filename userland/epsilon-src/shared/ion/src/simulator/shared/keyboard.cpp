@@ -101,8 +101,9 @@ extern "C" uint64_t mz_sim_script_scan(uint64_t held) __attribute__((weak));
 
 /* MZ: the keys held through the simulator's own keyboard (the buttons of the web
  * page, clicked or touched), for the shell, which reads the keyboard state rather
- * than events */
-static uint64_t sMzVirtualHeld = 0;
+ * than events (Epsilon's apps get them as events, from the queue). A click shorter
+ * than two scans is kept until MZ has seen it once. */
+static uint64_t sMzVirtualHeld = 0, sMzVirtualSeen = 0;
 
 namespace Ion {
 namespace Keyboard {
@@ -149,8 +150,6 @@ State scan(bool forPython) {
                        sNumberOfKeyPairsPython);
   }
 
-  state = State(static_cast<uint64_t>(state) | sMzVirtualHeld);
-
   /* MZ simulator: the keys of a test script (apps/mz/host.cpp), if any */
   if (mz_sim_script_scan) {
     state = State(mz_sim_script_scan(static_cast<uint64_t>(state)));
@@ -178,6 +177,7 @@ static State heldSDLState() {
 
 void keyDown(Ion::Keyboard::Key k) {
   sMzVirtualHeld |= static_cast<uint64_t>(1) << static_cast<uint8_t>(k);
+  sMzVirtualSeen |= static_cast<uint64_t>(1) << static_cast<uint8_t>(k);
   State state = heldSDLState();
   state.setKey(k);
   Queue::sharedQueue()->push(state);
@@ -202,3 +202,18 @@ bool scanHandlesSDLKey(SDL_Scancode key) {
 }  // namespace Keyboard
 }  // namespace Simulator
 }  // namespace Ion
+
+/* MZ (apps/mz/host.cpp, EADK): the keyboard as the shell sees it in the simulator: the
+ * scan, the buttons of the page (each click at least once), and the digits, the
+ * backspace and Alt of the computer's keyboard (as for Python) */
+extern "C" uint64_t mz_sim_keys(uint64_t scanned) {
+  using namespace Ion::Keyboard;
+  uint64_t keys = scanned | sMzVirtualHeld | sMzVirtualSeen;
+  sMzVirtualSeen = 0;
+  if (!Ion::Simulator::Window::isHeadless()) {
+    State extra(0);
+    setHeldKeysInState(extra, SDL_GetKeyboardState(NULL), sKeyPairsPythonAddon, sNumberOfKeyPairsPython);
+    keys |= static_cast<uint64_t>(extra);
+  }
+  return keys;
+}
