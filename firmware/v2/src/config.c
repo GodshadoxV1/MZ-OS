@@ -157,6 +157,8 @@ static void migrate_legacy(void) {
   }
 }
 
+bool sti_v2_loaded(void) { return g_loaded; }
+
 void sti_v2_load(void) {
   migrate_legacy();
   sti_v2_cfg_defaults(&g_cfg);
