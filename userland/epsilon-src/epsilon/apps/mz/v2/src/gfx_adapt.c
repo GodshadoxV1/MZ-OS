@@ -108,7 +108,17 @@ const char *v2_day_short(int wd) {
 }
 
 /* ------------------------------------------------------------------ pieces */
-void v2_background(void) { gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, sti_palette()->bg); }
+/* The V2 apps' backdrop: a vertical gradient of the theme's background with a faint
+ * glow of the accent in the top right corner. */
+void v2_background(void) {
+  const sti_palette_t *p = sti_palette();
+  uint32_t bottom = gfx_lerp888(p->bg888, p->acc888, p->light ? 18 : 26);
+  gfx_vgrad(0, 0, SCREEN_W, SCREEN_H, p->bg888, bottom);
+  if (gfx_y0 < 120) {
+    gfx_circle(SCREEN_W - 30, 10, 90, p->acc, p->light ? 10 : 16);
+    gfx_circle(SCREEN_W - 20, 0, 50, p->acc, p->light ? 10 : 14);
+  }
+}
 
 void v2_battery(int x, int y, color_t c) {
   int level = np_battery_level();
@@ -124,53 +134,90 @@ void v2_battery(int x, int y, color_t c) {
   if (w > 0) gfx_rrect(x + 2, y + 2, w, 6, 2, fill, 256);
 }
 
+/* The title of an app: an accent mark, the title, a line fading out to the right;
+ * on the right the given text, else the time and the battery in a chip. */
 void v2_header(const char *title, const char *right) {
   if (gfx_y0 >= V2_HEAD_H) return;
   const sti_palette_t *p = sti_palette();
-  gfx_fill(0, 0, SCREEN_W, V2_HEAD_H - 2, p->panel);
-  gfx_fill(0, V2_HEAD_H - 2, SCREEN_W, 2, p->acc);
-  gfx_text(&np_font_body, 10, 17, title, p->text, 256);
+  gfx_rrect(10, 7, 4, 15, 2, p->acc, 256);
+  gfx_text(&np_font_body, 21, 20, title, p->text, 256);
+  for (int x = 0; x < SCREEN_W - 20; x += 4)
+    gfx_fill(10 + x, V2_HEAD_H - 1, 4, 1, gfx_mix(p->acc, p->bg, x * 32 / (SCREEN_W - 20)));
   if (right) {
-    gfx_text_right(&np_font_small, SCREEN_W - 10, 16, right, p->dim, 256);
+    int w = gfx_text_width(&np_font_small, right) + 16;
+    gfx_rrect(SCREEN_W - 10 - w, 5, w, 18, 9, p->panel, 220);
+    gfx_text_center(&np_font_small, SCREEN_W - 10 - w / 2, 18, right, p->text, 256);
     return;
   }
-  /* status: time (when set) and battery */
-  v2_battery(SCREEN_W - 32, 8, p->dim);
   sti_datetime_t t = sti_v2_now();
+  int w = t.valid ? 76 : 36;
+  gfx_rrect(SCREEN_W - 10 - w, 5, w, 18, 9, p->panel, 220);
+  v2_battery(SCREEN_W - 38, 9, p->dim);
   if (t.valid) {
     char hm[8], *o = v2_put_2(hm, (uint32_t)t.hour);
     *o++ = ':';
     v2_put_2(o, (uint32_t)t.minute);
-    gfx_text_right(&np_font_body, SCREEN_W - 40, 17, hm, p->text, 256);
+    gfx_text(&np_font_small, SCREEN_W - 80, 18, hm, p->text, 256);
   }
 }
 
-void v2_footer(const char *hint) {
+/* (no more key hints at the bottom of the apps) */
+void v2_footer(const char *hint) { (void)hint; }
+
+/* The home screen's caption: the selected cell's description */
+void v2_caption(const char *text) {
   if (gfx_y1 <= V2_FOOT_Y) return;
   const sti_palette_t *p = sti_palette();
   gfx_fill(0, V2_FOOT_Y, SCREEN_W, SCREEN_H - V2_FOOT_Y, p->panel);
   gfx_fill(0, V2_FOOT_Y, SCREEN_W, 1, p->line);
-  gfx_text_center(&np_font_small, SCREEN_W / 2, V2_FOOT_Y + 13, hint, p->dim, 256);
+  gfx_text_center(&np_font_small, SCREEN_W / 2, V2_FOOT_Y + 13, text, p->dim, 256);
 }
 
 void v2_panel(int x, int y, int w, int h, int r) { gfx_rrect(x, y, w, h, r, sti_palette()->panel, 256); }
 
+/* A row of a list: a glassy card, the selected one in the accent's gradient with a
+ * soft shadow and a light edge. */
 void v2_row(int y, int h, bool sel, const char *label, const char *value, bool arrows) {
-  if (y >= gfx_y1 || y + h <= gfx_y0) return;
+  if (y - 6 >= gfx_y1 || y + h + 6 <= gfx_y0) return;
   const sti_palette_t *p = sti_palette();
-  gfx_rrect(10, y, SCREEN_W - 20, h, 8, sel ? p->acc : p->panel, 256);
-  color_t fg = sel ? p->dark : p->text;
+  if (sel) {
+    gfx_shadow(10, y + 2, SCREEN_W - 20, h, 10, 6, 90);
+    uint32_t top = gfx_lerp888(p->acc888, 0xFFFFFF, 40), bot = gfx_lerp888(p->acc888, 0, 50);
+    gfx_rrect(10, y, SCREEN_W - 20, h, 10, p->acc, 256);
+    gfx_vgrad(14, y + 1, SCREEN_W - 28, h - 2, top, bot);
+    gfx_corners(10, y, SCREEN_W - 20, h, 10, p->acc);
+    gfx_rrect(16, y + 1, SCREEN_W - 32, 1, 0, RGB(255, 255, 255), 90);
+  } else {
+    gfx_rrect(10, y, SCREEN_W - 20, h, 10, p->panel, p->light ? 230 : 200);
+    gfx_rrect_outline(10, y, SCREEN_W - 20, h, 10, 1, p->line, 160);
+  }
+  color_t fg = sel ? RGB(255, 255, 255) : p->text;
   int base = y + h / 2 + 5;
   gfx_text(&np_font_body, 22, base, label, fg, 256);
   if (!value) return;
   if (arrows) {
     int vw = gfx_text_width(&np_font_body, value);
-    gfx_icon(&np_icon_left, SCREEN_W - 40 - vw - 12, y + (h - 14) / 2, fg, sel ? 220 : 120);
+    gfx_icon(&np_icon_left, SCREEN_W - 40 - vw - 12, y + (h - 14) / 2, fg, sel ? 220 : 110);
     gfx_text_right(&np_font_body, SCREEN_W - 40, base, value, fg, 256);
-    gfx_icon(&np_icon_right, SCREEN_W - 32, y + (h - 14) / 2, fg, sel ? 220 : 120);
+    gfx_icon(&np_icon_right, SCREEN_W - 32, y + (h - 14) / 2, fg, sel ? 220 : 110);
   } else {
-    gfx_text_right(&np_font_small, SCREEN_W - 22, base - 1, value, sel ? p->dark : p->dim, 240);
+    gfx_text_right(&np_font_small, SCREEN_W - 22, base - 1, value, sel ? RGB(255, 255, 255) : p->dim, sel ? 230 : 240);
   }
+}
+
+/* A row with a round coloured badge on the left (a digit, a letter...) */
+void v2_row_badge(int y, int h, bool sel, uint32_t badge_rgb, const char *badge, const char *label, const char *value,
+                  bool arrows) {
+  if (y - 6 >= gfx_y1 || y + h + 6 <= gfx_y0) return;
+  v2_row(y, h, sel, "", value, arrows);
+  const sti_palette_t *p = sti_palette();
+  int cx = 30, cy = y + h / 2, r = h / 2 - 3;
+  color_t bc = gfx_rgb(badge_rgb);
+  if (sel) gfx_circle(cx, cy, r + 2, RGB(255, 255, 255), 200);
+  gfx_circle(cx, cy, r, bc, 256);
+  gfx_circle(cx - r / 3, cy - r / 3, r / 2, RGB(255, 255, 255), 50); /* a highlight */
+  if (badge) gfx_text_center(&np_font_small, cx, cy + 4, badge, RGB(255, 255, 255), 256);
+  gfx_text(&np_font_body, 48, y + h / 2 + 5, label, sel ? RGB(255, 255, 255) : p->text, 256);
 }
 
 /* Pointy-top hexagon of circumradius r, anti-aliased on its slanted edges. */

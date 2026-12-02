@@ -67,6 +67,34 @@ static void tabs(int tab) {
 
 static void big(const char *s, int y, color_t c) { gfx_text_center(&np_font_title, SCREEN_W / 2, y, s, c, 256); }
 
+/* sin of `deg` degrees, x256 (Bhaskara's approximation) */
+static int sin256(int deg) {
+  deg %= 360;
+  if (deg < 0) deg += 360;
+  int sign = deg >= 180 ? -1 : 1, x = deg % 180;
+  return sign * (256 * 4 * x * (180 - x)) / (40500 - x * (180 - x));
+}
+
+#define DIAL_CX (SCREEN_W / 2)
+#define DIAL_CY 132
+#define DIAL_R 66
+/* The dial: 60 marks around the time, the first `lit` in the accent (fading in), the
+ * last one white; every fifth mark is longer. */
+static void dial(int lit) {
+  const sti_palette_t *p = sti_palette();
+  if (gfx_y0 >= DIAL_CY + DIAL_R + 6 || gfx_y1 <= DIAL_CY - DIAL_R - 6) return;
+  gfx_circle(DIAL_CX, DIAL_CY, DIAL_R - 11, p->panel, 256);
+  gfx_circle(DIAL_CX, DIAL_CY, DIAL_R - 14, p->bg, 140);
+  for (int i = 0; i < 60; i++) {
+    int a = i * 6 - 90, sn = sin256(a), cs = sin256(a + 90);
+    int r = DIAL_R - (i % 5 == 0 ? 4 : 2);
+    int x = DIAL_CX + cs * r / 256, y = DIAL_CY + sn * r / 256;
+    bool on = i < lit, head = i == lit - 1;
+    color_t c = head ? RGB(255, 255, 255) : on ? gfx_mix(p->acc2, p->acc, 8 + i * 24 / 60) : p->line;
+    gfx_circle(x, y, i % 5 == 0 ? 3 : 2, c, on ? 256 : 200);
+  }
+}
+
 static void clock_scene(void *ctx) {
   clock_t_ *c = ctx;
   const sti_palette_t *p = sti_palette();
@@ -76,7 +104,6 @@ static void clock_scene(void *ctx) {
     color_t fg = c->alert_on ? p->dark : p->text;
     v2_glyph(V2_GLYPH_CLOCK, SCREEN_W / 2, 90, fg);
     gfx_text_center(&np_font_title, SCREEN_W / 2, 140, "Temps ecoule !", fg, 256);
-    gfx_text_center(&np_font_body, SCREEN_W / 2, 166, "Appuie sur une touche", fg, 256);
     return;
   }
   v2_background();
@@ -91,7 +118,8 @@ static void clock_scene(void *ctx) {
       o = v2_put_2(o, (uint32_t)t.minute);
       *o++ = ':';
       v2_put_2(o, (uint32_t)t.second);
-      big(line, 110, p->text);
+      dial(t.second + 1);
+      big(line, DIAL_CY + 4, p->text);
       char *d = v2_put(line, weekday_name((uint32_t)sti_v2_weekday(t.year, t.month, t.day)));
       *d++ = ' ';
       d = v2_put_uint(d, (uint32_t)t.day);
@@ -99,30 +127,28 @@ static void clock_scene(void *ctx) {
       d = v2_put(d, v2_month_name(t.month));
       *d++ = ' ';
       v2_put_uint(d, (uint32_t)t.year);
-      gfx_text_center(&np_font_body, SCREEN_W / 2, 134, line, p->acc, 256);
+      gfx_text_center(&np_font_body, SCREEN_W / 2, 226, line, p->acc, 256);
     } else {
-      big("--:--", 110, p->dim);
-      gfx_text_center(&np_font_body, SCREEN_W / 2, 134,
+      dial(0);
+      big("--:--", DIAL_CY + 4, p->dim);
+      gfx_text_center(&np_font_body, SCREEN_W / 2, 226,
                       sti_v2_cfg()->date ? "La calculatrice a redemarre" : "Heure non reglee", p->acc, 256);
     }
-    gfx_paragraph(&np_font_small, SCREEN_W / 2, 164, SCREEN_W - 40, 12,
-                  "Pas d'horloge sauvegardee accessible aux apps : l'heure avance tant que la "
-                  "calculatrice reste allumee et se regle a nouveau apres un redemarrage.",
-                  p->dim, 220);
-    v2_footer("OK regler   < > onglet   Back retour");
   } else if (c->tab == TAB_STOPWATCH) {
-    put_hms(line, sw_elapsed(), true);
-    big(line, 118, st.sw_running ? p->text : p->dim);
-    gfx_text_center(&np_font_body, SCREEN_W / 2, 146, st.sw_running ? "En marche" : sw_elapsed() ? "En pause" : "Pret",
+    uint32_t e = sw_elapsed();
+    put_hms(line, e, true);
+    dial(e ? (int)(e / 1000 % 60) + 1 : 0);
+    big(line, DIAL_CY + 4, st.sw_running ? p->text : p->dim);
+    gfx_text_center(&np_font_body, SCREEN_W / 2, 226, st.sw_running ? "En marche" : e ? "En pause" : "Pret",
                     st.sw_running ? p->acc : p->dim, 256);
-    v2_footer("OK marche/pause   <- remise a zero   < > onglet");
   } else {
-    put_hms(line, tm_remaining(), false);
-    big(line, 118, st.tm_running ? p->text : p->dim);
-    gfx_text_center(&np_font_body, SCREEN_W / 2, 146,
-                    st.tm_running ? "En marche" : tm_remaining() != st.tm_set ? "En pause" : "Haut/Bas : 1 min   + - : 10 s",
+    uint32_t left = tm_remaining();
+    put_hms(line, left, false);
+    dial(st.tm_set ? (int)((uint64_t)left * 60 / st.tm_set) : 0); /* what is left */
+    big(line, DIAL_CY + 4, st.tm_running ? p->text : p->dim);
+    gfx_text_center(&np_font_body, SCREEN_W / 2, 226,
+                    st.tm_running ? "En marche" : left != st.tm_set ? "En pause" : "Pret",
                     st.tm_running ? p->acc : p->dim, 256);
-    v2_footer("OK marche/pause   <- remise a zero   < > onglet");
   }
 }
 

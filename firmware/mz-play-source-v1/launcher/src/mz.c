@@ -208,12 +208,8 @@ static void header(const char *title, const char *right, bool panel) {
   if (right) gfx_text_right(&np_font_small, SCREEN_W - 10, 15, right, panel ? c_dim : C_DARK, 230);
 }
 
-static void footer(const char *hint) {
-  if (gfx_y1 <= FOOT_Y) return;
-  gfx_fill(0, FOOT_Y, SCREEN_W, SCREEN_H - FOOT_Y, c_panel);
-  gfx_fill(0, FOOT_Y, SCREEN_W, 1, c_line);
-  gfx_text_center(&np_font_small, SCREEN_W / 2, FOOT_Y + 13, hint, c_dim, 256);
-}
+/* (no more key hints at the bottom of the screens) */
+static void footer(const char *hint) { (void)hint; }
 
 /* une carte au degrade du theme ; dim : 0..256 vers le fond */
 static void card(int x, int y, int w, int h, int r, int dim) {
@@ -683,10 +679,10 @@ static void preview(list_t *l) {
     gfx_text_center(&np_font_body, x + w / 2, y + ih + 18, line, c_dim, 256);
 #if STI_USERLAND
     gfx_paragraph(&np_font_small, x + w / 2, y + ih + 36, w, 13,
-                  app_is_fav(apps[k].name) ? "Favori. OK pour lancer, Shift pour le retirer." : "OK pour lancer, Shift : favori.",
+                  app_is_fav(apps[k].name) ? "Favori" : "Jeu installe",
                   c_dim, 230);
 #else
-    gfx_paragraph(&np_font_small, x + w / 2, y + ih + 36, w, 13, T("Installed next to MZ. OK to launch it."), c_dim, 230);
+    gfx_paragraph(&np_font_small, x + w / 2, y + ih + 36, w, 13, "Installe a cote de MZ", c_dim, 230);
 #endif
     return;
   }
@@ -770,7 +766,7 @@ static void list_scene(void *ctx) {
   if (!l->n) {
     const char *msg = l->favs && !l->qn ? T("No favorites yet") : l->apps && !l->qn ? T("No other app installed") : T("Nothing found");
     gfx_text_center(&np_font_body, LIST_W / 2, 110, msg, c_dim, 256);
-    if (l->favs && !l->qn) gfx_paragraph(&np_font_small, LIST_W / 2, 130, LIST_W - 16, 13, T("In Games, press Shift on a game to add it."), c_dim, 220);
+    if (l->favs && !l->qn) gfx_paragraph(&np_font_small, LIST_W / 2, 130, LIST_W - 16, 13, "Aucun favori pour l'instant.", c_dim, 220);
   }
   preview(l);
   footer(l->apps ? T("OK launch   Letters search   Back") : T("OK play   Shift favorite   Letters search   Back"));
@@ -1234,11 +1230,21 @@ static int cards_home(bool returning) {
 #if STI_PACK
 /* MZ Play, the pack app: the game MZ asked for, else its games in the terminal (Toolbox: the cards) */
 int sti_home(bool returning) {
+  /* a game MZ asked for (its Favoris, Jeux...): leaving it leaves MZ Play too, back to
+   * MZ's main menu */
+  static bool asked_by_mz = false;
+  if (asked_by_mz) {
+    asked_by_mz = false;
+    return STI_QUIT;
+  }
   if (pack_launch >= 0) {
     int g = pack_launch;
     pack_launch = -1;
     save(); /* (without G: asked once) */
-    if (!np_game_ram_missing(g)) return g;
+    if (!np_game_ram_missing(g)) {
+      asked_by_mz = true;
+      return g;
+    }
   }
   return classic_home(returning);
 }

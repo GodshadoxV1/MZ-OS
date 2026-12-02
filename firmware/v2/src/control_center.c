@@ -69,10 +69,18 @@ static void cc_scene(void *ctx) {
     int y = V2_HEAD_H + 6 + i * ROW_STEP;
     bool arrows;
     const char *v = row_value(r, &arrows);
-    v2_row(y, ROW_H, r == s->row, row_label(r), v, arrows);
+    /* a coloured badge with the setting's initial */
+    static const uint32_t colors[N_ROWS] = {0xA66CFF, 0x5B6CFF, 0xFF6B9E, 0x22C08A, 0x2EC5E0, 0xFF6B5E, 0x3E8BFF,
+#if STI_USERLAND
+                                            0xFFB531,
+#endif
+                                            0x8C99AA};
+    char badge[2] = {row_label(r)[0], 0};
+    v2_row_badge(y, ROW_H, r == s->row, colors[r], badge, row_label(r), v, arrows);
     if (r == R_ACCENT && y < gfx_y1 && y + ROW_H > gfx_y0) {
       /* a swatch of the accent in use */
-      gfx_rrect(150, y + 6, 12, 12, 4, p->acc, 256);
+      gfx_rrect(160, y + 6, 12, 12, 4, p->acc, 256);
+      gfx_rrect_outline(160, y + 6, 12, 12, 4, 1, RGB(255, 255, 255), 160);
     }
   }
   /* scroll bar */
@@ -95,7 +103,7 @@ int sti_v2_sysinfo(char lines[][44], int max) {
   o = v2_put(o, sti_v2_target_name());
   v2_put(o, ")");
   LINE();
-  v2_put(o, "Mise a jour : 01/12/2026 (Epsilon 26.3/26.4)");
+  v2_put(o, "Mise a jour : 02/12/2026 (Epsilon 26.x)"); /* (43 characters at most: lines[][44]) */
   {
     int games, n_apps = sti_pack_info(&games);
     LINE();

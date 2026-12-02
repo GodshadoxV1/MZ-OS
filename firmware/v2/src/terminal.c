@@ -11,7 +11,7 @@
 #define OUT_LINES 48
 #define OUT_COLS 46
 #define HIST 8
-#define VIEW 13
+#define VIEW 12
 #define LINE_H 12
 
 enum { TERM_OK = 0, TERM_CLEAR = 1, TERM_EXIT = 2 };
@@ -179,28 +179,45 @@ void sti_v2_term_exec(const char *cmd, sti_term_print_t print, void *ctx) { exec
 static void term_scene(void *ctx) {
   (void)ctx;
   const sti_palette_t *p = sti_palette();
-  color_t bg = p->light ? RGB(250, 250, 252) : RGB(10, 12, 16);
-  gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, bg);
-  v2_header("Terminal", NULL);
+  v2_background();
+  v2_header("Terminal", "mz@os");
+  /* a console window: a title bar with three lights, the output on a dark glass */
+  int wx = 8, wy = V2_HEAD_H + 4, ww = SCREEN_W - 16, wh = 16 + VIEW * LINE_H + 8;
+  color_t glass = p->light ? RGB(24, 26, 32) : RGB(8, 10, 14);
+  if (gfx_y0 < wy + wh + 8 && gfx_y1 > wy - 4) {
+    gfx_shadow(wx, wy + 2, ww, wh, 10, 6, 110);
+    gfx_rrect(wx, wy, ww, wh, 10, glass, 245);
+    gfx_rrect(wx, wy, ww, 16, 8, RGB(34, 37, 46), 256);
+    gfx_fill(wx, wy + 10, ww, 6, RGB(34, 37, 46));
+    gfx_circle(wx + 12, wy + 8, 3, RGB(255, 95, 86), 256);
+    gfx_circle(wx + 23, wy + 8, 3, RGB(255, 189, 46), 256);
+    gfx_circle(wx + 34, wy + 8, 3, RGB(39, 201, 63), 256);
+    gfx_text_center(&np_font_small, SCREEN_W / 2, wy + 12, "mz@os : ~", RGB(150, 156, 170), 256);
+    gfx_rrect_outline(wx, wy, ww, wh, 10, 1, p->acc, 70);
+  }
   int first = T.count - VIEW - T.scroll;
   if (first < 0) first = 0;
   for (int i = 0; i < VIEW; i++) {
     int k = first + i;
     if (k >= T.count) break;
-    int y = V2_HEAD_H + 14 + i * LINE_H;
+    int y = wy + 16 + 12 + i * LINE_H;
     if (y - 10 >= gfx_y1 || y + 3 <= gfx_y0) continue;
     const char *s = T.out[k];
-    color_t c = s[0] == '>' ? p->acc : p->text;
-    gfx_text(&np_font_small, 8, y, s, c, 256);
+    bool cmd = s[0] == '>';
+    if (cmd) {
+      gfx_text(&np_font_small, wx + 8, y, "$", p->acc, 256);
+      gfx_text(&np_font_small, wx + 18, y, s + 1, RGB(255, 255, 255), 256);
+    } else {
+      gfx_text(&np_font_small, wx + 8, y, s, RGB(190, 230, 200), 256);
+    }
   }
   if (T.scroll) {
     char m[24], *o = v2_put(m, "+");
     o = v2_put_uint(o, (uint32_t)T.scroll);
     v2_put(o, " lignes");
-    gfx_text_right(&np_font_small, SCREEN_W - 8, V2_HEAD_H + 12, m, p->dim, 256);
+    gfx_text_right(&np_font_small, wx + ww - 8, wy + 12, m, p->acc, 256);
   }
-  v2_edit_draw(&T.ed, 6, 194, SCREEN_W - 12, true);
-  v2_footer("OK executer  Haut/Bas historique  < > defiler");
+  v2_edit_draw(&T.ed, 8, wy + wh + 6, SCREEN_W - 16, true);
 }
 
 int sti_v2_terminal(void) {

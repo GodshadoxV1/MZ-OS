@@ -158,8 +158,6 @@ static void prompt(const hack_t *h, uint32_t now) {
   }
   gfx_text(&np_font_small, 6, 198, line, white(), 256);
   if ((now / 450) % 2 == 0) gfx_fill(8 + gfx_text_width(&np_font_small, line), 188, 6, 12, white());
-  gfx_text(&np_font_small, 6, 220, "OK lancer   Shift favori   < > page", dim(), 256);
-  gfx_text(&np_font_small, 6, 234, "Boite a outils : menu   Back : quitter", dim(), 256);
 }
 
 /* OK: sudo, the password, the firewall, ACCES AUTORISE */
