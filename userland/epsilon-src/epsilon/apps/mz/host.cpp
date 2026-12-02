@@ -33,6 +33,9 @@
 #include <poincare/src/memory/tree_stack_checkpoint.h>
 #include <poincare/pool.h>
 #include <setjmp.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <string.h>
 
 extern "C" {
@@ -63,8 +66,19 @@ static char s_simArena[256 * 1024];
 #define _external_apps_RAM_end (s_simArena[sizeof(s_simArena)])
 #define USERLAND_ORIGIN (*Mz::SimHeader())
 namespace Mz {
+#ifdef __EMSCRIPTEN__
+/* the web simulator (32-bit WebAssembly memory): no fixed addresses, the flash's apps
+ * area and the file system are ordinary buffers, whose addresses fit in 32 bits */
+static uint8_t s_simApps[0x90400000 - 0x90190000];
+static uint8_t s_simRam[0x40000];
+static const uint32_t k_simAppsStart = reinterpret_cast<uintptr_t>(s_simApps);
+static const uint32_t k_simAppsEnd = k_simAppsStart + sizeof(s_simApps);
+static const uint32_t k_simStorage = reinterpret_cast<uintptr_t>(s_simRam);
+static constexpr uint32_t k_simStorageSize = 0x8000;
+#else
 static constexpr uint32_t k_simAppsStart = 0x90190000, k_simAppsEnd = 0x90400000;
 static constexpr uint32_t k_simStorage = 0x24000000, k_simStorageSize = 0x8000;
+#endif
 static void simPut(uint8_t*& o, const char* name, const char* content, uint32_t len) {
   uint32_t nlen = strlen(name) + 1, total = 2 + nlen + len;
   o[0] = total, o[1] = total >> 8;
@@ -75,6 +89,9 @@ static void simPut(uint8_t*& o, const char* name, const char* content, uint32_t 
 static const char* SimHeader() {
   static uint32_t header[12];
   if (header[0]) return reinterpret_cast<const char*>(header);
+#ifdef __EMSCRIPTEN__
+  memset(s_simApps, 0xFF, sizeof(s_simApps));
+#else
   void* flash = mmap(reinterpret_cast<void*>(0x90000000), 0x800000, PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
   void* ram = mmap(reinterpret_cast<void*>(0x24000000), 0x40000, PROT_READ | PROT_WRITE,
@@ -84,6 +101,7 @@ static const char* SimHeader() {
     abort();
   }
   memset(flash, 0xFF, 0x800000);
+#endif
   if (const char* path = getenv("MZ_SIM_APPS")) {
     FILE* f = fopen(path, "rb");
     if (!f) { fprintf(stderr, "MZ simulator: %s?\n", path); abort(); }
@@ -387,6 +405,13 @@ extern "C" void sti_host_demo_exam_led(bool enabled) {
 }
 
 Escher::App::Snapshot* AppsContainer::runMzShell() {
+#ifdef __EMSCRIPTEN__
+  /* web simulator (MZ tester): the page hides its loading spinner when Epsilon's run
+   * loop goes idle, which the shell (reading the keyboard itself) never does */
+  EM_ASM({
+    if (typeof Module.onEpsilonIdle === "function") Module.onEpsilonIdle();
+  });
+#endif
   for (;;) {
     /* Leave the current app and free the external apps RAM, as
      * switchToExternalApp does. After Home interrupted an installed app the

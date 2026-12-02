@@ -22,6 +22,26 @@ typedef struct {
   int row, top, n; /* n: builtin apps */
 } maths_t;
 
+/* The apps' names come in the calculator's language, in UTF-8 ("Probabilités"); MZ's
+ * fonts are ASCII: the accented letters lose their accent. */
+static const char *ascii_name(const char *s, char *out, int cap) {
+  static const char map[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+  int n = 0;
+  while (*s && n < cap - 1) {
+    unsigned char c = (unsigned char)*s;
+    if (c == 0xC3 && (unsigned char)s[1] >= 0x80 && (unsigned char)s[1] <= 0xBF) {
+      out[n++] = map[(unsigned char)s[1] - 0x80];
+      s += 2;
+    } else if (c >= 0x80) {
+      s++; /* other non-ASCII bytes are dropped */
+    } else {
+      out[n++] = *s++;
+    }
+  }
+  out[n] = 0;
+  return out;
+}
+
 static void maths_scene(void *ctx) {
   maths_t *s = ctx;
   const sti_palette_t *p = sti_palette();
@@ -37,9 +57,9 @@ static void maths_scene(void *ctx) {
     static const uint32_t colors[] = {0xFFB531, 0x3E8BFF, 0xF5C400, 0x22C08A, 0xA66CFF, 0xFF6B5E,
                                       0x2EC5E0, 0xFF8A3D, 0x5B6CFF, 0x48C774, 0xE0569B, 0x8C99AA};
     bool ok = sti_host_builtin_allowed(r);
-    char badge[4] = "";
+    char badge[4] = "", name[40];
     if (r < 9) badge[0] = (char)('1' + r);
-    v2_row_badge(y, ROW_H, r == s->row, ok ? colors[r % 12] : 0x6A6F78, badge, sti_host_builtin_name(r), ok ? NULL : "Examen", false);
+    v2_row_badge(y, ROW_H, r == s->row, ok ? colors[r % 12] : 0x6A6F78, badge, ascii_name(sti_host_builtin_name(r), name, sizeof name), ok ? NULL : "Examen", false);
   }
   if (total > VISIBLE) {
     int h = VISIBLE * ROW_STEP - 3, bh = h * VISIBLE / total;

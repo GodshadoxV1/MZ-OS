@@ -99,6 +99,11 @@ static void setHeldKeysInState(Ion::Keyboard::State& state,
 
 extern "C" uint64_t mz_sim_script_scan(uint64_t held) __attribute__((weak));
 
+/* MZ: the keys held through the simulator's own keyboard (the buttons of the web
+ * page, clicked or touched), for the shell, which reads the keyboard state rather
+ * than events */
+static uint64_t sMzVirtualHeld = 0;
+
 namespace Ion {
 namespace Keyboard {
 
@@ -144,6 +149,8 @@ State scan(bool forPython) {
                        sNumberOfKeyPairsPython);
   }
 
+  state = State(static_cast<uint64_t>(state) | sMzVirtualHeld);
+
   /* MZ simulator: the keys of a test script (apps/mz/host.cpp), if any */
   if (mz_sim_script_scan) {
     state = State(mz_sim_script_scan(static_cast<uint64_t>(state)));
@@ -170,12 +177,14 @@ static State heldSDLState() {
 }
 
 void keyDown(Ion::Keyboard::Key k) {
+  sMzVirtualHeld |= static_cast<uint64_t>(1) << static_cast<uint8_t>(k);
   State state = heldSDLState();
   state.setKey(k);
   Queue::sharedQueue()->push(state);
 }
 
 void keyUp(Ion::Keyboard::Key k) {
+  sMzVirtualHeld &= ~(static_cast<uint64_t>(1) << static_cast<uint8_t>(k));
   State state = heldSDLState();
   state.clearKey(k);
   Queue::sharedQueue()->push(state);
