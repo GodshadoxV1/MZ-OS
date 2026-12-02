@@ -27,7 +27,7 @@ FW = firmware/mz-play-source-v1
 V2 = firmware/v2
 MODELS = n0110 n0115 n0120
 
-.PHONY: firmware $(MODELS) host-test arm-check emu-test portal bundle-test stimg-check messaging-test web-kit play-kit web-install-test test serve clean
+.PHONY: firmware $(MODELS) simulator host-test arm-check emu-test portal bundle-test stimg-check messaging-test web-kit play-kit web-install-test test serve clean
 
 firmware: $(MODELS)
 
@@ -57,6 +57,10 @@ portal:
 	$(PY) scripts/rebuild_manifests.py
 	for f in web/assets/js/*.js web/sw.js; do node --check $$f || exit 1; done
 	@echo "portail : manifestes, couvertures et syntaxe JavaScript OK"
+
+# MZ in the browser, without a calculator (simulateur/MZ-Simulateur.html, Tester MZ.bat)
+simulator:
+	bash userland/build_simulator.sh
 
 web-kit:
 	$(PY) userland/tools/make_web_kit.py n0120

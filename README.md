@@ -30,6 +30,12 @@
 
 > ⚠️ Sauvegarde tes scripts avant l'installation. MZ OS n'a pas encore été testé sur une vraie N0120.
 
+## Tester sans calculatrice
+
+Double-clique sur **Tester MZ.bat** : MZ OS s'ouvre dans ton navigateur, sur une NumWorks simulée, avec le même code que sur la calculatrice (sur macOS et Linux, ouvre `simulateur/MZ-Simulateur.html`). Clique sur les touches dessinées, ou utilise le clavier : flèches, **Entrée** (OK), **Échap** (Back), **Tab** (boîte à outils), **Shift**.
+
+> Les jeux et MZ Play ne se lancent pas dans le simulateur : ce sont des programmes pour le processeur de la calculatrice.
+
 ## Utiliser MZ OS
 
 | Touche | Action |
