@@ -121,19 +121,15 @@
     for (var i = 0; i < chunk.length; i++) if (chunk[i] !== 0xff) return false;
     return true;
   }
-  /* The calculator writes block n at pointer + (n - 2) * 2048 (ion dfu_interface.cpp): the
-   * address is given once for 64 MiB, and blocks of 0xFF (the erased flash already holds
-   * them) are skipped. Faster than an address and a block 2 for each 2 KiB. */
+  /* As dfu-util does with DfuSe: the address before each block, always block 2. (Giving
+   * the address once and counting the blocks was refused by a real N0120 on the second
+   * block.) Blocks of 0xFF are skipped: the erased flash already holds them. */
   Dfu.prototype.write = async function (address, data, onProgress) {
-    var size = this.transferSize, step = size === 2048 ? 0xFFF0 : 1, block = 2;
-    for (var offset = 0; offset < data.length; offset += size, block++) {
-      var chunk = data.subarray(offset, Math.min(offset + size, data.length));
-      if (block === 2 || block - 2 >= step) {
-        await this.setAddress(address + offset);
-        block = 2;
-      }
+    for (var offset = 0; offset < data.length; offset += this.transferSize) {
+      var chunk = data.subarray(offset, Math.min(offset + this.transferSize, data.length));
       if (!erasedChunk(chunk)) {
-        await this.out(DNLOAD, block, chunk);
+        await this.setAddress(address + offset);
+        await this.out(DNLOAD, 2, chunk);
         await this.waitIdle("écriture " + hex(address + offset));
       }
       if (onProgress) onProgress(chunk.length);
