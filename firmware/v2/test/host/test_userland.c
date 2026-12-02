@@ -233,7 +233,7 @@ int main(int argc, char **argv) {
   key(eadk_key_right); /* Centre de controle */
   key(eadk_key_ok);
   wait_ms(150);
-  key_n(eadk_key_down, 8); /* Parametres NumWorks */
+  key_n(eadk_key_down, 6); /* Parametres NumWorks */
   wait_ms(150);
   snap("ul_control_center");
   key(eadk_key_ok);

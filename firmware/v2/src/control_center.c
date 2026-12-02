@@ -1,8 +1,8 @@
 /* MZ V2 — Control Center.
  *
  * Every row acts and is saved at once (mzos.py for the V2 preferences,
- * mzosplay.py for the theme shared with MZ Classic):
- *   Interface, Theme, Mode, Accent, Animations, Fond d'ecran (Chess, Mains MZ),
+ * mzosplay.py for the shared favourites):
+ *   Couleur (the only theme is MZ), Animations, Fond d'ecran (Chess, Mains MZ),
  *   Code PIN (screen), Informations systeme (screen), Parametres avances
  *   (MZ's reset / uninstall screen). */
 #include <string.h>
@@ -15,11 +15,11 @@
 #if STI_USERLAND
 /* userland: the official settings (language, exam mode, brightness...) are one row away */
 enum {
-  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_BOOT, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
+  R_ACCENT, R_ANIM, R_WALL, R_BOOT, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
 };
 #else
 enum {
-  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_BOOT, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
+  R_ACCENT, R_ANIM, R_WALL, R_BOOT, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
 };
 #endif
 #define ROW_H 24
@@ -31,7 +31,7 @@ typedef struct {
 } cc_t;
 
 static const char *row_label(int r) {
-  static const char *const l[N_ROWS] = {"Theme", "Mode", "Couleur", "Animations",
+  static const char *const l[N_ROWS] = {"Couleur", "Animations",
                                         "Fond d'ecran", "Demarrage / arret", "Code PIN", "Informations systeme",
 #if STI_USERLAND
                                         "Parametres NumWorks",
@@ -44,8 +44,6 @@ static const char *row_value(int r, bool *arrows) {
   const sti_v2_cfg_t *c = sti_v2_cfg();
   *arrows = true;
   switch (r) {
-    case R_THEME: return sti_theme_name(sti_theme_get());
-    case R_MODE: return sti_light_get() ? "Clair" : "Sombre";
     case R_ACCENT: return sti_v2_accent_name(c->accent);
     case R_ANIM: return c->animations ? "Oui" : "Non";
     case R_WALL: return sti_v2_wallpaper_name(c->wallpaper);
@@ -71,7 +69,7 @@ static void cc_scene(void *ctx) {
     bool arrows;
     const char *v = row_value(r, &arrows);
     /* a coloured badge with the setting's initial */
-    static const uint32_t colors[N_ROWS] = {0xA66CFF, 0x5B6CFF, 0xFF6B9E, 0x22C08A, 0x2EC5E0, 0xE0569B, 0xFF6B5E, 0x3E8BFF,
+    static const uint32_t colors[N_ROWS] = {0xFF6B9E, 0x22C08A, 0x2EC5E0, 0xE0569B, 0xFF6B5E, 0x3E8BFF,
 #if STI_USERLAND
                                             0xFFB531,
 #endif
@@ -80,17 +78,17 @@ static void cc_scene(void *ctx) {
     v2_row_badge(y, ROW_H, r == s->row, colors[r], badge, row_label(r), v, arrows);
     if (r == R_ACCENT && y < gfx_y1 && y + ROW_H > gfx_y0) {
       /* a swatch of the accent in use */
-      uint32_t a = sti_v2_accent_rgb(sti_v2_cfg()->accent); /* (the apps' palette is MZ Tools' colour) */
-      if (a) {
-        gfx_rrect(160, y + 6, 12, 12, 4, gfx_rgb(a), 256);
-        gfx_rrect_outline(160, y + 6, 12, 12, 4, 1, RGB(255, 255, 255), 160);
-      }
+      gfx_rrect(160, y + 6, 12, 12, 4, gfx_rgb(p->acc888), 256);
+      gfx_rrect_outline(160, y + 6, 12, 12, 4, 1, RGB(255, 255, 255), 160);
     }
   }
   /* scroll bar */
-  int h = VISIBLE * ROW_STEP - 3, bh = h * VISIBLE / N_ROWS, by = V2_HEAD_H + 6 + (h - bh) * s->top / (N_ROWS - VISIBLE);
-  gfx_rrect(SCREEN_W - 6, V2_HEAD_H + 6, 3, h, 1, p->panel, 256);
-  gfx_rrect(SCREEN_W - 6, by, 3, bh, 1, p->dim, 256);
+  if (N_ROWS > VISIBLE) {
+    int extra = N_ROWS - VISIBLE; /* (a variable: the division is never by zero) */
+    int h = VISIBLE * ROW_STEP - 3, bh = h * VISIBLE / N_ROWS, by = V2_HEAD_H + 6 + (h - bh) * s->top / (extra > 0 ? extra : 1);
+    gfx_rrect(SCREEN_W - 6, V2_HEAD_H + 6, 3, h, 1, p->panel, 256);
+    gfx_rrect(SCREEN_W - 6, by, 3, bh, 1, p->dim, 256);
+  }
   v2_footer("Haut/Bas choisir   < > modifier   OK ouvrir   Back");
 }
 
@@ -233,8 +231,6 @@ static int system_screen(void) {
 static int change(int r, int d) {
   sti_v2_cfg_t *c = sti_v2_cfg_mut();
   switch (r) {
-    case R_THEME: sti_theme_set(sti_theme_get() + d); break;
-    case R_MODE: sti_light_set(!sti_light_get()); break;
     case R_ACCENT:
       c->accent = (uint8_t)((c->accent + d + STI_ACCENT_COUNT) % STI_ACCENT_COUNT);
       sti_v2_save();

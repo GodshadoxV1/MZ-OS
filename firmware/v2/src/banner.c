@@ -17,11 +17,11 @@ enum { R_TEXT, R_SIZE, R_COLOR, R_SPEED, N_ROWS };
 
 static const struct {
   const char *name;
-  uint32_t rgb; /* 0: the colour of the theme */
+  uint32_t rgb; /* 0: the colour of the OS (Centre de controle) */
 } colors[] = {
     {"Blanc", 0xFFFFFF}, {"Rouge", 0xFF3B30}, {"Orange", 0xFF9500}, {"Jaune", 0xFFD60A},
     {"Vert", 0x34C759},  {"Cyan", 0x32D7F0},  {"Bleu", 0x0A84FF},   {"Violet", 0xBF5AF2},
-    {"Rose", 0xFF5C93},  {"Theme", 0},
+    {"Rose", 0xFF5C93},  {"MZ", 0},
 };
 #define N_COLORS (int)(sizeof colors / sizeof colors[0])
 static const struct {

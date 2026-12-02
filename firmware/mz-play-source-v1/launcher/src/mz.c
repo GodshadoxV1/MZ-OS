@@ -24,27 +24,19 @@ extern const np_icon_t sti_icon_star, sti_icon_people, sti_icon_gamepad, sti_ico
 
 /* ------------------------------------------------------------------ themes */
 
-typedef struct {
-  const char *name;
-  uint32_t acc, top, bottom;
-} theme_t;
-enum { TH_MZ, TH_MANGA, TH_MINECRAFT, TH_HACKER, TH_ZELDA, TH_CITY, N_THEMES };
-static const theme_t themes[N_THEMES] = {
-  {"MZ", 0x28FF6E, 0x0A3D1C, 0x000000}, /* the hacker look (black, the accent's colour) */
-  {"Manga", 0xFF5C93, 0xFFAAC8, 0xE91E63},
-  {"Minecraft", 0x6EB43C, 0x7DBE46, 0x79553A},
-  {"Hacker", 0x00E65A, 0x00963C, 0x00280F},
-  {"Zelda", 0xE8C547, 0x50AA5A, 0x1E5E3A},
-  {"City", 0x5AC8FA, 0xAA3CBE, 0x3949AB},
-};
+/* One theme: MZ, the hacker look (black, everything in the colour chosen in
+ * the Control Center; the MZ green by default). The old themes (Manga,
+ * Minecraft, Hacker, Zelda, City) and the light mode were removed; the T= and
+ * M= fields of mzosplay.py are still written for older readers. */
+#define MZ_GREEN 0x28FF6E
 
 static struct {
   uint8_t theme, light, card;
   uint8_t fav[NP_MAX_GAMES];
 #if STI_USERLAND
-} cfg = {TH_MZ, 0, 0, {0}}; /* the Calculatrice card first */
+} cfg = {0, 0, 0, {0}}; /* the Calculatrice card first */
 #else
-} cfg = {TH_MZ, 0, 1, {0}};
+} cfg = {0, 0, 1, {0}};
 #endif
 
 #if STI_USERLAND
@@ -116,28 +108,14 @@ static uint32_t bg888;
 
 static uint32_t acc888;
 static void apply_theme(void) {
-  const theme_t *t = &themes[cfg.theme];
-  /* MZ V2 : couleur d'accentuation choisie dans le Centre de controle (0 : celle du theme) */
+  /* the colour of the Control Center (0: the MZ green) */
   acc888 = sti_v2_accent_rgb(sti_v2_cfg()->accent);
-  if (!acc888) acc888 = t->acc;
-  c_acc = gfx_rgb(acc888);
+  if (!acc888) acc888 = MZ_GREEN;
   c_acc2 = gfx_rgb(gfx_lerp888(acc888, 0, 90));
-  if (cfg.theme == TH_MZ) {
-    /* MZ: black, everything in the accent's colour, whatever the light mode */
-    bg888 = 0x000000;
-    c_panel = gfx_rgb(gfx_lerp888(0, acc888, 26)), c_line = gfx_rgb(gfx_lerp888(0, acc888, 70));
-    c_text = c_acc, c_dim = gfx_rgb(gfx_lerp888(0, acc888, 150));
-    c_acc = gfx_rgb(gfx_lerp888(acc888, 0xFFFFFF, 60));
-  } else if (cfg.light) {
-    bg888 = 0xF0F1F5;
-    c_panel = RGB(255, 255, 255), c_line = RGB(212, 215, 224), c_text = RGB(25, 28, 35), c_dim = RGB(105, 110, 125);
-  } else if (cfg.theme == TH_HACKER) {
-    bg888 = 0x000000;
-    c_panel = RGB(0, 22, 8), c_line = RGB(0, 60, 25), c_text = RGB(170, 255, 190), c_dim = RGB(60, 160, 90);
-  } else {
-    bg888 = 0x12141A;
-    c_panel = RGB(32, 35, 44), c_line = RGB(48, 52, 64), c_text = RGB(240, 240, 245), c_dim = RGB(140, 145, 160);
-  }
+  bg888 = 0x000000;
+  c_panel = gfx_rgb(gfx_lerp888(0, acc888, 26)), c_line = gfx_rgb(gfx_lerp888(0, acc888, 70));
+  c_text = gfx_rgb(acc888), c_dim = gfx_rgb(gfx_lerp888(0, acc888, 150));
+  c_acc = gfx_rgb(gfx_lerp888(acc888, 0xFFFFFF, 60));
   c_bg = gfx_rgb(bg888);
 }
 
@@ -145,80 +123,18 @@ static void apply_theme(void) {
 static void save(void);
 static sti_palette_t palette;
 const sti_palette_t *sti_palette(void) {
-  const theme_t *t = &themes[cfg.theme];
-  bool mz = cfg.theme == TH_MZ;
-  palette = (sti_palette_t){c_bg, c_panel, c_line, c_text, c_dim, c_acc, c_acc2, mz ? RGB(0, 0, 0) : C_DARK,
-                            bg888, mz ? gfx_lerp888(0, acc888, 22) : t->top, mz ? 0 : t->bottom, acc888,
-                            cfg.light != 0 && !mz};
+  palette = (sti_palette_t){c_bg, c_panel, c_line, c_text, c_dim, c_acc, c_acc2, RGB(0, 0, 0),
+                            bg888, gfx_lerp888(0, acc888, 22), 0, acc888, false};
   return &palette;
 }
 void sti_apply_theme(void) { apply_theme(); }
-int sti_theme_count(void) { return N_THEMES; }
-int sti_theme_get(void) { return cfg.theme; }
-void sti_theme_set(int theme) {
-  cfg.theme = (uint8_t)(((theme % N_THEMES) + N_THEMES) % N_THEMES);
-  apply_theme();
-  save();
-}
-const char *sti_theme_name(int theme) { return theme >= 0 && theme < N_THEMES ? themes[theme].name : "?"; }
-bool sti_light_get(void) { return cfg.light != 0; }
-void sti_light_set(bool light) {
-  cfg.light = light;
-  apply_theme();
-  save();
-}
-
-static uint32_t hash(int x, int y) {
-  uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
-  h = (h ^ (h >> 13)) * 1274126177u;
-  return h ^ (h >> 16);
-}
-
-/* le motif du theme, sous la barre de titre (6 lignes) */
-static color_t pattern(int x, int y) {
-  switch (cfg.theme) {
-    case TH_MANGA:
-      return ((x + y) / 2) % 4 == 0 ? RGB(255, 240, 246) : c_acc2;
-    case TH_MINECRAFT: {
-      uint32_t h = hash(x / 2, y / 2) & 3;
-      if (y < 2) return h ? RGB(95, 160, 50) : RGB(120, 190, 70);
-      return h == 0 ? RGB(150, 108, 74) : h == 1 ? RGB(100, 70, 45) : RGB(121, 85, 58);
-    }
-    case TH_HACKER:
-      return hash(x / 2, y / 2) & 1 ? c_acc : 0;
-    case TH_ZELDA: {
-      int lx = x % 16 - 8;
-      return (lx < 0 ? -lx : lx) <= y ? c_acc : RGB(30, 94, 58);
-    }
-    case TH_CITY: {
-      int hgt = 1 + (int)(hash(x / 8, 7) % 6);
-      if (6 - y > hgt) return gfx_rgb(themes[TH_CITY].top);
-      return (x % 4 == 1 && y % 2 == 1 && (hash(x, y) & 3) == 0) ? RGB(255, 220, 90) : RGB(25, 22, 50);
-    }
-    default:
-      return y < 2 ? c_acc : c_acc2;
-  }
-}
-
-static void strip_rows(int y0) {
-  for (int y = NP_MAX(y0, gfx_y0); y < NP_MIN(y0 + 6, gfx_y1); y++)
-    for (int x = 0; x < SCREEN_W; x++) gfx_buf[(y - gfx_y0) * SCREEN_W + x] = pattern(x, y - y0);
-}
 
 #define HEAD_H 28
 #define FOOT_Y 222
 
 static void header(const char *title, const char *right, bool panel) {
-  if (cfg.theme == TH_MZ) { /* the MZ look: MZ's apps' console title */
-    v2_header(title, right);
-    return;
-  }
-  if (gfx_y0 >= HEAD_H) return;
-  gfx_fill(0, 0, SCREEN_W, HEAD_H - 6, panel ? c_panel : c_acc);
-  strip_rows(HEAD_H - 6);
-  color_t fg = panel ? c_acc : C_DARK;
-  gfx_text(&np_font_body, 10, 16, title, fg, 256);
-  if (right) gfx_text_right(&np_font_small, SCREEN_W - 10, 15, right, panel ? c_dim : C_DARK, 230);
+  (void)panel;
+  v2_header(title, right); /* MZ's apps' console title */
 }
 
 /* (no more key hints at the bottom of the screens) */
@@ -226,11 +142,10 @@ static void footer(const char *hint) { (void)hint; }
 
 /* une carte au degrade du theme ; dim : 0..256 vers le fond */
 static void card(int x, int y, int w, int h, int r, int dim) {
-  const theme_t *t = &themes[cfg.theme];
-  uint32_t top = cfg.theme == TH_MZ ? gfx_lerp888(0, acc888, 70) : t->top;
-  uint32_t bottom = cfg.theme == TH_MZ ? gfx_lerp888(0, acc888, 14) : t->bottom;
+  (void)r;
+  uint32_t top = gfx_lerp888(0, acc888, 70), bottom = gfx_lerp888(0, acc888, 14);
   gfx_vgrad(x, y, w, h, gfx_lerp888(top, bg888, dim), gfx_lerp888(bottom, bg888, dim));
-  if (cfg.theme == TH_MZ) v2_corners(x, y, w, h, 7, c_text);
+  v2_corners(x, y, w, h, 7, c_text);
 }
 
 /* ------------------------------------------------------------------ texte */
@@ -354,8 +269,6 @@ void sti_load(void) {
   const char *s = (const char *)np_file_read(SAVE_NAME, &n);
   if (s && n) {
     int v;
-    if ((v = value_after(s, n, "T=")) >= 0 && v < N_THEMES) cfg.theme = (uint8_t)v;
-    if ((v = value_after(s, n, "M=")) == 0 || v == 1) cfg.light = (uint8_t)v;
     if ((v = value_after(s, n, "C=")) >= 0 && v <= 4) cfg.card = (uint8_t)v;
     for (uint32_t i = 0; i + 3 < n; i++) {
       if (s[i] != 'F' || s[i + 1] != '=' || s[i + 2] != '"' || (i && s[i - 1] != '\n')) continue;
@@ -545,7 +458,7 @@ static void draw_home_card(home_t *h, int k, float d) {
   int x = (int)(160 + d * 152 - w / 2), y = 34 + (104 - hh) / 2 + (int)(6 * NP_MIN(ad, 1.f));
   if (x >= SCREEN_W || x + w <= 0) return;
   int dim = (int)(150 * NP_MIN(ad, 1.f)), r = 14;
-  if (ad < 0.5f) gfx_shadow(x, y + 4, w, hh, r, 10, cfg.light ? 60 : 140);
+  if (ad < 0.5f) gfx_shadow(x, y + 4, w, hh, r, 10, 140);
   int a = 256 - dim * 3 / 4;
   if (c == C_GAMES && h->demo >= 0) {
     const np_shot_t *sh = &np_games[h->demo].shots[0];
@@ -719,9 +632,8 @@ static void preview(list_t *l) {
 
 static void list_scene(void *ctx) {
   list_t *l = ctx;
-  bool mz = cfg.theme == TH_MZ;
-  if (mz) v2_background();
-  else gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, c_bg);
+  const bool mz = true; /* (MZ is the only theme) */
+  v2_background();
   char right[16];
   put_uint(right, (uint32_t)l->n);
 #if STI_USERLAND
@@ -913,7 +825,7 @@ int sti_ai_open(void) {
 
 /* ------------------------------------------------------------------ parametres */
 
-#define SET_ROWS 4
+#define SET_ROWS 3
 typedef struct {
   int row;
 } settings_t;
@@ -922,14 +834,14 @@ static void settings_scene(void *ctx) {
   settings_t *s = ctx;
   gfx_fill(0, gfx_y0, SCREEN_W, gfx_y1 - gfx_y0, c_bg);
   header(T("Parametres"), 0, false);
-  const char *labels[SET_ROWS] = {T("Mode"), T("Theme"), T("Manage games"), T("Interface")};
+  const char *labels[SET_ROWS] = {"Couleur", T("Manage games"), T("Interface")};
 #if STI_PACK
   /* MZ Play, the pack app: its games come from NumPlay (GPLv3), whose notice stays here */
-  labels[3] = "Credits";
-  const char *values[SET_ROWS] = {cfg.light ? T("Light") : T("Dark"), themes[cfg.theme].name, T("Reset, uninstall"),
+  labels[2] = "Credits";
+  const char *values[SET_ROWS] = {sti_v2_accent_name(sti_v2_cfg()->accent), T("Reset, uninstall"),
                                   "Jeux : NumPlay, Mason Chen (GPLv3)"};
 #else
-  const char *values[SET_ROWS] = {cfg.light ? T("Light") : T("Dark"), themes[cfg.theme].name, T("Reset, uninstall"),
+  const char *values[SET_ROWS] = {sti_v2_accent_name(sti_v2_cfg()->accent), T("Reset, uninstall"),
                                   T("OK : passer a MZ")};
 #endif
   for (int r = 0; r < SET_ROWS; r++) {
@@ -938,7 +850,7 @@ static void settings_scene(void *ctx) {
     gfx_rrect(10, y, SCREEN_W - 20, 24, 9, sel ? c_acc : c_panel, 256);
     color_t fg = sel ? C_DARK : c_text;
     gfx_text(&np_font_body, 22, y + 16, labels[r], fg, 256);
-    if (r < 2) {
+    if (r < 1) {
       gfx_icon(&np_icon_left, SCREEN_W - 40 - gfx_text_width(&np_font_body, values[r]) - 12, y + 5, fg, 200);
       gfx_text_right(&np_font_body, SCREEN_W - 40, y + 16, values[r], fg, 256);
       gfx_icon(&np_icon_right, SCREEN_W - 32, y + 5, fg, 200);
@@ -970,19 +882,19 @@ static int run_settings(void) {
     if (p & KB(eadk_key_back)) return -1;
     if (p & KB(eadk_key_up)) s.row = (s.row + SET_ROWS - 1) % SET_ROWS, dirty = true;
     if (p & KB(eadk_key_down)) s.row = (s.row + 1) % SET_ROWS, dirty = true;
-    if (s.row == 3 && is_ok(p) && !STI_PACK) {
+    if (s.row == 2 && is_ok(p) && !STI_PACK) {
       sti_v2_set_env(STI_ENV_OS);
       return STI_V2_SWITCH_ENV;
     }
     int d = (p & KB(eadk_key_left)) ? -1 : ((p & KB(eadk_key_right)) || is_ok(p)) ? 1 : 0;
-    if (d && s.row == 0) cfg.light ^= 1;
-    if (d && s.row == 1) cfg.theme = (uint8_t)((cfg.theme + d + N_THEMES) % N_THEMES);
-    if (d && s.row < 2) {
+    if (d && s.row == 0) { /* the colour of the Control Center (mzos.py) */
+      sti_v2_cfg_t *c = sti_v2_cfg_mut();
+      c->accent = (uint8_t)((c->accent + d + STI_ACCENT_COUNT) % STI_ACCENT_COUNT);
+      sti_v2_save();
       apply_theme();
-      save();
       dirty = true;
     }
-    if (s.row == 2 && is_ok(p)) {
+    if (s.row == 1 && is_ok(p)) {
       np_settings(); /* effacer la progression, desinstaller des jeux (NumPlay) */
       np_progress_backup();
       ui_init();

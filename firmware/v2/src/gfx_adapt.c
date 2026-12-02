@@ -57,8 +57,8 @@ static const struct {
   const char *name;
   uint32_t rgb;
 } accents[STI_ACCENT_COUNT] = {
-    {"Theme", 0},          {"Orange", 0xFF9800}, {"Rose", 0xFF5C93},  {"Vert", 0x4CC86E}, {"Cyan", 0x22C7E0},
-    {"Bleu", 0x4C7DFF},    {"Violet", 0xA66CFF}, {"Rouge", 0xF0503F}, {"Or", 0xF2C14E},
+    {"Vert MZ", 0},        {"Orange", 0xFF9800}, {"Rose", 0xFF5C93},  {"Vert", 0x4CC86E}, {"Cyan", 0x22C7E0},
+    {"Bleu", 0x4C7DFF},    {"Violet", 0xA66CFF}, {"Rouge", 0xF0503F}, {"Or", 0xF2C14E},  {"Blanc", 0xFFFFFF},
 };
 
 uint32_t sti_v2_accent_rgb(int a) { return a > 0 && a < STI_ACCENT_COUNT ? accents[a].rgb : 0; }
