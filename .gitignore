@@ -9,3 +9,6 @@ userland/epsilon-src/epsilon/apps/mz/play/
 userland/epsilon-src/epsilon/apps/mz/v2/
 userland/epsilon-src/epsilon/tools/
 firmware/mz-play-source-v1/games/matrices/output/
+
+# the browser simulator stays private (sent to the owner, not published)
+simulateur/

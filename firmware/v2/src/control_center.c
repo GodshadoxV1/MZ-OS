@@ -79,8 +79,11 @@ static void cc_scene(void *ctx) {
     v2_row_badge(y, ROW_H, r == s->row, colors[r], badge, row_label(r), v, arrows);
     if (r == R_ACCENT && y < gfx_y1 && y + ROW_H > gfx_y0) {
       /* a swatch of the accent in use */
-      gfx_rrect(160, y + 6, 12, 12, 4, p->acc, 256);
-      gfx_rrect_outline(160, y + 6, 12, 12, 4, 1, RGB(255, 255, 255), 160);
+      uint32_t a = sti_v2_accent_rgb(sti_v2_cfg()->accent); /* (the apps' palette is MZ Tools' colour) */
+      if (a) {
+        gfx_rrect(160, y + 6, 12, 12, 4, gfx_rgb(a), 256);
+        gfx_rrect_outline(160, y + 6, 12, 12, 4, 1, RGB(255, 255, 255), 160);
+      }
     }
   }
   /* scroll bar */

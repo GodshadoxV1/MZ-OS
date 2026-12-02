@@ -181,19 +181,14 @@ static void term_scene(void *ctx) {
   const sti_palette_t *p = sti_palette();
   v2_background();
   v2_header("Terminal", "mz@os");
-  /* a console window: a title bar with three lights, the output on a dark glass */
+  /* the console: a session bar, the output, the HUD's corners */
   int wx = 8, wy = V2_HEAD_H + 4, ww = SCREEN_W - 16, wh = 16 + VIEW * LINE_H + 8;
-  color_t glass = p->light ? RGB(24, 26, 32) : RGB(8, 10, 14);
   if (gfx_y0 < wy + wh + 8 && gfx_y1 > wy - 4) {
-    gfx_shadow(wx, wy + 2, ww, wh, 10, 6, 110);
-    gfx_rrect(wx, wy, ww, wh, 10, glass, 245);
-    gfx_rrect(wx, wy, ww, 16, 8, RGB(34, 37, 46), 256);
-    gfx_fill(wx, wy + 10, ww, 6, RGB(34, 37, 46));
-    gfx_circle(wx + 12, wy + 8, 3, RGB(255, 95, 86), 256);
-    gfx_circle(wx + 23, wy + 8, 3, RGB(255, 189, 46), 256);
-    gfx_circle(wx + 34, wy + 8, 3, RGB(39, 201, 63), 256);
-    gfx_text_center(&np_font_small, SCREEN_W / 2, wy + 12, "mz@os : ~", RGB(150, 156, 170), 256);
-    gfx_rrect_outline(wx, wy, ww, wh, 10, 1, p->acc, 70);
+    gfx_fill(wx, wy, ww, wh, gfx_mix(p->bg, p->text, 2));
+    gfx_fill(wx, wy, ww, 15, gfx_mix(p->bg, p->text, 7));
+    gfx_text(&np_font_small, wx + 8, wy + 11, "[ mz@os : ~ ]", p->text, 256);
+    gfx_text_right(&np_font_small, wx + ww - 8, wy + 11, "tty1", p->dim, 256);
+    v2_corners(wx, wy, ww, wh, 7, p->text);
   }
   int first = T.count - VIEW - T.scroll;
   if (first < 0) first = 0;
@@ -205,10 +200,10 @@ static void term_scene(void *ctx) {
     const char *s = T.out[k];
     bool cmd = s[0] == '>';
     if (cmd) {
-      gfx_text(&np_font_small, wx + 8, y, "$", p->acc, 256);
+      gfx_text(&np_font_small, wx + 8, y, "$", p->dim, 256);
       gfx_text(&np_font_small, wx + 18, y, s + 1, RGB(255, 255, 255), 256);
     } else {
-      gfx_text(&np_font_small, wx + 8, y, s, RGB(190, 230, 200), 256);
+      gfx_text(&np_font_small, wx + 8, y, s, p->text, 256);
     }
   }
   if (T.scroll) {

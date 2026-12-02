@@ -25,7 +25,7 @@ make -C firmware/v2 test-userland NWLINK=true EADK_INC=-I../../userland/epsilon-
 
 ## Simulateur dans le navigateur
 
-`simulateur/MZ-Simulateur.html` (ouvert par **Tester MZ.bat**) est le userland compilé en WebAssembly, en une seule page. Pour le reconstruire après une modification (Emscripten, à la version de `userland/epsilon-src/.emsdk-version`, est installé au premier lancement dans `~/.cache/mz-emsdk`, ou pris dans `EMSDK`) :
+`simulateur/MZ-Simulateur.html` (non publié : le dossier est ignoré par git) est le userland compilé en WebAssembly, en une seule page. Pour le reconstruire après une modification (Emscripten, à la version de `userland/epsilon-src/.emsdk-version`, est installé au premier lancement dans `~/.cache/mz-emsdk`, ou pris dans `EMSDK`) :
 
 ```sh
 bash userland/build_simulator.sh

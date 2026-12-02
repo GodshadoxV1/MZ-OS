@@ -1,7 +1,7 @@
 #!/bin/bash
 # MZ simulator for the browser: the same code as on the calculator (the Epsilon
 # userland with the MZ shell), compiled to WebAssembly in one HTML page that opens with a
-# double-click (Tester MZ.bat), without a calculator.
+# double-click, without a calculator. Not published: simulateur/ is ignored by git.
 #
 #   bash userland/build_simulator.sh
 #
