@@ -51,7 +51,7 @@ typedef enum {
   STI_ENV_COUNT
 } sti_env_t;
 
-#define STI_ACCENT_COUNT 9 /* 0 = colour of the theme */
+#define STI_ACCENT_COUNT 10 /* 0 = the MZ green */
 /* Wallpapers of the MZ home screen. 0 to 3 (plain, gradient, animated styles, Gallery
  * image) were removed: their numbers stay unused so that older mzos.py files fall back
  * to the installed wallpaper. */

@@ -45,7 +45,7 @@ static const struct {
     {"Calendrier", "Mois et evenements", V2_GLYPH_CALENDAR, 1, 2},
     {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 2, -3},
     {"Terminal", "Diagnostic du systeme", V2_GLYPH_TERMINAL, 2, -1},
-    {"Centre de controle", "Theme, PIN, systeme", V2_GLYPH_CONTROL, 2, 1},
+    {"Centre de controle", "Couleur, PIN, systeme", V2_GLYPH_CONTROL, 2, 1},
     {"MZ Tools", "Outils de hacker (simulation)", V2_GLYPH_LOCK, 2, 3},
 #else
     {"Jeux", "La bibliotheque MZ", V2_GLYPH_GAMES, 0, -2},
@@ -56,7 +56,7 @@ static const struct {
     {"Calendrier", "Mois et evenements", V2_GLYPH_CALENDAR, 1, 1},
     {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 1, 3},
     {"Terminal", "Diagnostic du systeme", V2_GLYPH_TERMINAL, 2, -2},
-    {"Centre de controle", "Theme, PIN, systeme", V2_GLYPH_CONTROL, 2, 0},
+    {"Centre de controle", "Couleur, PIN, systeme", V2_GLYPH_CONTROL, 2, 0},
     {"Fichiers", "Lire les documents importes", V2_GLYPH_FILES, 2, 2},
 #endif
 };

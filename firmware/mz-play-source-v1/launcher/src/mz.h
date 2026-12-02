@@ -38,12 +38,6 @@ typedef struct {
 const sti_palette_t *sti_palette(void);
 uint32_t mz_tools_rgb(void);     /* hacktools.c: the colour chosen in MZ Tools (mzhack.py) */
 void sti_apply_theme(void);           /* apres un changement de theme, de mode ou d'accent */
-int sti_theme_count(void);
-int sti_theme_get(void);
-void sti_theme_set(int theme);        /* enregistre */
-const char *sti_theme_name(int theme);
-bool sti_light_get(void);
-void sti_light_set(bool light);       /* enregistre */
 /* les ecrans de MZ-Play, ouverts aussi depuis l'accueil MZ-OS :
  * un jeu, -1 (retour), STI_QUIT ou STI_EXTERNAL */
 int sti_run_list(bool apps, bool favs);

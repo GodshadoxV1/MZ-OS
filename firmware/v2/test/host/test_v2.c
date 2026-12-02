@@ -477,7 +477,7 @@ static void scenario_control_center(void) {
   key(eadk_key_ok);
   wait_ms(200);
   snap("06_control_center");
-  key_n(eadk_key_down, 2); /* Accent (the Interface row was removed) */
+  /* Couleur: the first row (Theme and Mode were removed) */
   key(eadk_key_right);     /* Violet -> Rouge */
   key(eadk_key_right);     /* Or */
   key(eadk_key_down);      /* Animations */
@@ -504,31 +504,27 @@ static void scenario_control_center(void) {
   CHECK(strstr(t, "N=0") != 0);
   CHECK(strstr(t, "W=6") != 0);
   CHECK(strstr(t, "B=2") != 0); /* the Lycoris at switching on and off */
-  /* theme row changes the shared MZ-Play theme (mzosplay.py) */
+  /* the white colour: the last one */
   script_reset();
   wait_ms(100);
   key(eadk_key_down);
   key(eadk_key_down);
   key(eadk_key_ok);
-  /* Theme: the first row */
-  key(eadk_key_right);
-  key(eadk_key_down); /* Mode */
-  key(eadk_key_right);
+  key(eadk_key_right); /* Or -> Blanc */
   wait_ms(150);
-  snap("10_cc_theme_light");
-  key(eadk_key_left);
-  key(eadk_key_up);
-  key(eadk_key_left);
+  snap("10_cc_white");
+  key(eadk_key_back);
+  wait_ms(200);
+  snap("10b_home_white");
   run();
-  CHECK(strstr(rec_text("mzosplay.py"), "T=0") != 0);
-  CHECK(strstr(rec_text("mzosplay.py"), "M=0") != 0);
+  CHECK(strstr(rec_text("mzos.py"), "A=9") != 0);
 }
 
 static void goto_pin_settings(void) {
   key(eadk_key_down);
   key(eadk_key_down);
   key(eadk_key_ok);        /* Centre */
-  key_n(eadk_key_down, 6); /* Code PIN (after Demarrage / arret) */
+  key_n(eadk_key_down, 4); /* Code PIN (after Demarrage / arret) */
   key(eadk_key_ok);
   wait_ms(150);
 }
