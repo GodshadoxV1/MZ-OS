@@ -13,7 +13,7 @@
  *   Pare-feu           press OK while the cursor is in the gap, five layers
  *   Mainframe          type anything: each key writes code, until access
  *   Satellite          aim the dish with the arrows, hold on the signal
- *   Animations         choose one (Pluie Matrix, Oeil MZ, Lycoris, Radar, Hyperespace,
+ *   Animations         choose one (Pluie Matrix, Oeil MZ, Rose, Radar, Hyperespace,
  *                      Hexdump); Up/Down speed, Back to the list */
 #include <string.h>
 #include "sti_v2_ui.h"
@@ -137,7 +137,7 @@ static char *put_ip(char *o) {
 }
 
 enum { ANIM_RAIN, ANIM_EYE, ANIM_LYCORIS, ANIM_RADAR, ANIM_STARS, ANIM_HEX, N_ANIMS };
-static const char *const anims[N_ANIMS] = {"Pluie Matrix", "Oeil MZ", "Lycoris", "Radar", "Hyperespace", "Hexdump"};
+static const char *const anims[N_ANIMS] = {"Pluie Matrix", "Oeil MZ", "Rose", "Radar", "Hyperespace", "Hexdump"};
 
 static const char *const nets[] = {"Livebox-7A3F", "FreeWifi", "SFR_C2D8", "iPhone de Max",
                                    "CDI_Lycee", "Bbox-91E0", "NETGEAR42", "Salle_Info"};
