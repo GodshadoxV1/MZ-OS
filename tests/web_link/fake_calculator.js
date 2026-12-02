@@ -1,7 +1,7 @@
 /* A NumWorks N0120 on the official software, seen through WebUSB, for the browser installer test.
  * Injected before the page (Playwright addInitScript). DfuSe as the calculator does it:
- * DNLOAD 0x21 sets the address pointer, 0x41 erases a page, block n (n >= 2) writes at
- * pointer + (n - 2) * 2048 (ion dfu_interface.cpp),
+ * DNLOAD 0x21 sets the address pointer, 0x41 erases a page, block 2 writes at the
+ * pointer (a real N0120 refused block 3 with status 1, errTARGET),
  * an empty block 2 leaves DFU; UPLOAD block 2 reads at the pointer. Only the free slot
  * (shown in the interface string) may be erased; the active slot may be read.
  * window.__calc holds the flash (64 KiB pages), the erased pages and the leave address. */
@@ -67,7 +67,8 @@
         return { status: "ok" };
       }
       if (bytes.length === 0) { calc.leave = pointer; state = 7; return { status: "ok" }; }
-      const at = pointer + (setup.value - 2) * 2048;
+      if (setup.value !== 2) { state = 10; status = 1; return { status: "ok" }; }
+      const at = pointer;
       if (at < FREE_BASE || at + bytes.length > FREE_BASE + 0x400000) { state = 10; status = 3; return { status: "ok" }; }
       for (let i = 0; i < bytes.length; i++) {
         const p = page(at + i), o = (at + i) % PAGE;
