@@ -580,8 +580,14 @@ extern const uint32_t eadk_api_level = 0;
 /* MZ-Play's start flags (launcher/app_name.c): start as itself, no disguise */
 extern const unsigned char np_defaults[4] = {'D', 1, 0, 0};
 
+#if STI_SIMULATOR
+extern "C" uint64_t mz_sim_keys(uint64_t scanned);
+#endif
 eadk_keyboard_state_t eadk_keyboard_scan() {
   uint64_t state = Ion::Keyboard::scan();
+#if STI_SIMULATOR
+  state = mz_sim_keys(state);
+#endif
   return Mz::s_inShell ? Mz::watch(state) : state;
 }
 
