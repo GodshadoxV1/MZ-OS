@@ -15,11 +15,11 @@
 #if STI_USERLAND
 /* userland: the official settings (language, exam mode, brightness...) are one row away */
 enum {
-  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
+  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_BOOT, R_PIN, R_SYSTEM, R_EPSILON, R_ADVANCED, N_ROWS
 };
 #else
 enum {
-  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
+  R_THEME, R_MODE, R_ACCENT, R_ANIM, R_WALL, R_BOOT, R_PIN, R_SYSTEM, R_ADVANCED, N_ROWS
 };
 #endif
 #define ROW_H 24
@@ -31,8 +31,8 @@ typedef struct {
 } cc_t;
 
 static const char *row_label(int r) {
-  static const char *const l[N_ROWS] = {"Theme", "Mode", "Accent", "Animations",
-                                        "Fond d'ecran", "Code PIN", "Informations systeme",
+  static const char *const l[N_ROWS] = {"Theme", "Mode", "Couleur", "Animations",
+                                        "Fond d'ecran", "Demarrage / arret", "Code PIN", "Informations systeme",
 #if STI_USERLAND
                                         "Parametres NumWorks",
 #endif
@@ -49,6 +49,7 @@ static const char *row_value(int r, bool *arrows) {
     case R_ACCENT: return sti_v2_accent_name(c->accent);
     case R_ANIM: return c->animations ? "Oui" : "Non";
     case R_WALL: return sti_v2_wallpaper_name(c->wallpaper);
+    case R_BOOT: return mz_boot_name(c->boot);
     case R_PIN: *arrows = false; return sti_v2_pin_enabled() ? "Actif  >" : "Inactif  >";
     case R_SYSTEM: *arrows = false; return ">";
 #if STI_USERLAND
@@ -70,7 +71,7 @@ static void cc_scene(void *ctx) {
     bool arrows;
     const char *v = row_value(r, &arrows);
     /* a coloured badge with the setting's initial */
-    static const uint32_t colors[N_ROWS] = {0xA66CFF, 0x5B6CFF, 0xFF6B9E, 0x22C08A, 0x2EC5E0, 0xFF6B5E, 0x3E8BFF,
+    static const uint32_t colors[N_ROWS] = {0xA66CFF, 0x5B6CFF, 0xFF6B9E, 0x22C08A, 0x2EC5E0, 0xE0569B, 0xFF6B5E, 0x3E8BFF,
 #if STI_USERLAND
                                             0xFFB531,
 #endif
@@ -253,6 +254,10 @@ static int change(int r, int d) {
       sti_v2_save();
       break;
     }
+    case R_BOOT:
+      c->boot = (uint8_t)((c->boot + d + MZ_BOOT_COUNT) % MZ_BOOT_COUNT);
+      sti_v2_save();
+      break;
     default: break;
   }
   return 0;
@@ -270,12 +275,12 @@ int sti_v2_control_center(void) {
     if (p & V2_KB(eadk_key_up)) s.row = (s.row + N_ROWS - 1) % N_ROWS, dirty = true;
     if (p & V2_KB(eadk_key_down)) s.row = (s.row + 1) % N_ROWS, dirty = true;
     int d = (p & V2_KB(eadk_key_left)) ? -1 : (p & V2_KB(eadk_key_right)) ? 1 : 0;
-    if (!d && v2_is_ok(p) && s.row <= R_WALL) d = 1;
-    if (d && s.row <= R_WALL) {
+    if (!d && v2_is_ok(p) && s.row <= R_BOOT) d = 1;
+    if (d && s.row <= R_BOOT) {
       if (change(s.row, d) == STI_V2_SWITCH_ENV) return STI_V2_SWITCH_ENV;
       dirty = true;
     }
-    if (v2_is_ok(p) && s.row > R_WALL) {
+    if (v2_is_ok(p) && s.row > R_BOOT) {
       int r = STI_V2_BACK;
       if (s.row == R_PIN) r = sti_v2_pin_settings();
       else if (s.row == R_SYSTEM) r = system_screen();

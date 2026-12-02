@@ -70,6 +70,7 @@ typedef struct {
   uint8_t accent;         /* 0..STI_ACCENT_COUNT-1 */
   uint8_t animations;     /* 0/1 */
   uint8_t wallpaper;      /* STI_WALL_* */
+  uint8_t boot;           /* the screen when switching on and off: MZ_BOOT_* */
   char wall_image[STI_IMG_NAME_MAX]; /* record name of the wallpaper image */
   /* Wall-clock base. The calculator has no battery-backed clock reachable
    * from apps: the user sets date/time and it advances with
@@ -153,9 +154,11 @@ int sti_v2_terminal(void);
 int sti_v2_banner(void); /* Texte defilant (banner.c) */
 int sti_v2_hacktools(void); /* MZ Tools: fake hacker tools, visual only (hacktools.c) */
 /* The eye of console characters (eye.c): opening MZ Tools, switching on, switching off */
-enum { MZ_EYE_APP, MZ_EYE_ON, MZ_EYE_OFF, MZ_EYE_WATCH };
+enum { MZ_EYE_APP, MZ_EYE_ON, MZ_EYE_OFF, MZ_EYE_WATCH, MZ_LYCORIS_WATCH };
+enum { MZ_BOOT_NONE, MZ_BOOT_EYE, MZ_BOOT_LYCORIS, MZ_BOOT_COUNT };
+const char *mz_boot_name(int b);
 void mz_eye_play(int mode);
-int mz_eye_watch(void); /* until Back (STI_V2_BACK) or Home (STI_V2_QUIT) */
+int mz_eye_watch(bool lycoris); /* the eye or the Lycoris, until Back (STI_V2_BACK) or Home (STI_V2_QUIT) */
 int sti_v2_files(void);
 int sti_v2_calendar(void);
 int sti_v2_pin_settings(void);

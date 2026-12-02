@@ -42,6 +42,7 @@ void sti_v2_cfg_defaults(sti_v2_cfg_t *c) {
   /* the N0110 and N0115 run at 216 MHz: lighter by default (still a setting) */
   c->animations = (STI_TARGET == STI_TARGET_N0110 || STI_TARGET == STI_TARGET_N0115) ? 0 : 1;
   c->wallpaper = sti_install_wallpaper_default();
+  c->boot = MZ_BOOT_EYE;
 }
 
 /* ------------------------------------------------------------ text format */
@@ -71,6 +72,7 @@ int sti_v2_cfg_serialize(const sti_v2_cfg_t *c, char *out, int cap) {
   o = line_u(o, end, "A=", c->accent);
   o = line_u(o, end, "N=", c->animations);
   o = line_u(o, end, "W=", c->wallpaper);
+  o = line_u(o, end, "B=", c->boot);
   o = line_u(o, end, "K=", sti_install_wallpaper_id());
   o = put(o, end, "I=");
   o = put(o, end, c->wall_image);
@@ -119,6 +121,7 @@ bool sti_v2_cfg_parse(sti_v2_cfg_t *c, const char *s, uint32_t n) {
   if (field_u(s, n, "N=", 1, &v)) c->animations = (uint8_t)v, any = true;
   if (field_u(s, n, "W=", STI_WALL_COUNT - 1, &v) && sti_v2_wallpaper_available((int)v)) c->wallpaper = (uint8_t)v;
   if (field_u(s, n, "W=", 0xFF, &v)) any = true;
+  if (field_u(s, n, "B=", MZ_BOOT_COUNT - 1, &v)) c->boot = (uint8_t)v;
   const char *img = field(s, n, "I=", &len);
   if (img && len < STI_IMG_NAME_MAX) {
     memcpy(c->wall_image, img, len);

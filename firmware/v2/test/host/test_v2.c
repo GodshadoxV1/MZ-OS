@@ -486,6 +486,10 @@ static void scenario_control_center(void) {
   key(eadk_key_left);      /* Mains MZ (default) -> Chess (Uni, Degrade, Anime and Image were removed) */
   wait_ms(150);
   snap("07_control_center_changed");
+  key(eadk_key_down);      /* Demarrage / arret */
+  key(eadk_key_right);     /* Oeil -> Lycoris */
+  wait_ms(150);
+  snap("07b_boot_lycoris");
   key_n(eadk_key_down, 2); /* Informations systeme */
   key(eadk_key_ok);
   wait_ms(200);
@@ -499,6 +503,7 @@ static void scenario_control_center(void) {
   CHECK(strstr(t, "A=8") != 0);
   CHECK(strstr(t, "N=0") != 0);
   CHECK(strstr(t, "W=6") != 0);
+  CHECK(strstr(t, "B=2") != 0); /* the Lycoris at switching on and off */
   /* theme row changes the shared MZ-Play theme (mzosplay.py) */
   script_reset();
   wait_ms(100);
@@ -523,7 +528,7 @@ static void goto_pin_settings(void) {
   key(eadk_key_down);
   key(eadk_key_down);
   key(eadk_key_ok);        /* Centre */
-  key_n(eadk_key_down, 5); /* Code PIN (the "Style anime" and Interface rows were removed) */
+  key_n(eadk_key_down, 6); /* Code PIN (after Demarrage / arret) */
   key(eadk_key_ok);
   wait_ms(150);
 }
