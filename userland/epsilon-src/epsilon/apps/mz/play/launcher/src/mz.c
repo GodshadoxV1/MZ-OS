@@ -137,7 +137,28 @@ static void apply_theme(void) {
 /* ---- partage avec MZ V2 (mz.h) */
 static void save(void);
 static sti_palette_t palette;
+/* The hacker look of MZ's apps (opened from its home screen): black, in the colour
+ * chosen in MZ Tools (mzhack.py), whatever the theme */
+static bool hacker_on;
+static sti_palette_t hacker_pal;
+void sti_hacker_mode(bool on) {
+  hacker_on = on;
+  if (!on) return;
+  uint32_t c = mz_tools_rgb();
+  hacker_pal = (sti_palette_t){RGB(0, 0, 0),
+                               gfx_rgb(gfx_lerp888(0, c, 26)),
+                               gfx_rgb(gfx_lerp888(0, c, 70)),
+                               gfx_rgb(c),
+                               gfx_rgb(gfx_lerp888(0, c, 150)),
+                               gfx_rgb(gfx_lerp888(c, 0xFFFFFF, 60)),
+                               gfx_rgb(gfx_lerp888(c, 0, 110)),
+                               RGB(0, 0, 0),
+                               0, gfx_lerp888(0, c, 22), 0, c, false};
+}
+bool sti_hacker_mode_on(void) { return hacker_on; }
+
 const sti_palette_t *sti_palette(void) {
+  if (hacker_on) return &hacker_pal;
   const theme_t *t = &themes[cfg.theme];
   palette = (sti_palette_t){c_bg, c_panel, c_line, c_text, c_dim, c_acc, c_acc2, C_DARK,
                             bg888, t->top, t->bottom, acc888, cfg.light != 0};

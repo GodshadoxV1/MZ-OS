@@ -36,6 +36,9 @@ typedef struct {
   bool light;
 } sti_palette_t;
 const sti_palette_t *sti_palette(void);
+void sti_hacker_mode(bool on);   /* the hacker palette of MZ's apps (black, MZ Tools' colour) */
+bool sti_hacker_mode_on(void);
+uint32_t mz_tools_rgb(void);     /* hacktools.c: the colour chosen in MZ Tools (mzhack.py) */
 void sti_apply_theme(void);           /* apres un changement de theme, de mode ou d'accent */
 int sti_theme_count(void);
 int sti_theme_get(void);

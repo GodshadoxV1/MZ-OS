@@ -58,10 +58,12 @@ static void tabs(int tab) {
   const sti_palette_t *p = sti_palette();
   static const char *const names[N_TABS] = {"Heure", "Chrono", "Minuteur"};
   int w = 92, x0 = (SCREEN_W - N_TABS * w) / 2, y = V2_HEAD_H + 8;
-  gfx_rrect(x0 - 3, y - 3, N_TABS * w + 6, 26, 10, p->panel, 256);
   for (int i = 0; i < N_TABS; i++) {
-    if (i == tab) gfx_rrect(x0 + i * w, y, w, 20, 8, p->acc, 256);
-    gfx_text_center(&np_font_body, x0 + i * w + w / 2, y + 15, names[i], i == tab ? p->dark : p->dim, 256);
+    char t[20], *o = v2_put(t, i == tab ? "[ " : "  ");
+    for (const char *c = names[i]; *c; c++) *o++ = (*c >= 'a' && *c <= 'z') ? (char)(*c - 32) : *c;
+    v2_put(o, i == tab ? " ]" : "  ");
+    if (i == tab) gfx_fill(x0 + i * w + 4, y, w - 8, 20, gfx_mix(p->bg, p->text, 7));
+    gfx_text_center(&np_font_small, x0 + i * w + w / 2, y + 14, t, i == tab ? RGB(255, 255, 255) : p->dim, 256);
   }
 }
 

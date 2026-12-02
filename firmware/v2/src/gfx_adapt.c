@@ -108,16 +108,29 @@ const char *v2_day_short(int wd) {
 }
 
 /* ------------------------------------------------------------------ pieces */
-/* The V2 apps' backdrop: a vertical gradient of the theme's background with a faint
- * glow of the accent in the top right corner. */
+/* The V2 apps' backdrop, as a console: the background with a faint glow of the
+ * accent at the top, every third row darker (scanlines), a sparse grid of dots. */
 void v2_background(void) {
   const sti_palette_t *p = sti_palette();
-  uint32_t bottom = gfx_lerp888(p->bg888, p->acc888, p->light ? 18 : 26);
-  gfx_vgrad(0, 0, SCREEN_W, SCREEN_H, p->bg888, bottom);
-  if (gfx_y0 < 120) {
-    gfx_circle(SCREEN_W - 30, 10, 90, p->acc, p->light ? 10 : 16);
-    gfx_circle(SCREEN_W - 20, 0, 50, p->acc, p->light ? 10 : 14);
+  for (int y = gfx_y0; y < gfx_y1; y++) {
+    int g = y < 90 ? (90 - y) / 30 : 0;
+    color_t c = y % 3 == 2 ? gfx_mix(p->bg, RGB(0, 0, 0), 10) : gfx_mix(p->bg, p->acc, g);
+    gfx_fill(0, y, SCREEN_W, 1, c);
+    if (y % 24 == 12)
+      for (int x = 12; x < SCREEN_W; x += 24) gfx_fill(x, y, 1, 1, p->line);
   }
+}
+
+/* the HUD's corner brackets around (x, y, w, h) */
+void v2_corners(int x, int y, int w, int h, int len, color_t c) {
+  gfx_fill(x, y, len, 1, c);
+  gfx_fill(x, y, 1, len, c);
+  gfx_fill(x + w - len, y, len, 1, c);
+  gfx_fill(x + w - 1, y, 1, len, c);
+  gfx_fill(x, y + h - 1, len, 1, c);
+  gfx_fill(x, y + h - len, 1, len, c);
+  gfx_fill(x + w - len, y + h - 1, len, 1, c);
+  gfx_fill(x + w - 1, y + h - len, 1, len, c);
 }
 
 void v2_battery(int x, int y, color_t c) {
@@ -134,90 +147,95 @@ void v2_battery(int x, int y, color_t c) {
   if (w > 0) gfx_rrect(x + 2, y + 2, w, 6, 2, fill, 256);
 }
 
-/* The title of an app: an accent mark, the title, a line fading out to the right;
- * on the right the given text, else the time and the battery in a chip. */
+/* The title bar of an app, as a console: "> TITLE" with a blinking cursor, a line
+ * fading out to the right, the time and the battery (or the given text) on the right,
+ * and the HUD's corners around the screen. */
 void v2_header(const char *title, const char *right) {
-  if (gfx_y0 >= V2_HEAD_H) return;
   const sti_palette_t *p = sti_palette();
-  gfx_rrect(10, 7, 4, 15, 2, p->acc, 256);
-  gfx_text(&np_font_body, 21, 20, title, p->text, 256);
+  v2_corners(2, 2, SCREEN_W - 4, SCREEN_H - 4, 10, p->line);
+  if (gfx_y0 >= V2_HEAD_H) return;
+  char t[40], *o = t;
+  *o++ = '>';
+  *o++ = ' ';
+  for (const char *c = title; *c && o < t + sizeof t - 2; c++) *o++ = (*c >= 'a' && *c <= 'z') ? (char)(*c - 32) : *c;
+  *o = 0;
+  int tx = gfx_text(&np_font_small, 12, 18, t, p->text, 256);
+  if ((np_millis() / 500) & 1) gfx_fill(tx + 2, 9, 5, 10, p->text);
   for (int x = 0; x < SCREEN_W - 20; x += 4)
-    gfx_fill(10 + x, V2_HEAD_H - 1, 4, 1, gfx_mix(p->acc, p->bg, x * 32 / (SCREEN_W - 20)));
+    gfx_fill(10 + x, V2_HEAD_H - 2, 4, 1, gfx_mix(p->text, p->bg, x * 32 / (SCREEN_W - 20)));
   if (right) {
-    int w = gfx_text_width(&np_font_small, right) + 16;
-    gfx_rrect(SCREEN_W - 10 - w, 5, w, 18, 9, p->panel, 220);
-    gfx_text_center(&np_font_small, SCREEN_W - 10 - w / 2, 18, right, p->text, 256);
+    gfx_text_right(&np_font_small, SCREEN_W - 12, 18, right, p->dim, 256);
     return;
   }
-  sti_datetime_t t = sti_v2_now();
-  int w = t.valid ? 76 : 36;
-  gfx_rrect(SCREEN_W - 10 - w, 5, w, 18, 9, p->panel, 220);
-  v2_battery(SCREEN_W - 38, 9, p->dim);
-  if (t.valid) {
-    char hm[8], *o = v2_put_2(hm, (uint32_t)t.hour);
-    *o++ = ':';
-    v2_put_2(o, (uint32_t)t.minute);
-    gfx_text(&np_font_small, SCREEN_W - 80, 18, hm, p->text, 256);
+  v2_battery(SCREEN_W - 34, 9, p->dim);
+  sti_datetime_t d = sti_v2_now();
+  if (d.valid) {
+    char hm[8], *h = v2_put_2(hm, (uint32_t)d.hour);
+    *h++ = ':';
+    v2_put_2(h, (uint32_t)d.minute);
+    gfx_text_right(&np_font_small, SCREEN_W - 42, 18, hm, p->dim, 256);
   }
 }
 
 /* (no more key hints at the bottom of the apps) */
 void v2_footer(const char *hint) { (void)hint; }
 
-/* The home screen's caption: the selected cell's description */
+/* The home screen's caption: the selected cell's description, without a bar */
 void v2_caption(const char *text) {
   if (gfx_y1 <= V2_FOOT_Y) return;
-  const sti_palette_t *p = sti_palette();
-  gfx_fill(0, V2_FOOT_Y, SCREEN_W, SCREEN_H - V2_FOOT_Y, p->panel);
-  gfx_fill(0, V2_FOOT_Y, SCREEN_W, 1, p->line);
-  gfx_text_center(&np_font_small, SCREEN_W / 2, V2_FOOT_Y + 13, text, p->dim, 256);
+  gfx_text_center(&np_font_small, SCREEN_W / 2 + 1, V2_FOOT_Y + 14, text, RGB(0, 0, 0), 200);
+  gfx_text_center(&np_font_small, SCREEN_W / 2, V2_FOOT_Y + 13, text, sti_palette()->dim, 256);
 }
 
-void v2_panel(int x, int y, int w, int h, int r) { gfx_rrect(x, y, w, h, r, sti_palette()->panel, 256); }
+void v2_panel(int x, int y, int w, int h, int r) {
+  const sti_palette_t *p = sti_palette();
+  gfx_rrect(x, y, w, h, r < 4 ? r : 4, gfx_mix(p->bg, p->text, 3), 256);
+  v2_corners(x, y, w, h, 6, p->dim);
+}
 
-/* A row of a list: a glassy card, the selected one in the accent's gradient with a
- * soft shadow and a light edge. */
+/* A row of a list, as in MZ Tools: the selected one in a band of the colour fading
+ * to the right, a solid edge and the HUD's corners; the others as plain text. */
 void v2_row(int y, int h, bool sel, const char *label, const char *value, bool arrows) {
-  if (y - 6 >= gfx_y1 || y + h + 6 <= gfx_y0) return;
+  if (y - 3 >= gfx_y1 || y + h + 3 <= gfx_y0) return;
   const sti_palette_t *p = sti_palette();
   if (sel) {
-    gfx_shadow(10, y + 2, SCREEN_W - 20, h, 10, 6, 90);
-    uint32_t top = gfx_lerp888(p->acc888, 0xFFFFFF, 40), bot = gfx_lerp888(p->acc888, 0, 50);
-    gfx_rrect(10, y, SCREEN_W - 20, h, 10, p->acc, 256);
-    gfx_vgrad(14, y + 1, SCREEN_W - 28, h - 2, top, bot);
-    gfx_corners(10, y, SCREEN_W - 20, h, 10, p->acc);
-    gfx_rrect(16, y + 1, SCREEN_W - 32, 1, 0, RGB(255, 255, 255), 90);
+    for (int x = 0; x < SCREEN_W - 24; x += 6)
+      gfx_fill(12 + x, y, 6, h, gfx_mix(p->bg, p->text, 10 - x * 10 / (SCREEN_W - 24)));
+    gfx_fill(12, y, 3, h, p->text);
+    v2_corners(10, y - 2, SCREEN_W - 20, h + 4, 5, p->text);
   } else {
-    gfx_rrect(10, y, SCREEN_W - 20, h, 10, p->panel, p->light ? 230 : 200);
-    gfx_rrect_outline(10, y, SCREEN_W - 20, h, 10, 1, p->line, 160);
+    for (int x = 22; x < SCREEN_W - 22; x += 3) gfx_fill(x, y + h, 1, 1, p->line);
   }
   color_t fg = sel ? RGB(255, 255, 255) : p->text;
-  int base = y + h / 2 + 5;
-  gfx_text(&np_font_body, 22, base, label, fg, 256);
+  int base = y + h / 2 + 4;
+  gfx_text(&np_font_small, 22, base, label, fg, 256);
   if (!value) return;
   if (arrows) {
-    int vw = gfx_text_width(&np_font_body, value);
-    gfx_icon(&np_icon_left, SCREEN_W - 40 - vw - 12, y + (h - 14) / 2, fg, sel ? 220 : 110);
-    gfx_text_right(&np_font_body, SCREEN_W - 40, base, value, fg, 256);
-    gfx_icon(&np_icon_right, SCREEN_W - 32, y + (h - 14) / 2, fg, sel ? 220 : 110);
+    char v[40], *o = v2_put(v, "< ");
+    o = v2_put(o, value);
+    v2_put(o, " >");
+    gfx_text_right(&np_font_small, SCREEN_W - 20, base, v, sel ? fg : p->dim, 256);
   } else {
-    gfx_text_right(&np_font_small, SCREEN_W - 22, base - 1, value, sel ? RGB(255, 255, 255) : p->dim, sel ? 230 : 240);
+    gfx_text_right(&np_font_small, SCREEN_W - 20, base, value, sel ? fg : p->dim, 256);
   }
 }
 
-/* A row with a round coloured badge on the left (a digit, a letter...) */
+/* A row with its index before the label, as "01" (the badge's text; its colour is
+ * not used in the hacker look) */
 void v2_row_badge(int y, int h, bool sel, uint32_t badge_rgb, const char *badge, const char *label, const char *value,
                   bool arrows) {
-  if (y - 6 >= gfx_y1 || y + h + 6 <= gfx_y0) return;
+  (void)badge_rgb;
+  if (y - 3 >= gfx_y1 || y + h + 3 <= gfx_y0) return;
   v2_row(y, h, sel, "", value, arrows);
   const sti_palette_t *p = sti_palette();
-  int cx = 30, cy = y + h / 2, r = h / 2 - 3;
-  color_t bc = gfx_rgb(badge_rgb);
-  if (sel) gfx_circle(cx, cy, r + 2, RGB(255, 255, 255), 200);
-  gfx_circle(cx, cy, r, bc, 256);
-  gfx_circle(cx - r / 3, cy - r / 3, r / 2, RGB(255, 255, 255), 50); /* a highlight */
-  if (badge) gfx_text_center(&np_font_small, cx, cy + 4, badge, RGB(255, 255, 255), 256);
-  gfx_text(&np_font_body, 48, y + h / 2 + 5, label, sel ? RGB(255, 255, 255) : p->text, 256);
+  int base = y + h / 2 + 4;
+  if (badge && badge[0]) {
+    char b[8], *o = b;
+    if (badge[1] == 0 && badge[0] >= '0' && badge[0] <= '9') *o++ = '0';
+    v2_put(o, badge);
+    gfx_text(&np_font_small, 22, base, b, sel ? p->text : p->dim, 256);
+  }
+  gfx_text(&np_font_small, 46, base, label, sel ? RGB(255, 255, 255) : p->text, 256);
 }
 
 /* Pointy-top hexagon of circumradius r, anti-aliased on its slanted edges. */
@@ -506,17 +524,20 @@ static void modal_scene(void *ctx) {
   const sti_palette_t *p = sti_palette();
   v2_background();
   int x = 24, y = 56, w = SCREEN_W - 48, h = 128;
-  gfx_shadow(x, y + 4, w, h, 14, 10, p->light ? 50 : 140);
-  gfx_rrect(x, y, w, h, 14, p->panel, 256);
-  gfx_fill(x + 16, y + 34, w - 32, 1, p->line);
-  gfx_text_center(&np_font_body, SCREEN_W / 2, y + 24, m->title, p->acc, 256);
-  int b = gfx_paragraph(&np_font_small, SCREEN_W / 2, y + 54, w - 32, 13, m->l1, p->text, 256);
+  gfx_rrect(x, y, w, h, 4, gfx_mix(p->bg, p->text, 3), 250);
+  v2_corners(x, y, w, h, 8, p->text);
+  char t[48], *o = v2_put(t, "[ ");
+  for (const char *c = m->title; *c && o < t + 40; c++) *o++ = (*c >= 'a' && *c <= 'z') ? (char)(*c - 32) : *c;
+  v2_put(o, " ]");
+  gfx_text_center(&np_font_small, SCREEN_W / 2, y + 22, t, p->text, 256);
+  for (int i = 0; i < w - 32; i += 3) gfx_fill(x + 16 + i, y + 32, 1, 1, p->dim);
+  int b = gfx_paragraph(&np_font_small, SCREEN_W / 2, y + 52, w - 32, 13, m->l1, RGB(255, 255, 255), 256);
   if (m->l2) gfx_paragraph(&np_font_small, SCREEN_W / 2, b + 4, w - 32, 13, m->l2, p->dim, 256);
   if (m->ask) {
-    ui_key_hint(x + 30, y + h - 14, "OK", "Confirmer", p->text);
-    ui_key_hint(x + w - 110, y + h - 14, "<-", "Annuler", p->dim);
+    gfx_text_center(&np_font_small, x + w / 4, y + h - 12, "[ CONFIRMER ]", p->text, 256);
+    gfx_text_center(&np_font_small, x + 3 * w / 4, y + h - 12, "[ ANNULER ]", p->dim, 256);
   } else {
-    ui_key_hint(SCREEN_W / 2 - 30, y + h - 14, "OK", "Fermer", p->text);
+    gfx_text_center(&np_font_small, SCREEN_W / 2, y + h - 12, "[ FERMER ]", p->text, 256);
   }
 }
 
@@ -597,12 +618,14 @@ bool v2_edit_feed(v2_edit_t *e, uint64_t p, uint64_t held) {
 
 void v2_edit_draw(const v2_edit_t *e, int x, int y, int w, bool focused) {
   const sti_palette_t *p = sti_palette();
-  gfx_rrect(x, y, w, 22, 7, p->panel, 256);
-  if (focused) gfx_rrect_outline(x, y, w, 22, 7, 1, p->acc, 256);
-  int tx = gfx_text(&np_font_body, x + 8, y + 16, e->text, p->text, 256);
-  if (focused) gfx_fill(tx + 1, y + 5, 2, 13, p->acc);
+  gfx_fill(x, y, w, 22, gfx_mix(p->bg, p->text, focused ? 4 : 2));
+  if (focused) v2_corners(x, y, w, 22, 5, p->text);
+  int tx = gfx_text(&np_font_small, x + 8, y + 15, "$", p->dim, 256);
+  tx = gfx_text(&np_font_small, tx + 5, y + 15, e->text, RGB(255, 255, 255), 256);
+  if (focused && (np_millis() / 450) % 2 == 0) gfx_fill(tx + 1, y + 5, 6, 12, p->text);
   const char *mode = e->alpha_lock ? "abc" : e->alpha_once ? "a" : "123";
-  int mw = gfx_text_width(&np_font_small, mode) + 8;
-  gfx_rrect(x + w - mw - 4, y + 4, mw, 14, 5, e->alpha_lock || e->alpha_once ? p->acc : p->line, 256);
-  gfx_text_center(&np_font_small, x + w - mw / 2 - 4, y + 15, mode, e->alpha_lock || e->alpha_once ? p->dark : p->text, 256);
+  char m[12], *o = v2_put(m, "[");
+  o = v2_put(o, mode);
+  v2_put(o, "]");
+  gfx_text_right(&np_font_small, x + w - 6, y + 15, m, e->alpha_lock || e->alpha_once ? p->text : p->dim, 256);
 }

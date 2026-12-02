@@ -46,6 +46,7 @@ void v2_footer(const char *hint);              /* (draws nothing any more) */
 void v2_caption(const char *text);             /* the home screen's description line */
 void v2_row(int y, int h, bool selected, const char *label, const char *value, bool arrows);
 void v2_panel(int x, int y, int w, int h, int r);
+void v2_corners(int x, int y, int w, int h, int len, color_t c); /* the HUD's corner brackets */
 void v2_row_badge(int y, int h, bool sel, uint32_t badge_rgb, const char *badge, const char *label, const char *value,
                   bool arrows);
 void v2_hex(int cx, int cy, int r, color_t c, int a256);

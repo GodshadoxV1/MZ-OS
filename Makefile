@@ -58,7 +58,7 @@ portal:
 	for f in web/assets/js/*.js web/sw.js; do node --check $$f || exit 1; done
 	@echo "portail : manifestes, couvertures et syntaxe JavaScript OK"
 
-# MZ in the browser, without a calculator (simulateur/MZ-Simulateur.html, Tester MZ.bat)
+# MZ in the browser, without a calculator (simulateur/MZ-Simulateur.html, not published)
 simulator:
 	bash userland/build_simulator.sh
 

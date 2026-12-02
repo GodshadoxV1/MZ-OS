@@ -91,6 +91,11 @@ static void color_load(void) {
   for (uint32_t i = 0; d && i + 2 < n; i++)
     if (d[i] == 'C' && d[i + 1] == '=' && d[i + 2] >= '0' && d[i + 2] < '0' + N_COLORS) H.color = d[i + 2] - '0';
 }
+uint32_t mz_tools_rgb(void) {
+  color_load();
+  return colors[H.color].rgb;
+}
+
 static void color_save(void) {
   char buf[48], *o = v2_put(buf, "# MZ Tools : couleur du texte\nC=");
   *o++ = (char)('0' + H.color);
