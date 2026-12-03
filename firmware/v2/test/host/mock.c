@@ -198,8 +198,10 @@ const uint8_t *np_file_read(const char *name, uint32_t *len) {
   if (len) *len = recs[i].len;
   return recs[i].data;
 }
+bool mock_fs_strict; /* like the calculator when a record is in the middle: no size change */
 bool np_file_write(const char *name, const void *data, uint32_t len) {
   int i = find(name);
+  if (mock_fs_strict && i >= 0 && recs[i].len != len) return false;
   uint32_t old = i >= 0 ? 2 + (uint32_t)strlen(name) + 1 + recs[i].len : 0;
   if (used() - old + 2 + strlen(name) + 1 + len > FS_SIZE) return false;
   if (i < 0) {
@@ -208,8 +210,9 @@ bool np_file_write(const char *name, const void *data, uint32_t len) {
     snprintf(recs[i].name, sizeof recs[i].name, "%s", name);
     recs[i].data = 0;
   }
-  uint8_t *d = malloc(len ? len : 1);
+  uint8_t *d = malloc(len + 1); /* (a zero after, so tests can read a record as text) */
   memcpy(d, data, len);
+  d[len] = 0;
   free(recs[i].data);
   recs[i].data = d;
   recs[i].len = len;

@@ -241,7 +241,7 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == -1);
   {
     uint32_t n = 0;
-    const char *c = (const char *)np_file_read("mztama.py", &n);
+    const char *c = (const char *)np_file_read("mztama2.py", &n);
     CHECK(c && strstr(c, "V=1") && strstr(c, "G=1") && strstr(c, "J=1"));
   }
 
@@ -260,7 +260,7 @@ int main(int argc, char **argv) {
                                         "ul_tama_lost"};
     for (int i = 0; i < 10; i++) {
       fresh();
-      np_file_write("mztama.py", files[i], (uint32_t)strlen(files[i]));
+      np_file_write("mztama2.py", files[i], (uint32_t)strlen(files[i]));
       script_reset();
       wait_ms(150);
       key(eadk_key_down);
@@ -277,7 +277,7 @@ int main(int argc, char **argv) {
       CHECK(shell(false) == -1);
     }
     uint32_t n = 0;
-    const char *c = (const char *)np_file_read("mztama.py", &n);
+    const char *c = (const char *)np_file_read("mztama2.py", &n);
     CHECK(c && strstr(c, "G=0") && strstr(c, "R=2"));
   }
 
@@ -285,7 +285,7 @@ int main(int argc, char **argv) {
   fresh();
   {
     const char *f = "V=1\nS=2\nG=3\nA=500\nM=5\n";
-    np_file_write("mztama.py", f, (uint32_t)strlen(f));
+    np_file_write("mztama2.py", f, (uint32_t)strlen(f));
   }
   script_reset();
   wait_ms(150);
@@ -314,7 +314,7 @@ int main(int argc, char **argv) {
   wait_ms(200);
   CHECK(shell(false) == -1);
   {
-    const char *c = (const char *)np_file_read("mztama.py", &(uint32_t){0});
+    const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
     CHECK(c && strstr(c, "X=1") && strstr(c, "Y=1") && strstr(c, "U=4") && strstr(c, "O=1") && strstr(c, "F=1"));
   }
   {
@@ -327,7 +327,7 @@ int main(int argc, char **argv) {
     };
     for (int i = 0; i < 9; i++) {
       fresh();
-      np_file_write("mztama.py", files[i], (uint32_t)strlen(files[i]));
+      np_file_write("mztama2.py", files[i], (uint32_t)strlen(files[i]));
       script_reset();
       wait_ms(150);
       key(eadk_key_down);
@@ -346,7 +346,7 @@ int main(int argc, char **argv) {
   fresh();
   {
     const char *f = "V=1\nS=1\nG=3\nA=500\nM=5\n$=70\nI=0\n0=200\n3=300\nP=2\n";
-    np_file_write("mztama.py", f, (uint32_t)strlen(f));
+    np_file_write("mztama2.py", f, (uint32_t)strlen(f));
   }
   script_reset();
   wait_ms(150);
@@ -385,8 +385,50 @@ int main(int argc, char **argv) {
   wait_ms(200);
   CHECK(shell(false) == -1);
   {
-    const char *c = (const char *)np_file_read("mztama.py", &(uint32_t){0});
+    const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
     CHECK(c && strstr(c, "$=17\n") && strstr(c, "I=16\n") && strstr(c, "U=2\n") && strstr(c, "O=0\n"));
+  }
+
+  printf("userland: Tamagotchi keeps everything after quitting, even if a record cannot change size\n");
+  {
+    extern bool mock_fs_strict;
+    mock_fs_strict = true;
+    uint32_t n = 0;
+    np_file_read("mztama2.py", &n);
+    CHECK(n == 480);
+    script_reset();
+    wait_ms(150);
+    key(eadk_key_down);
+    key(eadk_key_ok); /* back in: Manger, a snack */
+    wait_ms(300);
+    key(eadk_key_ok);
+    key(eadk_key_down);
+    key(eadk_key_ok);
+    wait_ms(1500);
+    key(eadk_key_back);
+    wait_ms(200);
+    CHECK(shell(false) == -1);
+    const char *c = (const char *)np_file_read("mztama2.py", &n);
+    CHECK(c && n == 480 && strstr(c, "I=16\n") && strstr(c, "U=2\n") && !strstr(c, "$=17\n"));
+    mock_fs_strict = false;
+  }
+  printf("userland: Tamagotchi picks up a save from before\n");
+  fresh();
+  {
+    const char *f = "V=1\nS=1\nG=3\nA=700\n$=42\nI=3\nN=\"Vieux\"\n";
+    np_file_write("mztama.py", f, (uint32_t)strlen(f));
+  }
+  script_reset();
+  wait_ms(150);
+  key(eadk_key_down);
+  key(eadk_key_ok);
+  wait_ms(300);
+  key(eadk_key_back);
+  wait_ms(200);
+  CHECK(shell(false) == -1);
+  {
+    const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
+    CHECK(c && strstr(c, "S=1\n") && strstr(c, "$=42\n") && strstr(c, "Vieux"));
   }
 
   printf("userland: Intelligences contains all three IA choices\n");
