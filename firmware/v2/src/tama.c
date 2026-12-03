@@ -5,20 +5,26 @@
  * dirty, leaves droppings, falls ill, throws tantrums, and dies if it is left
  * without care: then a new egg comes (the next generation).
  *
+ * The screen: the gauges as small icons over the room, the room, and a row of
+ * nine icon buttons (the name of the selected one floats above it).
  *   Manger    Repas (+faim, +poids) or Friandise (+joie, too many make it ill)
- *   Jouer     two games: Gauche ou droite (guess where it looks), Attrape-fruits
+ *   Jouer     eight games, each with its record: Gauche ou droite, Attrape-fruits,
+ *             Saut, Memoire, Gobelets, Chifoumi, Reflexe, Plus ou moins
  *   Laver     cleans the droppings and the pet
  *   Dormir    lights off: it sleeps and gets its energy back (Reveiller)
  *   Soigner   medicine when it is ill (one or two doses)
  *   Gronder   during a tantrum (a "!" without a need): discipline; else it is sad
  *   Etat      age, weight, discipline, generation, forgotten care, all the gauges
- *   Options   Personnaliser (theme Kawaii or Realiste, colour of the pet, accessory,
- *             decor, furniture), rename it, or a new egg
+ *   Boutique  by department (hats, face, neck, decors, furniture), one item on sale
+ *             each day; what is selected is tried on
+ *   Options   Personnaliser (theme Kawaii or Realiste, colour, black and white,
+ *             the dragon's style, head, face, neck, decor, furniture), rename it,
+ *             or a new egg (each species has its own egg)
  *
  * Time goes on while the calculator is on, the app open or not (the clock of the
  * Control Center counts the time switched off when the date was set). While it
  * was not watched, the pet cannot die: its health stops at 5.
- * Everything is kept in mztama.py. Arrows choose, OK acts, Back leaves. */
+ * Everything is kept in mztama2.py. Arrows choose, OK acts, Back leaves. */
 #include <math.h>
 #include <string.h>
 #include "sti_v2_ui.h"
@@ -31,6 +37,7 @@
 enum { SP_AXOLOTL, SP_DRAGON, SP_FOX, N_SPECIES };
 enum { ST_EGG, ST_BABY, ST_CHILD, ST_ADULT, ST_DEAD };
 enum { S_HUNGER, S_HAPPY, S_ENERGY, S_HYGIENE, S_HEALTH, N_STATS };
+enum { G_SIDE, G_CATCH, G_JUMP, G_SIMON, G_CUPS, G_RPS, G_REFLEX, G_GUESS, N_GAMES };
 
 static const char *const species_name[N_SPECIES] = {"Axolotl", "Dragon", "Renard"};
 static const char *const default_name[N_SPECIES] = {"Axolo", "Draco", "Roukie"};
@@ -41,15 +48,19 @@ static const char *const stat_name[N_STATS] = {"Faim", "Joie", "Energie", "Hygie
 #define CHILD_AGE 60u      /* minutes */
 #define ADULT_AGE 360u
 #define CATCHUP_MAX 1440u  /* minutes counted while the app was closed, at most */
-#define GROUND 176
-#define ROOM_Y 54
+#define ROOM_Y 28   /* the room, under the header */
+#define FLOOR_Y 162
+#define GROUND 190
+#define ROOM_B 208  /* then the row of buttons */
 
 /* ------------------------------------------------------------------ state */
 typedef struct {
   uint8_t species, stage, sick, asleep, poops, caprice, medicine, snacks;
-  uint8_t theme, color, acc, decor, furn; /* Personnaliser (kept for the next eggs) */
+  uint8_t theme, color, mono, head, face, neck, decor, furn; /* Personnaliser (kept for the next eggs) */
+  uint8_t style;   /* the dragon's style */
   int coins;       /* earned by caring for it, spent in the Boutique */
-  uint16_t owned;  /* the items bought (bits of shop[]) */
+  uint64_t owned;  /* the items bought (bits of shop[]) */
+  int best[N_GAMES];
   char name[13];
   float stat[N_STATS]; /* 0..100 */
   float discipline;    /* 0..100 */
@@ -79,6 +90,7 @@ static struct {
   bool freeze;           /* it stays where it is (Personnaliser) */
   int coin_gain;         /* the last coins earned, floating up */
   uint32_t coin_t0;
+  float lift;            /* height of a jump (Saut) */
 } A;
 
 static uint32_t rnd(void) {
@@ -128,14 +140,15 @@ static int32_t wall_minutes(void) {
 
 /* ------------------------------------------------------------------ save */
 static void new_egg(int generation) {
-  uint8_t keep[5] = {P.theme, P.color, P.acc, P.decor, P.furn};
-  int coins = P.coins;
-  uint16_t owned = P.owned;
+  pet_t old = P;
   memset(&P, 0, sizeof P);
-  P.theme = keep[0], P.color = keep[1], P.acc = keep[2], P.decor = keep[3], P.furn = keep[4];
-  P.coins = coins, P.owned = owned; /* the coins and the things bought stay */
+  P.theme = old.theme, P.color = old.color, P.mono = old.mono, P.head = old.head, P.face = old.face;
+  P.neck = old.neck, P.decor = old.decor, P.furn = old.furn;
+  P.coins = old.coins, P.owned = old.owned; /* the coins, the things bought and the records stay */
+  memcpy(P.best, old.best, sizeof P.best);
   P.stage = ST_EGG;
-  P.species = (uint8_t)rnd_n(N_SPECIES); /* hidden until it hatches */
+  P.species = (uint8_t)rnd_n(N_SPECIES); /* its egg tells which */
+  P.style = (uint8_t)rnd_n(4);           /* (a dragon's style) */
   for (int i = 0; i < N_STATS; i++) P.stat[i] = 80;
   P.stat[S_HEALTH] = 100;
   P.discipline = 0;
@@ -191,13 +204,26 @@ static bool load(void) {
   P.last_ms = (uint32_t)field(s, n, "L=", 0);
   P.last_wall = field(s, n, "C=", -1);
   P.theme = (uint8_t)NP_CLAMP(field(s, n, "X=", 0), 0, 1);
-  P.color = (uint8_t)NP_CLAMP(field(s, n, "Y=", 0), 0, 4);
-  P.acc = (uint8_t)NP_CLAMP(field(s, n, "U=", 0), 0, 6);
-  P.decor = (uint8_t)NP_CLAMP(field(s, n, "O=", 0), 0, 4);
-  P.furn = (uint8_t)NP_CLAMP(field(s, n, "F=", 0), 0, 4);
+  P.color = (uint8_t)NP_CLAMP(field(s, n, "Y=", 0), 0, 7);
+  P.mono = field(s, n, "NB=", 0) != 0;
+  P.style = (uint8_t)NP_CLAMP(field(s, n, "DS=", 0), 0, 3);
+  P.head = (uint8_t)NP_CLAMP(field(s, n, "AH=", 0), 0, 10);
+  P.face = (uint8_t)NP_CLAMP(field(s, n, "AF=", 0), 0, 6);
+  P.neck = (uint8_t)NP_CLAMP(field(s, n, "AN=", 0), 0, 6);
+  if (field(s, n, "AH=", -1) < 0) { /* a save from before: one accessory */
+    static const uint8_t h[7] = {0, 1, 3, 0, 0, 2, 4}, f[7] = {0, 0, 0, 1, 0, 0, 0}, k[7] = {0, 0, 0, 0, 1, 0, 0};
+    int u = NP_CLAMP(field(s, n, "U=", 0), 0, 6);
+    P.head = h[u], P.face = f[u], P.neck = k[u];
+  }
+  P.decor = (uint8_t)NP_CLAMP(field(s, n, "O=", 0), 0, 8);
+  P.furn = (uint8_t)NP_CLAMP(field(s, n, "F=", 0), 0, 9);
   P.coins = NP_CLAMP(field(s, n, "$=", 0), 0, 99999);
-  P.owned = (uint16_t)field(s, n, "I=", -1);
-  if (field(s, n, "I=", -1) < 0) P.owned = 0xFFFF; /* a pet from before the Boutique keeps what it wears */
+  P.owned = (uint64_t)(uint32_t)field(s, n, "I=", 0) | (uint64_t)(uint32_t)field(s, n, "I2=", 0) << 30;
+  if (field(s, n, "I=", -1) < 0) P.owned = 0x3FFF; /* a pet from before the Boutique keeps what it wears */
+  for (int i = 0; i < N_GAMES; i++) {
+    char key[4] = {'G', '0' + (char)i, '=', 0};
+    P.best[i] = NP_CLAMP(field(s, n, key, 0), 0, 999);
+  }
   strcpy(P.name, default_name[P.species]);
   for (uint32_t i = 0; i + 3 < n; i++) {
     if (s[i] != 'N' || s[i + 1] != '=' || s[i + 2] != '"' || (i && s[i - 1] != '\n')) continue;
@@ -218,7 +244,7 @@ static char *kv(char *o, const char *key, int v) {
 }
 
 static void save(void) {
-  char buf[SAVE_LEN + 32], *o = v2_put(buf, "# MZ Tamagotchi (ne pas modifier)\n");
+  char buf[SAVE_LEN + 64], *o = v2_put(buf, "# MZ Tamagotchi (ne pas modifier)\n");
   P.last_wall = wall_minutes();
   o = kv(o, "V=", 1);
   o = kv(o, "S=", P.species);
@@ -245,14 +271,24 @@ static void save(void) {
   o = kv(o, "C=", P.last_wall);
   o = kv(o, "X=", P.theme);
   o = kv(o, "Y=", P.color);
-  o = kv(o, "U=", P.acc);
+  o = kv(o, "NB=", P.mono);
+  o = kv(o, "DS=", P.style);
+  o = kv(o, "AH=", P.head);
+  o = kv(o, "AF=", P.face);
+  o = kv(o, "AN=", P.neck);
   o = kv(o, "O=", P.decor);
   o = kv(o, "F=", P.furn);
   o = kv(o, "$=", P.coins);
-  o = kv(o, "I=", P.owned);
+  o = kv(o, "I=", (int)(P.owned & 0x3FFFFFFF));
+  o = kv(o, "I2=", (int)(P.owned >> 30 & 0x3FFFFFFF));
+  for (int i = 0; i < N_GAMES; i++) {
+    char key[4] = {'G', '0' + (char)i, '=', 0};
+    o = kv(o, key, P.best[i]);
+  }
   o = v2_put(o, "N=\"");
   o = v2_put(o, P.name);
   o = v2_put(o, "\"\n");
+  if (o > buf + SAVE_LEN) return; /* (cannot be: at most about 420 bytes) */
   while (o < buf + SAVE_LEN - 1) *o++ = ' ';
   *o++ = '\n';
   np_file_write(SAVE_NAME, buf, SAVE_LEN);
@@ -376,7 +412,13 @@ static int PUPIL;        /* 0 round, 1 slit, 2 large and dark (axolotl) */
 static uint32_t BODY;    /* the main colour (eyelids) */
 #define RND(v) ((long)floorf((v) + .5f))
 
-static color_t C(uint32_t rgb) { return gfx_rgb(rgb); }
+static bool MONO; /* the pet in black and white */
+static uint32_t mono(uint32_t rgb) {
+  if (!MONO) return rgb;
+  uint32_t y = ((rgb >> 16 & 255) * 77 + (rgb >> 8 & 255) * 150 + (rgb & 255) * 29) >> 8;
+  return y * 0x010101u;
+}
+static color_t C(uint32_t rgb) { return gfx_rgb(mono(rgb)); }
 static float X(float v) { return PX + v * S * (float)DIR; }
 static float Y(float v) { return PY + v * S * SQ; }
 
@@ -452,7 +494,7 @@ static void split(uint32_t c, float *f) {
 static void ell_real(float cx, float cy, float rx, float ry, uint32_t rgb, int mat) {
   if (rx < .5f || ry < .5f) return;
   float f[3], gl = gloss_of(mat);
-  split(rgb, f);
+  split(mono(rgb), f);
   int y0 = NP_MAX((int)floorf(cy - ry), gfx_y0), y1 = NP_MIN((int)ceilf(cy + ry), gfx_y1 - 1);
   for (int y = y0; y <= y1; y++) {
     float v = ((float)y + .5f - cy) / ry, q = 1 - v * v;
@@ -473,7 +515,7 @@ static void tri_any(float x0, float y0, float x1, float y1, float x2, float y2, 
   int ya = NP_MAX((int)floorf(lo), gfx_y0), yb = NP_MIN((int)ceilf(hi), gfx_y1 - 1);
   const float xs[3] = {x0, x1, x2}, ys[3] = {y0, y1, y2};
   float f[3], gl = gloss_of(mat);
-  split(rgb, f);
+  split(mono(rgb), f);
   for (int y = ya; y <= yb; y++) {
     float yc = (float)y + .5f, mn = 1e9f, mx = -1e9f;
     for (int e = 0; e < 3; e++) {
@@ -611,36 +653,45 @@ static void mouth(float x, float y, float w, int mood, uint32_t t) {
   MAT = m;
 }
 
-/* ---- colours of each pet (Personnaliser > Couleur) */
+/* ---- colours of each pet (Personnaliser > Couleur; Noir, Blanc and Pie are black and white) */
 typedef struct {
   const char *name;
-  uint32_t body, belly, acc, acc2, dark, extra;
+  uint32_t body, belly, acc, acc2, dark, extra, iris, blush;
 } pal_t;
-#define N_COLORS 5
+#define N_COLORS 8
 static const pal_t pals[N_SPECIES][N_COLORS] = {
     {
-        /* axolotl: body, belly, gills, gill tips, spots, cheeks */
-        {"Rose", 0xFFA6C9, 0xFFD9E8, 0xE24F8A, 0xFF86B6, 0xE88AB0, 0xFF6FA0},
-        {"Dore", 0xFFD27A, 0xFFF0C8, 0xF08A3A, 0xFFB46A, 0xE0A850, 0xFF9A6A},
-        {"Sauvage", 0x7D8A58, 0xB4BE8C, 0x8E4A62, 0xB06A80, 0x4E5A34, 0xC08070},
-        {"Bleu", 0x86A8EC, 0xCADBFF, 0x4A5FD0, 0x7A8CFF, 0x5E7AC8, 0xB08CF0},
-        {"Albinos", 0xFFF2EC, 0xFFFFFF, 0xFF5A7A, 0xFF8CA0, 0xF0D0D0, 0xFFA0B0},
+        /* axolotl: body, belly, gills, gill tips, spots, cheeks, iris */
+        {"Rose", 0xFFA6C9, 0xFFD9E8, 0xE24F8A, 0xFF86B6, 0xE88AB0, 0xFF6FA0, 0x8A6A9A, 0},
+        {"Dore", 0xFFD27A, 0xFFF0C8, 0xF08A3A, 0xFFB46A, 0xE0A850, 0xFF9A6A, 0x8A6A9A, 0},
+        {"Sauvage", 0x7D8A58, 0xB4BE8C, 0x8E4A62, 0xB06A80, 0x4E5A34, 0xC08070, 0x8A6A9A, 0},
+        {"Bleu", 0x86A8EC, 0xCADBFF, 0x4A5FD0, 0x7A8CFF, 0x5E7AC8, 0xB08CF0, 0x8A6A9A, 0},
+        {"Albinos", 0xFFF2EC, 0xFFFFFF, 0xFF5A7A, 0xFF8CA0, 0xF0D0D0, 0xFFA0B0, 0xE85A78, 0},
+        {"Noir", 0x34343A, 0x55555E, 0x1C1C20, 0x6E6E78, 0x18181C, 0x5E5E68, 0xB8B8C2, 0},
+        {"Blanc", 0xF6F6F6, 0xFFFFFF, 0xD2D2D2, 0xB8B8B8, 0xD8D8D8, 0xE0E0E0, 0x44444C, 0},
+        {"Pie", 0xF4F4F4, 0xFFFFFF, 0x26262A, 0x5A5A62, 0x1E1E22, 0xCFCFCF, 0x2E2E34, 0},
     },
     {
-        /* dragon: body, belly, wings, inside of the wings, nostrils, spikes */
-        {"Vert", 0x4FC46A, 0xF4E3A1, 0x9A6BE0, 0xC9A8F5, 0x24602F, 0xFF8A3D},
-        {"Rouge", 0xD8453A, 0xFFD9A0, 0xF0A040, 0xFFD27A, 0x6A1A14, 0xFFE07A},
-        {"Bleu", 0x3E7BE0, 0xCFE6FF, 0x2FB8C8, 0x9AEAF0, 0x16306A, 0xFFFFFF},
-        {"Nuit", 0x3A3552, 0xB8A8D8, 0x8E2C4A, 0xD05A7A, 0x120E20, 0xC03A5A},
-        {"Or", 0xE8B84A, 0xFFF0C0, 0xC8643A, 0xF0A070, 0x6A4A10, 0xFFFFFF},
+        /* dragon: body, belly, wings, inside of the wings, nostrils, spikes, iris, blush */
+        {"Vert", 0x4FC46A, 0xF4E3A1, 0x9A6BE0, 0xC9A8F5, 0x24602F, 0xFF8A3D, 0xF0B040, 0xFF8FA6},
+        {"Rouge", 0xD8453A, 0xFFD9A0, 0xF0A040, 0xFFD27A, 0x6A1A14, 0xFFE07A, 0xF0B040, 0xFF8FA6},
+        {"Bleu", 0x3E7BE0, 0xCFE6FF, 0x2FB8C8, 0x9AEAF0, 0x16306A, 0xFFFFFF, 0x7AD8F0, 0xFF8FA6},
+        {"Nuit", 0x3A3552, 0xB8A8D8, 0x8E2C4A, 0xD05A7A, 0x120E20, 0xC03A5A, 0xF0B040, 0xFF8FA6},
+        {"Or", 0xE8B84A, 0xFFF0C0, 0xC8643A, 0xF0A070, 0x6A4A10, 0xFFFFFF, 0xF0B040, 0xFF8FA6},
+        {"Noir", 0x2E2E34, 0x5C5C66, 0x1C1C20, 0x6A6A74, 0x0E0E10, 0xD8D8D8, 0xD2D2DA, 0x5E5E68},
+        {"Blanc", 0xF2F2F2, 0xFFFFFF, 0xCFCFCF, 0xEAEAEA, 0x8A8A8A, 0xB4B4B4, 0x4A4A52, 0xD4D4D4},
+        {"Pie", 0x222226, 0xF6F6F6, 0xF0F0F0, 0xFFFFFF, 0x000000, 0xFFFFFF, 0xC4C4CC, 0x6A6A72},
     },
     {
-        /* fox: body, chest and muzzle, inside of the ears, -, paws and tips, - */
-        {"Roux", 0xF2892E, 0xFFF3E3, 0xFFC79E, 0, 0x3B2A22, 0},
-        {"Arctique", 0xE6EAF2, 0xFFFFFF, 0xFFC9D0, 0, 0x8A90A0, 0},
-        {"Argente", 0x5E6270, 0xDCE0E8, 0xC8A8B0, 0, 0x1A1A22, 0},
-        {"Fennec", 0xE9C08A, 0xFFF3E3, 0xFFB8A0, 0, 0x8A6A4A, 0},
-        {"Bonbon", 0xFF9ACB, 0xFFF0F7, 0xFFD0E6, 0, 0x8A3A6A, 0},
+        /* fox: body, chest and muzzle, inside of the ears, -, paws and tips, -, iris, blush */
+        {"Roux", 0xF2892E, 0xFFF3E3, 0xFFC79E, 0, 0x3B2A22, 0, 0xB8742A, 0xFF8FA6},
+        {"Arctique", 0xE6EAF2, 0xFFFFFF, 0xFFC9D0, 0, 0x8A90A0, 0, 0x6AB0E8, 0xFF8FA6},
+        {"Argente", 0x5E6270, 0xDCE0E8, 0xC8A8B0, 0, 0x1A1A22, 0, 0xB8742A, 0xFF8FA6},
+        {"Fennec", 0xE9C08A, 0xFFF3E3, 0xFFB8A0, 0, 0x8A6A4A, 0, 0xB8742A, 0xFF8FA6},
+        {"Bonbon", 0xFF9ACB, 0xFFF0F7, 0xFFD0E6, 0, 0x8A3A6A, 0, 0xB8742A, 0xFF8FA6},
+        {"Noir", 0x2C2C30, 0x505058, 0x5E5E66, 0, 0x121214, 0, 0xBCBCC4, 0x5E5E68},
+        {"Blanc", 0xF4F4F4, 0xFFFFFF, 0xDADADA, 0, 0x9A9A9A, 0, 0x4A4A52, 0xD4D4D4},
+        {"Pie", 0x202024, 0xFFFFFF, 0xEDEDED, 0, 0xF2F2F2, 0, 0xC4C4CC, 0x6A6A72},
     },
 };
 static const pal_t *pal(void) { return &pals[P.species][P.color % N_COLORS]; }
@@ -648,7 +699,7 @@ static uint32_t lighter(uint32_t c, int t) { return gfx_lerp888(c, 0xFFFFFF, t);
 
 static void axolotl(int mood, uint32_t t, bool blink, bool baby) {
   const pal_t *c = pal();
-  BODY = c->body, IRIS = P.color == 4 ? 0xE85A78 : 0x8A6A9A, PUPIL = 2;
+  BODY = c->body, IRIS = c->iris, PUPIL = 2;
   float wig = sinf((float)t / 260.f) * 3;
   MAT = MAT_SKIN;
   E(25, -15 + wig * .5f, 19, 7, c->body); /* tail */
@@ -689,26 +740,113 @@ static void axolotl(int mood, uint32_t t, bool blink, bool baby) {
   mouth(0, -47, 12, mood, t);
 }
 
+/* ---- the dragon's styles (drawn at random in the egg, Personnaliser > Style) */
+enum { DS_CLASSIC, DS_SPIKY, DS_ORIENTAL, DS_CRYSTAL, N_DSTYLES };
+static const char *const dstyle_name[N_DSTYLES] = {"Classique", "Epineux", "Oriental", "Cristal"};
+static const uint32_t dragon_horn[N_COLORS] = {0xFFF1D0, 0xFFF1D0, 0xFFF1D0, 0xC8C0D8, 0xFFF1D0, 0xBEBEC4, 0xD8D8D8, 0xF4F4F4};
+
+/* a thick line in pet units (antlers, whiskers) */
+static void LL(float x0, float y0, float x1, float y1, float w, uint32_t rgb) {
+  int n = (int)(w * S) + 1;
+  for (int i = 0; i < n; i++) {
+    float o = ((float)i - (float)(n - 1) / 2) / S;
+    v2_line((int)X(x0 + o * .3f), (int)Y(y0 + o), (int)X(x1 + o * .3f), (int)Y(y1 + o), 1, C(rgb));
+  }
+}
+/* a crystal: a long diamond, see-through, with a light edge */
+static void crystal(float x0, float y0, float x1, float y1, float w, uint32_t rgb, int a) {
+  float dx = x1 - x0, dy = y1 - y0, l = sqrtf(dx * dx + dy * dy);
+  if (l <= 0) return;
+  float nx = -dy / l * w, ny = dx / l * w, mx = x0 + dx * .35f, my = y0 + dy * .35f;
+  tri(X(x0), Y(y0), X(mx + nx), Y(my + ny), X(x1), Y(y1), C(rgb), a);
+  tri(X(x0), Y(y0), X(mx - nx), Y(my - ny), X(x1), Y(y1), C(lighter(rgb, 110)), a);
+  v2_line((int)X(x0), (int)Y(y0), (int)X(x1), (int)Y(y1), 1, C(0xFFFFFF));
+}
+static void sparkle(float x, float y, float r, uint32_t rgb) {
+  int cx = (int)x, cy = (int)y, k = (int)r;
+  gfx_fill(cx - k, cy, 2 * k + 1, 1, C(rgb));
+  gfx_fill(cx, cy - k, 1, 2 * k + 1, C(rgb));
+  gfx_circle(cx, cy, 1, C(rgb), 256);
+}
+
 static void dragon(int mood, uint32_t t, bool blink, bool baby) {
   const pal_t *c = pal();
-  const uint32_t horn = P.color == 3 ? 0xC8C0D8 : 0xFFF1D0;
-  BODY = c->body, IRIS = P.color == 2 ? 0x7AD8F0 : 0xF0B040, PUPIL = 0;
+  const int st = P.style % N_DSTYLES;
+  const uint32_t horn = dragon_horn[P.color % N_COLORS];
+  BODY = c->body, IRIS = st == DS_CRYSTAL ? 0x7AE8F8 : c->iris, PUPIL = 0;
   float flap = sinf((float)t / 180.f) * (baby ? 4 : 8), wag = sinf((float)t / 300.f) * 3;
-  MAT = MAT_MEMBRANE;
-  for (int side = -1; side <= 1; side += 2) { /* wings, behind */
-    float sd = (float)side, tipx = sd * (baby ? 34 : 50), tipy = -72 + flap;
-    T(sd * 8, -40, tipx, tipy, sd * 40, -26 + flap * .5f, c->acc);
-    DT(sd * 12, -38, sd * (baby ? 30 : 44), -64 + flap, sd * 34, -30 + flap * .5f, c->acc2);
-    if (REAL) /* the bones of the wing */
-      for (int k = 0; k < 3; k++) {
-        float tx = sd * (20 + (float)k * 8) , ty = -60 + (float)k * 10 + flap * (.8f - (float)k * .2f);
-        L(sd * 9, -40, tx, ty, C(gfx_lerp888(c->acc, 0x100808, 120)));
+  float hl = baby ? 0 : 6;
+  /* behind: the wings, or the mane */
+  if (st == DS_ORIENTAL) {
+    MAT = MAT_FUR;
+    for (int k = 5; k >= 0; k--) {
+      float a = (float)k / 5.f;
+      for (int side = -1; side <= 1; side += 2) {
+        float wv = sinf((float)t / 260.f + (float)k * .9f + (float)side) * 3;
+        E((float)side * (16 + a * 16) + wv * .4f, -80 + a * 50, 10 - a * 4, 8 - a * 3, k % 2 ? c->acc : c->acc2);
       }
+    }
+  } else if (st == DS_CRYSTAL) {
+    MAT = MAT_PLAIN;
+    for (int side = -1; side <= 1; side += 2) {
+      float sd = (float)side;
+      for (int k = 2; k >= 0; k--) {
+        float len = (baby ? 26 : 42) - (float)k * 8, an = .9f - (float)k * .45f;
+        float tx = sd * (10 + cosf(an) * len), ty = -42 - sinf(an) * len + flap * (1 - (float)k * .3f);
+        crystal(sd * 9, -38, tx, ty, 6 - (float)k, c->acc2, 190);
+        if ((t / 160 + (uint32_t)k + (uint32_t)(side + 1)) % 9 == 0) sparkle(X(tx), Y(ty), 3 * S + 1, 0xFFFFFF);
+      }
+    }
+  } else {
+    MAT = MAT_MEMBRANE;
+    for (int side = -1; side <= 1; side += 2) { /* bat wings */
+      float sd = (float)side, tipx = sd * (baby ? 34 : 50), tipy = -72 + flap;
+      T(sd * 8, -40, tipx, tipy, sd * 40, -26 + flap * .5f, c->acc);
+      DT(sd * 12, -38, sd * (baby ? 30 : 44), -64 + flap, sd * 34, -30 + flap * .5f, c->acc2);
+      if (st == DS_SPIKY) { /* a claw at the top, a jagged edge */
+        MAT = MAT_HORN;
+        T(tipx, tipy, tipx + sd * 7, tipy - 7, tipx - sd * 1, tipy + 5, horn);
+        for (int k = 0; k < 3; k++) {
+          float bx = sd * (18 + (float)k * 8), by = -34 + (float)k * 2 + flap * .4f;
+          DT(bx - sd * 3, by, bx + sd * 3, by + 1, bx, by + 6, c->acc);
+        }
+        MAT = MAT_MEMBRANE;
+      }
+      if (REAL) /* the bones of the wing */
+        for (int k = 0; k < 3; k++) {
+          float tx = sd * (20 + (float)k * 8), ty = -60 + (float)k * 10 + flap * (.8f - (float)k * .2f);
+          L(sd * 9, -40, tx, ty, C(gfx_lerp888(c->acc, 0x100808, 120)));
+        }
+    }
   }
+  /* the tail */
   MAT = MAT_SCALE;
-  T(8, -12, 10, -30, 44, -8 + wag, c->body); /* tail */
-  MAT = MAT_HORN;
-  T(40, -8 + wag, 52, -18 + wag, 51, -1 + wag, c->extra);
+  if (st == DS_ORIENTAL) { /* long and waving, a tuft at its end */
+    for (int pass = 0; pass < 2; pass++)
+      for (int k = 0; k < 9; k++) {
+        float a = (float)k / 8.f, wv = sinf((float)t / 300.f - (float)k * .6f) * 4 * a;
+        float x = 12 + a * 46, y = -10 - a * 26 + wv, rx = 8 - a * 4, ry = 7 - a * 3.5f;
+        if (pass) D(x, y, rx, ry, c->body);
+        else ell(X(x), Y(y), rx * S + (REAL ? 1.2f : 2.2f), ry * S + (REAL ? 1.2f : 2.2f), REAL ? C(darker(c->body)) : OUT, 256);
+      }
+    MAT = MAT_FUR;
+    float wv = sinf((float)t / 300.f - 4.8f) * 4;
+    E(62, -40 + wv, 6, 5, c->acc), E(66, -44 + wv, 4, 4, c->acc2);
+  } else {
+    T(8, -12, 10, -30, 44, -8 + wag, c->body);
+    if (st == DS_CRYSTAL) {
+      MAT = MAT_PLAIN;
+      crystal(40, -6 + wag, 56, -14 + wag, 5, c->acc2, 220);
+    } else {
+      MAT = MAT_HORN;
+      T(40, -8 + wag, 52, -18 + wag, 51, -1 + wag, c->extra);
+      if (st == DS_SPIKY)
+        for (int k = 0; k < 3; k++) {
+          float bx = 16 + (float)k * 9, by = -24 + (float)k * 5 + wag * (float)k / 3;
+          T(bx - 3, by, bx + 3, by + 1, bx + 1, by - 7, c->extra);
+        }
+    }
+  }
   MAT = MAT_SCALE;
   E(-13, -5, 7, 6, c->body), E(13, -5, 7, 6, c->body);
   E(0, -24, 21, 20, c->body);
@@ -718,31 +856,67 @@ static void dragon(int mood, uint32_t t, bool blink, bool baby) {
     for (int i = 0; i < 3; i++) D(0, -28 + (float)i * 6, 9 - (float)i, .9f, gfx_lerp888(c->belly, 0x6A5020, 70));
   MAT = MAT_SCALE;
   E(-18, -27, 5, 6, c->body), E(18, -27, 5, 6, c->body); /* arms */
-  float hl = baby ? 0 : 6;
+  /* horns, behind the head */
   MAT = MAT_HORN;
-  T(-15, -74, -6, -78, -21, -92 - hl, horn), T(15, -74, 6, -78, 21, -92 - hl, horn);
-  T(-4, -80, 4, -80, 0, -90, c->extra);
+  switch (st) {
+    case DS_SPIKY:
+      T(-15, -74, -6, -78, -26, -100 - hl, horn), T(15, -74, 6, -78, 26, -100 - hl, horn);
+      T(-26, -62, -22, -70, -38, -74, horn), T(26, -62, 22, -70, 38, -74, horn);
+      for (int k = -1; k <= 1; k++) T((float)k * 7 - 3, -80, (float)k * 7 + 3, -80, (float)k * 7, -90 - (k ? 0 : 4), c->extra);
+      break;
+    case DS_ORIENTAL: /* antlers */
+      for (int sd = -1; sd <= 1; sd += 2) {
+        float s2 = (float)sd;
+        LL(s2 * 11, -76, s2 * 17, -98 - hl, 3, horn);
+        LL(s2 * 15, -90, s2 * 26, -96 - hl * .5f, 2.4f, horn);
+        LL(s2 * 17, -96, s2 * 12, -106 - hl, 2.2f, horn);
+      }
+      break;
+    case DS_CRYSTAL:
+      MAT = MAT_PLAIN;
+      crystal(-13, -74, -22, -98 - hl, 4, c->acc2, 220), crystal(13, -74, 22, -98 - hl, 4, c->acc2, 220);
+      break;
+    default:
+      T(-15, -74, -6, -78, -21, -92 - hl, horn), T(15, -74, 6, -78, 21, -92 - hl, horn);
+      T(-4, -80, 4, -80, 0, -90, c->extra);
+      break;
+  }
   MAT = MAT_SCALE;
   E(0, -58, 30, 24, c->body);
   if (!REAL) D(0, -72, 16, 4, lighter(c->body, 60));
   E(0, -47, 17, 10.5f, lighter(c->body, 50)); /* snout */
   MAT = MAT_PLAIN;
   D(-5, -49, 1.6f, 1.6f, c->dark), D(5, -49, 1.6f, 1.6f, c->dark);
-  if (!REAL) D(-22, -52, 5, 3, 0xFF8FA6), D(22, -52, 5, 3, 0xFF8FA6);
-  else ell(X(-22), Y(-52), 5.5f * S, 3.2f * S, C(0xFF8FA6), 120), ell(X(22), Y(-52), 5.5f * S, 3.2f * S, C(0xFF8FA6), 120);
+  if (st == DS_ORIENTAL) { /* long whiskers, waving, and a little beard */
+    for (int sd = -1; sd <= 1; sd += 2) {
+      float s2 = (float)sd, w1 = sinf((float)t / 400.f + s2) * 3, w2 = sinf((float)t / 330.f + s2) * 5;
+      LL(s2 * 9, -47, s2 * 24, -50 + w1, 1.4f, c->acc);
+      LL(s2 * 24, -50 + w1, s2 * 38, -42 + w2, 1.2f, c->acc);
+      LL(s2 * 38, -42 + w2, s2 * 44, -32 + w2, 1, c->acc);
+    }
+    DT(-4, -38, 4, -38, 0, -28, c->acc);
+  }
+  if (st == DS_CRYSTAL) { /* a gem on the forehead, glowing */
+    float pulse = .6f + .4f * sinf((float)t / 400.f);
+    ell(X(0), Y(-72), 7 * S, 7 * S, C(0x7AE8F8), (int)(90 * pulse));
+    T(-3.5f, -72, 3.5f, -72, 0, -78, 0x6AD8F0), T(-3.5f, -72, 3.5f, -72, 0, -66, 0x3AA8D8);
+  }
+  if (!REAL) D(-22, -52, 5, 3, c->blush), D(22, -52, 5, 3, c->blush);
+  else ell(X(-22), Y(-52), 5.5f * S, 3.2f * S, C(c->blush), 120), ell(X(22), Y(-52), 5.5f * S, 3.2f * S, C(c->blush), 120);
   float er = baby ? 5.2f : 4.5f;
   eye(-12, -62, er, mood, blink), eye(12, -62, er, mood, blink);
   mouth(0, -42, 10, mood, t);
-  if (mood == M_HAPPY && !baby && (t / 900) % 3 == 0) { /* a little flame */
+  if (mood == M_HAPPY && !baby && (t / 900) % 3 == 0) { /* a little flame (frost for the crystal one) */
     float f = (float)(t % 900) / 900.f;
-    ell(X(-24 - f * 20), Y(-44), (6 + f * 8) * S, (4 + f * 4) * S, C(0xFF8A3D), 220);
-    ell(X(-22 - f * 18), Y(-44), (3 + f * 4) * S, (2 + f * 2) * S, C(0xFFE07A), 230);
+    bool ice = st == DS_CRYSTAL;
+    ell(X(-24 - f * 20), Y(-44), (6 + f * 8) * S, (4 + f * 4) * S, C(ice ? 0x7AD8F8 : 0xFF8A3D), 220);
+    ell(X(-22 - f * 18), Y(-44), (3 + f * 4) * S, (2 + f * 2) * S, C(ice ? 0xFFFFFF : 0xFFE07A), 230);
   }
 }
 
 static void fox(int mood, uint32_t t, bool blink, bool baby) {
   const pal_t *c = pal();
-  BODY = c->body, IRIS = P.color == 1 ? 0x6AB0E8 : 0xB8742A, PUPIL = 0;
+  BODY = c->body, IRIS = c->iris, PUPIL = 0;
   float wag = sinf((float)t / 220.f) * 5;
   MAT = MAT_FUR;
   E(24, -18, 11, 11, c->body); /* tail */
@@ -763,19 +937,32 @@ static void fox(int mood, uint32_t t, bool blink, bool baby) {
   D(-14, -47, 16, 10, c->belly), D(14, -47, 16, 10, c->belly);
   D(0, -44, 10, 7, c->belly);
   MAT = MAT_PLAIN;
-  D(0, -50, 4, 3, c->dark);
+  D(0, -50, 4, 3, P.color == 7 ? 0x101012 : c->dark);
   if (REAL) /* whiskers */
     for (int side = -1; side <= 1; side += 2)
       for (int k = 0; k < 2; k++) L((float)side * 9, -45 + (float)k * 2, (float)side * 24, -48 + (float)k * 5, C(0x9A8A8A));
-  if (REAL) ell(X(-18), Y(-49), 5 * S, 3 * S, C(0xFF8FA6), 110), ell(X(18), Y(-49), 5 * S, 3 * S, C(0xFF8FA6), 110);
+  if (REAL) ell(X(-18), Y(-49), 5 * S, 3 * S, C(c->blush), 110), ell(X(18), Y(-49), 5 * S, 3 * S, C(c->blush), 110);
   float er = baby ? 5.2f : 4.4f;
   eye(-12, -59, er, mood, blink), eye(12, -59, er, mood, blink);
   mouth(0, -43, 9, mood, t);
 }
 
-/* ---- accessories (Personnaliser > Accessoire) */
-enum { AC_NONE, AC_BOW, AC_HAT, AC_GLASSES, AC_SCARF, AC_FLOWER, AC_CROWN, N_ACC };
-static const char *const acc_name[N_ACC] = {"Aucun", "Noeud", "Chapeau", "Lunettes", "Echarpe", "Fleur", "Couronne"};
+/* ---- what it wears: one thing on the head, on the face, around the neck */
+enum { HD_NONE, HD_BOW, HD_FLOWER, HD_HAT, HD_CROWN, HD_CAP, HD_BEANIE, HD_WIZARD, HD_PIRATE, HD_HALO, HD_BAND, N_HEAD };
+static const char *const head_name[N_HEAD] = {"Aucun",    "Noeud",   "Fleur",  "Haut-de-forme", "Couronne", "Casquette",
+                                              "Bonnet",   "Sorcier", "Pirate", "Aureole",       "Bandeau"};
+enum { FC_NONE, FC_GLASSES, FC_SUN, FC_MONOCLE, FC_MUSTACHE, FC_MASK, FC_HEARTS, N_FACE };
+static const char *const face_name[N_FACE] = {"Aucun", "Lunettes", "Lunettes noires", "Monocle", "Moustache", "Masque",
+                                              "Lunettes coeur"};
+enum { NK_NONE, NK_SCARF, NK_BOWTIE, NK_PEARLS, NK_CAPE, NK_MEDAL, NK_BANDANA, N_NECK };
+static const char *const neck_name[N_NECK] = {"Aucun", "Echarpe", "Noeud papillon", "Collier", "Cape", "Medaille",
+                                              "Bandana"};
+
+static void heart(int x, int y, int r, color_t c) {
+  gfx_circle(x - r / 2, y, r / 2 + 1, c, 256);
+  gfx_circle(x + r / 2, y, r / 2 + 1, c, 256);
+  tri((float)(x - r - 1), (float)y + 1, (float)(x + r + 1), (float)y + 1, (float)x, (float)(y + r + 3), c, 256);
+}
 
 static void crown(float top) {
   float cy = top - 2;
@@ -784,57 +971,232 @@ static void crown(float top) {
   DT(-10, cy, -6, cy - 9, -3, cy, 0xFFD23A), DT(-3, cy, 0, cy - 11, 3, cy, 0xFFD23A), DT(3, cy, 6, cy - 9, 10, cy, 0xFFD23A);
   D(0, cy - 4, 1.5f, 1.5f, 0xE24F8A);
 }
-static void accessory(int a, float top, float eye_y, float eye_x, float er, float neck) {
+/* where things go on each pet, in pet units */
+typedef struct {
+  float top, eye_y, eye_x, er, neck, mouth;
+} fit_t;
+static int g_mood;
+static bool g_blink;
+
+static void wear_head(int a, const fit_t *f) {
+  float top = f->top;
   MAT = MAT_PLAIN;
   switch (a) {
-    case AC_BOW:
+    case HD_BOW:
       T(-17, top + 7, -29, top + 1, -29, top + 13, 0xFF4F8A);
       T(-17, top + 7, -5, top + 1, -5, top + 13, 0xFF4F8A);
       E(-17, top + 7, 3.5f, 3.5f, 0xFF7FAA);
       break;
-    case AC_HAT:
-      R(-10, top - 19, 10, top, 0x22222C, true);
-      R(-10, top - 6, 10, top - 2, 0xE24F4A, false);
-      E(0, top + 1, 17, 3.2f, 0x22222C);
-      break;
-    case AC_GLASSES:
-      for (int s = -1; s <= 1; s += 2) {
-        float ex = X((float)s * eye_x), ey = Y(eye_y), rr = er * S * 1.7f;
-        ell(ex, ey, rr + 1.5f, rr * .85f + 1.5f, RGB(20, 20, 24), 256);
-        ell(ex, ey, rr, rr * .85f, RGB(30, 34, 52), 235);
-        v2_line((int)(ex - rr * .5f), (int)(ey - rr * .3f), (int)(ex - rr * .1f), (int)(ey - rr * .55f), 1,
-                RGB(200, 210, 255));
-      }
-      L(-eye_x + er * 1.7f, eye_y - 1, eye_x - er * 1.7f, eye_y - 1, RGB(20, 20, 24));
-      break;
-    case AC_SCARF:
-      E(0, neck, 22, 5, 0xE0453A);
-      for (int i = -2; i <= 2; i++) D((float)i * 8, neck, 1.5f, 4, 0xFFF0E0);
-      T(8, neck + 2, 18, neck + 3, 14, neck + 20, 0xE0453A);
-      break;
-    case AC_FLOWER:
+    case HD_FLOWER:
       for (int k = 0; k < 5; k++) {
         float an = (float)k * 1.2566f;
         E(19 + cosf(an) * 5, top + 8 + sinf(an) * 5, 4, 4, 0xFF8FC0);
       }
       E(19, top + 8, 2.6f, 2.6f, 0xFFE45A);
       break;
-    case AC_CROWN: crown(top); break;
+    case HD_HAT:
+      R(-10, top - 19, 10, top, 0x22222C, true);
+      R(-10, top - 6, 10, top - 2, 0xE24F4A, false);
+      E(0, top + 1, 17, 3.2f, 0x22222C);
+      break;
+    case HD_CROWN: crown(top); break;
+    case HD_CAP:
+      E(13, top + 5, 14, 3.4f, 0x1F5DB0); /* the visor, where it looks */
+      E(0, top + 2, 17, 10, 0x2F7DE0);
+      D(0, top - 1, 15, 3, 0x4A98F0);
+      D(0, top - 7, 2.2f, 2.2f, 0xFFFFFF);
+      break;
+    case HD_BEANIE:
+      E(0, top + 3, 19, 12, 0xE24F6A);
+      for (int k = -2; k <= 2; k++) D((float)k * 6, top + 1, 1.2f, 8, 0xC83A56);
+      E(0, top + 11, 21, 4, 0xFFF0F2);
+      E(0, top - 10, 5.5f, 5.5f, 0xFFFFFF);
+      break;
+    case HD_WIZARD:
+      T(-16, top + 4, 16, top + 4, 7, top - 36, 0x5A3AB0);
+      D(-2, top - 8, 1.8f, 1.8f, 0xFFE45A), D(6, top - 20, 1.4f, 1.4f, 0xFFE45A), D(-6, top - 2, 1.2f, 1.2f, 0xFFFFFF);
+      E(0, top + 4, 24, 4, 0x4A2A90);
+      break;
+    case HD_PIRATE:
+      T(-22, top + 3, 22, top + 3, 0, top - 16, 0x1E1E24);
+      E(0, top + 2, 23, 5, 0x1E1E24);
+      D(0, top - 5, 3, 2.6f, 0xFFFFFF);
+      D(-1, top - 5.5f, .8f, .8f, 0x1E1E24), D(1, top - 5.5f, .8f, .8f, 0x1E1E24);
+      L(-3, top - 1, 3, top - 3, C(0xFFFFFF)), L(-3, top - 3, 3, top - 1, C(0xFFFFFF));
+      break;
+    case HD_HALO: {
+      float by = top - 12 + sinf((float)A.t / 500.f) * 2;
+      ell(X(0), Y(by), 19 * S, 6 * S, C(0xFFE07A), 70);
+      for (int k = 0; k < 28; k++) {
+        float an = (float)k * .2244f;
+        gfx_circle((int)X(cosf(an) * 15), (int)Y(by + sinf(an) * 4), S > .7f ? 2 : 1, C(0xFFD23A), 256);
+      }
+      break;
+    }
+    case HD_BAND: {
+      float y = f->eye_y - f->er * 3.4f;
+      E(0, y, 30, 4, 0xE0303A);
+      T(26, y, 40, y - 7, 38, y + 2, 0xE0303A), T(26, y, 40, y + 2, 34, y + 9, 0xC0202A);
+      D(0, y, 4, 2.6f, 0xFFFFFF);
+      break;
+    }
     default: break;
   }
 }
 
+static void wear_face(int a, const fit_t *f) {
+  MAT = MAT_PLAIN;
+  float eye_x = f->eye_x, eye_y = f->eye_y, er = f->er;
+  switch (a) {
+    case FC_GLASSES:
+    case FC_SUN:
+      for (int s = -1; s <= 1; s += 2) {
+        float ex = X((float)s * eye_x), ey = Y(eye_y), rr = er * S * 1.7f;
+        ell(ex, ey, rr + 1.5f, rr * .85f + 1.5f, RGB(20, 20, 24), 256);
+        ell(ex, ey, rr, rr * .85f, a == FC_SUN ? RGB(14, 14, 18) : RGB(30, 34, 52), a == FC_SUN ? 256 : 235);
+        v2_line((int)(ex - rr * .5f), (int)(ey - rr * .3f), (int)(ex - rr * .1f), (int)(ey - rr * .55f), 1,
+                RGB(200, 210, 255));
+      }
+      L(-eye_x + er * 1.7f, eye_y - 1, eye_x - er * 1.7f, eye_y - 1, RGB(20, 20, 24));
+      break;
+    case FC_MONOCLE: {
+      float ex = X(eye_x), ey = Y(eye_y), rr = er * S * 1.8f;
+      ell(ex, ey, rr + 1.6f, rr + 1.6f, C(0xD8A830), 256);
+      ell(ex, ey, rr, rr, C(0xCFE8FF), 120);
+      eye(eye_x, eye_y, er, g_mood, g_blink);
+      v2_line((int)(ex + rr), (int)ey, (int)X(eye_x + er * 3), (int)Y(eye_y + 22), 1, C(0xD8A830));
+      break;
+    }
+    case FC_MUSTACHE: {
+      float y = f->mouth - 3.5f;
+      E(-6, y, 7, 2.8f, 0x3A2A22), E(6, y, 7, 2.8f, 0x3A2A22);
+      E(-12.5f, y - 2.5f, 2.4f, 2.4f, 0x3A2A22), E(12.5f, y - 2.5f, 2.4f, 2.4f, 0x3A2A22);
+      break;
+    }
+    case FC_MASK:
+      E(0, eye_y, eye_x + er * 2.8f, er * 1.9f, 0x23233A);
+      T(eye_x + er * 2.4f, eye_y, eye_x + er * 4.6f, eye_y - 6, eye_x + er * 4.2f, eye_y + 5, 0x23233A);
+      for (int s = -1; s <= 1; s += 2) {
+        ell(X((float)s * eye_x), Y(eye_y), er * S * 1.35f, er * S * 1.35f, C(0xFFFFFF), 256);
+        eye((float)s * eye_x, eye_y, er, g_mood, g_blink);
+      }
+      break;
+    case FC_HEARTS:
+      for (int s = -1; s <= 1; s += 2) {
+        int r = (int)(er * S * 1.7f) + 1;
+        heart((int)X((float)s * eye_x), (int)Y(eye_y) - r / 2, r, C(0xFF3F7A));
+        heart((int)X((float)s * eye_x), (int)Y(eye_y) - r / 2 + 1, r - 2, C(0xFF7FA8));
+      }
+      L(-eye_x + er * 1.7f, eye_y - 2, eye_x - er * 1.7f, eye_y - 2, C(0xFF3F7A));
+      break;
+    default: break;
+  }
+}
+
+static void wear_neck(int a, const fit_t *f) {
+  float neck = f->neck;
+  MAT = MAT_PLAIN;
+  switch (a) {
+    case NK_SCARF:
+      E(0, neck, 22, 5, 0xE0453A);
+      for (int i = -2; i <= 2; i++) D((float)i * 8, neck, 1.5f, 4, 0xFFF0E0);
+      T(8, neck + 2, 18, neck + 3, 14, neck + 20, 0xE0453A);
+      break;
+    case NK_BOWTIE:
+      T(0, neck + 2, -12, neck - 5, -12, neck + 9, 0xE0303A), T(0, neck + 2, 12, neck - 5, 12, neck + 9, 0xE0303A);
+      E(0, neck + 2, 3, 3, 0xB01A28);
+      break;
+    case NK_PEARLS:
+      for (int k = -4; k <= 4; k++) E((float)k * 4.8f, neck + 1 + (float)(k * k) * .3f, 2.3f, 2.3f, 0xF4F0FF);
+      break;
+    case NK_CAPE: D(-8, neck + 1, 3.5f, 3.5f, 0xFFD23A), D(8, neck + 1, 3.5f, 3.5f, 0xFFD23A); break;
+    case NK_MEDAL:
+      DT(-9, neck, -3, neck, 0, neck + 11, 0x2F6AE0), DT(9, neck, 3, neck, 0, neck + 11, 0xE0303A);
+      E(0, neck + 14, 5.5f, 5.5f, 0xFFC83A);
+      D(0, neck + 14, 3, 3, 0xFFE47A);
+      break;
+    case NK_BANDANA:
+      T(-19, neck - 1, 19, neck - 1, 0, neck + 16, 0x2A6AE0);
+      D(-7, neck + 3, 1.3f, 1.3f, 0xFFFFFF), D(5, neck + 2, 1.3f, 1.3f, 0xFFFFFF), D(0, neck + 9, 1.3f, 1.3f, 0xFFFFFF);
+      break;
+    default: break;
+  }
+}
+/* the cape, behind the pet */
+static void cape_back(const fit_t *f) {
+  float n = f->neck, sw = sinf((float)A.t / 500.f) * 2;
+  MAT = MAT_MEMBRANE;
+  T(-18, n, 18, n, 34 + sw, -2, 0xC8283A);
+  T(-18, n, 34 + sw, -2, -34 + sw, -2, 0xC8283A);
+  DT(-14, n + 3, 26 + sw, -4, -26 + sw, -4, 0x8A1A3A);
+}
+
+/* ---- the eggs: each species has its own (the wobble tells it will hatch soon) */
+static void egg_cracks(float k, float cy) {
+  if (k <= .45f) return;
+  color_t c = OUT;
+  L(-14, cy - 6, -6, cy, c), L(-6, cy, 0, cy - 7, c), L(0, cy - 7, 6, cy + 1, c);
+  if (k > .75f) L(6, cy + 1, 13, cy - 5, c), L(-6, cy, -8, cy + 8, c);
+}
 static void egg(uint32_t t) {
   float k = (float)P.egg_ms / (float)EGG_MS, wob = sinf((float)t / (k > .6f ? 70.f : 160.f)) * (1 + 3 * k);
+  const pal_t *c = &pals[P.species][P.color % N_COLORS];
   PX += wob;
   MAT = MAT_PLAIN;
-  BODY = 0xFFF6DC;
-  E(0, -28, 22, 28, 0xFFF6DC);
-  D(-9, -38, 5, 4, 0x9FD8F0), D(10, -22, 6, 5, 0xFFB4C8), D(-6, -14, 4, 3, 0xB9F0A6), D(9, -44, 3, 3, 0xFFD27A);
-  if (k > .45f) {
-    color_t c = OUT;
-    L(-14, -34, -6, -28, c), L(-6, -28, 0, -35, c), L(0, -35, 6, -27, c);
-    if (k > .75f) L(6, -27, 13, -33, c), L(-6, -28, -8, -20, c);
+  ell(PX, PY + 1, 24, 4, RGB(0, 0, 0), REAL ? 80 : 120);
+  switch (P.species) {
+    case SP_AXOLOTL: { /* round, in a clear jelly; the little one curled inside, gills moving; bubbles */
+      ell(X(0), Y(-26), 31, 30, C(lighter(c->belly, 60)), 110);
+      BODY = lighter(c->body, 70);
+      E(0, -25, 22, 24, lighter(c->body, 70));
+      float g = sinf((float)t / 300.f);
+      ell(X(-2), Y(-24), 13, 10, C(c->body), 150);
+      ell(X(9), Y(-20), 7, 4, C(c->body), 150);
+      for (int s = -1; s <= 1; s += 2) ell(X((float)s * 11), Y(-31 + g), 4, 2.4f, C(c->acc), 170);
+      D(-7, -37, 3, 3, c->dark), D(11, -32, 2.2f, 2.2f, c->dark), D(-12, -16, 2.4f, 2.4f, c->dark);
+      D(-9, -40, 5, 3, 0xFFFFFF);
+      for (int i = 0; i < 3; i++) {
+        float up = (float)((t / 30 + (uint32_t)i * 37) % 70);
+        gfx_circle((int)X(18 + (float)i * 6), (int)Y(-20 - up), 2 + i % 2, C(0xCFF4FF), 200 - (int)up * 2);
+      }
+      egg_cracks(k, -28);
+      break;
+    }
+    case SP_DRAGON: { /* tall, scaled, spikes on its top */
+      BODY = c->body;
+      MAT = MAT_HORN;
+      T(-8, -54, -2, -54, -6, -62, c->extra), T(-3, -57, 3, -57, 0, -67, c->extra), T(2, -54, 8, -54, 6, -62, c->extra);
+      MAT = REAL ? MAT_SCALE : MAT_PLAIN;
+      E(0, -30, 20, 30, c->body);
+      if (!REAL)
+        for (int row = 0; row < 6; row++)
+          for (int i = -2; i <= 2; i++) {
+            float y = -50 + (float)row * 7, x = (float)i * 7 + ((row & 1) ? 3.5f : 0);
+            if (x * x / 324.f + (y + 30) * (y + 30) / 784.f > .8f) continue;
+            D(x, y, 3, 1.6f, gfx_lerp888(c->body, 0x000000, 50));
+            D(x, y - .8f, 2.4f, 1, lighter(c->body, 60));
+          }
+      MAT = MAT_PLAIN;
+      D(0, -24, 13, 4, c->belly); /* a band */
+      ell(X(-8), Y(-44), 3 * S, 5 * S, C(0xFFFFFF), 150);
+      egg_cracks(k, -30);
+      break;
+    }
+    default: { /* fox: a soft cream egg with the fox's colours, two ear tips and a paw print */
+      BODY = c->belly;
+      T(-17, -46, -5, -54, -16, -64, c->body), T(17, -46, 5, -54, 16, -64, c->body);
+      DT(-14, -52, -9, -55, -15, -61, c->dark), DT(14, -52, 9, -55, 15, -61, c->dark);
+      E(0, -28, 22, 28, c->belly);
+      D(0, -42, 19, 13, c->body);
+      D(-9, -36, 9, 8, c->belly), D(9, -36, 9, 8, c->belly);
+      for (int i = 0; i < 3; i++) /* fur strokes */
+        L(-14 + (float)i * 4, -52 + (float)i, -12 + (float)i * 4, -48 + (float)i, C(gfx_lerp888(c->body, 0, 60)));
+      D(6, -14, 4.5f, 3.8f, c->dark);
+      D(1, -20, 1.8f, 1.8f, c->dark), D(6, -22, 1.8f, 1.8f, c->dark), D(11, -20, 1.8f, 1.8f, c->dark);
+      D(-9, -24, 4, 3, 0xFFFFFF);
+      egg_cracks(k, -28);
+      break;
+    }
   }
 }
 
@@ -847,12 +1209,6 @@ static void ghost(uint32_t t) {
   for (int i = -1; i <= 1; i++) ell(X((float)i * 14), Y(0), 8 * S, 6 * S, C(0xE8ECFF), 200);
   BODY = 0xE8ECFF;
   eye(-8, -26, 3.5f, M_SLEEP, false), eye(8, -26, 3.5f, M_SLEEP, false);
-}
-
-static void heart(int x, int y, int r, color_t c) {
-  gfx_circle(x - r / 2, y, r / 2 + 1, c, 256);
-  gfx_circle(x + r / 2, y, r / 2 + 1, c, 256);
-  tri((float)(x - r - 1), (float)y + 1, (float)(x + r + 1), (float)y + 1, (float)x, (float)(y + r + 3), c, 256);
 }
 
 static int pet_mood(void) {
@@ -871,13 +1227,14 @@ static int pet_mood(void) {
 static float stage_scale(void) { return P.stage == ST_BABY ? .55f : P.stage == ST_CHILD ? .78f : 1.f; }
 
 /* the pet at (x, ground) */
-static void draw_pet(float x, float ground, int dir) {
+static void draw_pet_in(float x, float ground, int dir) {
   uint32_t t = A.t;
   REAL = P.theme == 1;
   PX = x, PY = ground, DIR = dir;
   S = stage_scale();
   int mood = pet_mood();
   bool blink = (t % 3400) < 140;
+  g_mood = mood, g_blink = blink;
   SQ = 1 + sinf((float)t / 420.f) * .025f;
   LOOKF = A.game_look || fabsf(A.x - A.tx) > 2 ? 1.f : 0.f;
   if (P.asleep) SQ = .9f + sinf((float)t / 900.f) * .03f;
@@ -892,34 +1249,45 @@ static void draw_pet(float x, float ground, int dir) {
     ghost(t);
     return;
   }
-  /* shadow */
+  /* shadow (it shrinks when it jumps) */
+  float sh = maxf(.4f, 1 - A.lift / 120.f);
+  float gy = ground + A.lift;
   if (REAL) {
-    ell(PX, ground + 1, 30 * S, 5, RGB(0, 0, 0), 70);
-    ell(PX, ground + 1, 22 * S, 3.5f, RGB(0, 0, 0), 110);
+    ell(PX, gy + 1, 30 * S * sh, 5, RGB(0, 0, 0), 70);
+    ell(PX, gy + 1, 22 * S * sh, 3.5f, RGB(0, 0, 0), 110);
   } else {
-    ell(PX, ground + 1, 26 * S, 4, RGB(0, 0, 0), 120);
+    ell(PX, gy + 1, 26 * S * sh, 4, RGB(0, 0, 0), 120);
   }
   bool baby = P.stage == ST_BABY;
-  static const float top[N_SPECIES] = {-80, -81, -78}, eye_y[N_SPECIES] = {-58, -62, -59},
-                     eye_x[N_SPECIES] = {13, 12, 12}, neck[N_SPECIES] = {-33, -36, -34};
+  static const fit_t fits[N_SPECIES] = {
+      {-80, -58, 13, 4.6f, -33, -47}, {-81, -62, 12, 4.5f, -36, -44}, {-78, -59, 12, 4.4f, -34, -45}};
+  fit_t f = fits[P.species];
+  if (baby) f.er = P.species == SP_AXOLOTL ? 5.4f : 5.2f;
+  if (P.neck == NK_CAPE) cape_back(&f);
   if (P.species == SP_AXOLOTL) axolotl(mood, t, blink, baby);
   else if (P.species == SP_DRAGON) dragon(mood, t, blink, baby);
   else fox(mood, t, blink, baby);
-  float er = P.species == SP_AXOLOTL ? (baby ? 5.4f : 4.6f) : baby ? 5.2f : 4.5f;
-  int a = P.acc;
-  if (a == AC_NONE && majestic()) a = AC_CROWN; /* a crown for the well-raised adults */
-  accessory(a, top[P.species], eye_y[P.species], eye_x[P.species], er, neck[P.species]);
-  if (a == AC_GLASSES && majestic()) crown(top[P.species]);
+  wear_neck(P.neck, &f);
+  wear_face(P.face, &f);
+  int h = P.head;
+  if (h == HD_NONE && majestic()) h = HD_CROWN; /* a crown for the well-raised adults */
+  wear_head(h, &f);
+}
+static void draw_pet(float x, float ground, int dir) {
+  MONO = P.mono;
+  draw_pet_in(x, ground, dir);
+  MONO = false;
 }
 
 /* ---- the environment (Personnaliser > Decor, Meuble) */
-enum { DC_ROOM, DC_GARDEN, DC_BEACH, DC_SPACE, DC_CAVE, N_DECORS };
-static const char *const decor_name[N_DECORS] = {"Chambre", "Jardin", "Plage", "Espace", "Grotte"};
-enum { FU_NONE, FU_PLANT, FU_LAMP, FU_BALL, FU_BASKET, N_FURN };
-static const char *const furn_name[N_FURN] = {"Aucun", "Plante", "Lampe", "Ballon", "Panier"};
+enum { DC_ROOM, DC_GARDEN, DC_BEACH, DC_SPACE, DC_CAVE, DC_SNOW, DC_OCEAN, DC_VOLCANO, DC_FOREST, N_DECORS };
+static const char *const decor_name[N_DECORS] = {"Chambre", "Jardin", "Plage", "Espace", "Grotte",
+                                                 "Neige",   "Ocean",  "Volcan", "Foret"};
+enum { FU_NONE, FU_PLANT, FU_LAMP, FU_BALL, FU_BASKET, FU_PLUSH, FU_AQUARIUM, FU_GUITAR, FU_TROPHY, FU_TREE, N_FURN };
+static const char *const furn_name[N_FURN] = {"Aucun",   "Plante",   "Lampe",   "Ballon",  "Panier",
+                                              "Peluche", "Aquarium", "Guitare", "Trophee", "Sapin"};
 static const char *const theme_name[2] = {"Kawaii", "Realiste"};
-#define FLOOR_Y 150
-#define ROOM_B 184
+static float wrapf(float a, float b) { return a - floorf(a / b) * b; }
 
 /* rows y0..y1 of colour c, textured with noise in the realistic theme
  * (sx, sy: size of the grain, amp: 0..64) */
@@ -1008,17 +1376,17 @@ static void decor(bool night, const sti_palette_t *p) {
         for (int x = ((y / 18) & 1) * 12 + 6; x < SCREEN_W; x += 24)
           gfx_circle(x, y, 2, C(REAL ? 0xE6C8A8 : 0xFFFFFF), REAL ? 150 : 200);
       for (int i = 0; i < 12; i++) { /* the garland, it blinks */
-        int x = 14 + i * 26, y = ROOM_Y + 6 + (i % 2) * 3;
+        int x = 14 + i * 26, y = ROOM_Y + 30 + (i % 2) * 3;
         static const uint32_t gc[4] = {0xFF5C93, 0xFFD23A, 0x4CC8E0, 0x7BD36A};
         bool on = ((t / 400 + (uint32_t)i) % 3) != 0;
         if (on) gfx_circle(x, y, 5, C(gc[i % 4]), 70);
         gfx_circle(x, y, 2, C(on ? gc[i % 4] : 0x8A7A90), 256);
       }
-      gfx_fill(0, ROOM_Y + 7, SCREEN_W, 1, C(0x6A5A70));
+      gfx_fill(0, ROOM_Y + 31, SCREEN_W, 1, C(0x6A5A70));
       /* a frame with a heart */
-      gfx_rrect(24, ROOM_Y + 26, 34, 28, 3, C(0xC08A50), 256);
-      gfx_rrect(28, ROOM_Y + 30, 26, 20, 2, C(0xFFF4E8), 256);
-      heart(41, ROOM_Y + 37, 5, C(0xFF5C93));
+      gfx_rrect(24, ROOM_Y + 50, 34, 28, 3, C(0xC08A50), 256);
+      gfx_rrect(28, ROOM_Y + 54, 26, 20, 2, C(0xFFF4E8), 256);
+      heart(41, ROOM_Y + 61, 5, C(0xFF5C93));
       /* the floor */
       ground(FLOOR_Y, ROOM_B, REAL ? 0xC8915A : 0xF0C79A, 20, 9, 2);
       for (int y = FLOOR_Y + 8; y < ROOM_B; y += 9) gfx_fill(0, y, SCREEN_W, 1, C(REAL ? 0x9A6A40 : 0xD8A878));
@@ -1028,7 +1396,7 @@ static void decor(bool night, const sti_palette_t *p) {
       ell(160, GROUND + 1, 110, 9, C(0xFF8FB8), 230); /* the rug */
       ell(160, GROUND + 1, 96, 6, C(0xFFB8D0), 230);
       /* the window, a sunbeam by day */
-      int wx = 236, wy = ROOM_Y + 16;
+      int wx = 236, wy = ROOM_Y + 48;
       gfx_fill(wx - 3, wy - 3, 62, 46, C(REAL ? 0xFFFFFF : 0x8A6AC8));
       gfx_vgrad(wx, wy, 56, 40, night ? 0x0A1030 : 0x6EC6FF, night ? 0x1A2450 : 0xD6F2FF);
       if (night) {
@@ -1103,7 +1471,7 @@ static void decor(bool night, const sti_palette_t *p) {
       }
       ground(FLOOR_Y + 2, ROOM_B, night ? 0xA8946A : 0xFFE0A0, 12, 2, 2);
       /* a palm tree */
-      for (int k = 0; k < 6; k++) blob(26 + (float)k * 2, ROOM_B - 6 - (float)k * 14, 5, 8, 0xA87040);
+      for (int k = 0; k < 11; k++) blob(22 + (float)k * 1.5f, ROOM_B - 8 - (float)k * 13, 5, 8, 0xA87040);
       for (int k = 0; k < 5; k++) {
         float a = -2.6f + (float)k * .55f + sinf((float)t / 800.f) * .05f;
         wedge(38, ROOM_Y + 34, 38 + cosf(a) * 34, ROOM_Y + 34 + sinf(a) * 14 + 16, 38 + cosf(a) * 30 + 4,
@@ -1169,6 +1537,148 @@ static void decor(bool night, const sti_palette_t *p) {
       if ((t / 150) % 8 == 0) gfx_fill(158, FLOOR_Y - 6, 2, 2, C(0xFFFFFF)); /* a glint on the gold */
       break;
     }
+    case DC_SNOW: { /* snowy mountains, pines, a snowman, snow falling */
+      if (night) sky(0x0E1A44, 0x3A4A86, true);
+      else sky(0x8EC8FF, 0xE8F4FF, false);
+      if (night) gfx_circle(250, ROOM_Y + 22, 9, C(0xFFF1C0), 256);
+      wedge(-20, FLOOR_Y, 70, ROOM_Y + 30, 160, FLOOR_Y, night ? 0x5A6A9A : 0xB8C8E8);
+      wedge(110, FLOOR_Y, 210, ROOM_Y + 18, 320, FLOOR_Y, night ? 0x4A5A8A : 0xA8BCE0);
+      wedge(48, ROOM_Y + 52, 70, ROOM_Y + 30, 92, ROOM_Y + 52, 0xFFFFFF);
+      wedge(182, ROOM_Y + 46, 210, ROOM_Y + 18, 238, ROOM_Y + 46, 0xFFFFFF);
+      ground(FLOOR_Y, ROOM_B, night ? 0xC8D0E8 : 0xF4F8FF, 10, 3, 2);
+      for (int i = 0; i < 3; i++) { /* pines with snow on them */
+        float x = (float)(i == 0 ? 120 : i == 1 ? 232 : 300), b = FLOOR_Y + 6 + (float)(i % 2) * 4;
+        gfx_fill((int)x - 2, (int)b - 8, 5, 10, C(0x6A4A30));
+        for (int k = 0; k < 3; k++) {
+          float y = b - 8 - (float)k * 13, w = 18 - (float)k * 4;
+          wedge(x - w, y, x + w, y, x, y - 20, night ? 0x1E5A44 : 0x2E8A5A);
+          wedge(x - w * .5f, y - 10, x + w * .5f, y - 10, x, y - 20, 0xFFFFFF);
+        }
+      }
+      /* the snowman */
+      blob(44, FLOOR_Y + 14, 17, 15, 0xFFFFFF), blob(44, FLOOR_Y - 9, 12, 11, 0xFFFFFF);
+      gfx_fill(39, FLOOR_Y - 13, 2, 2, C(0x202020)), gfx_fill(48, FLOOR_Y - 13, 2, 2, C(0x202020));
+      tri(44, FLOOR_Y - 9, 44, FLOOR_Y - 6, 54, FLOOR_Y - 8, C(0xFF8A2A), 256);
+      gfx_fill(32, FLOOR_Y - 21, 24, 3, C(0x202020)), gfx_fill(36, FLOOR_Y - 32, 16, 11, C(0x202020));
+      gfx_fill(36, FLOOR_Y - 24, 16, 2, C(0xE0303A));
+      ell(44, FLOOR_Y + 1, 13, 3, C(0xE0303A), 256);
+      for (int i = 0; i < 40; i++) { /* snowflakes */
+        float sx = (float)(hash2(i, 1) % 340) + sinf((float)t / 700.f + (float)i) * 8 - 10;
+        float sp = .015f + (float)(hash2(i, 2) % 20) / 1000.f;
+        float sy = (float)ROOM_Y + wrapf((float)t * sp + (float)(hash2(i, 3) % 180), (float)(ROOM_B - ROOM_Y));
+        gfx_circle((int)sx, (int)sy, i % 3 ? 1 : 2, C(0xFFFFFF), 230);
+      }
+      break;
+    }
+    case DC_OCEAN: { /* under the sea: light from above, seaweed, fish, bubbles, coral */
+      gfx_vgrad(0, ROOM_Y, SCREEN_W, ROOM_B - ROOM_Y, night ? 0x061840 : 0x2AB4E8, night ? 0x0A2A50 : 0x0A4A9A);
+      for (int i = 0; i < 4; i++) { /* rays */
+        float x = 40 + (float)i * 80 + sinf((float)t / 1500.f + (float)i) * 10;
+        tri(x - 10, ROOM_Y, x + 14, ROOM_Y, x + 40, FLOOR_Y + 20, C(0xCFF4FF), night ? 14 : 34);
+      }
+      for (int i = 0; i < 3; i++) { /* fish */
+        float sp = .02f + (float)i * .008f, fx = drift(i % 2 ? -sp : sp, (float)i * 130, 400);
+        float fy = (float)ROOM_Y + 40 + (float)i * 28 + sinf((float)t / 600.f + (float)i) * 6;
+        int d = i % 2 ? -1 : 1;
+        static const uint32_t fc[3] = {0xFF8A2A, 0xFFD23A, 0xFF6AB0};
+        tri(fx - (float)d * 10, fy, fx - (float)d * 18, fy - 6, fx - (float)d * 18, fy + 6, C(fc[i]), 256);
+        ell(fx, fy, 11, 6.5f, C(fc[i]), 256);
+        gfx_fill((int)fx - 2, (int)fy - 6, 3, 12, C(0xFFFFFF));
+        gfx_circle((int)(fx + (float)d * 6), (int)fy - 1, 1, C(0x101010), 256);
+      }
+      ground(FLOOR_Y + 4, ROOM_B, night ? 0x8A7A5A : 0xF0D8A0, 14, 2, 2);
+      for (int i = 0; i < 6; i++) { /* seaweed that sways */
+        float x = 18 + (float)i * 58 + (float)(hash2(i, 5) % 14);
+        for (int k = 0; k < 7; k++) {
+          float sw = sinf((float)t / 600.f + (float)k * .5f + (float)i) * (float)k * 1.3f;
+          ell(x + sw, FLOOR_Y + 8 - (float)k * 9, 4, 6, C(k % 2 ? 0x2EA85A : 0x3EC86A), 256);
+        }
+      }
+      for (int i = 0; i < 2; i++) { /* coral */
+        float x = i ? 262 : 96;
+        uint32_t cc = i ? 0xFF6A8A : 0xFF9A5A;
+        blob(x, FLOOR_Y + 8, 9, 5, cc);
+        for (int k = -1; k <= 1; k++) blob(x + (float)k * 7, FLOOR_Y - 2 - (float)(k ? 0 : 6), 3, 9, cc);
+      }
+      blob(180, FLOOR_Y + 22, 6, 4, 0xFFB4C0), blob(40, FLOOR_Y + 26, 5, 3, 0xFFF0E0); /* shells */
+      for (int i = 0; i < 9; i++) { /* bubbles going up */
+        float bx = 20 + (float)((i * 71) % 290) + sinf((float)t / 300.f + (float)i) * 3;
+        float by = (float)ROOM_B - wrapf((float)t * .03f + (float)(i * 40), (float)(ROOM_B - ROOM_Y));
+        gfx_circle((int)bx, (int)by, 2 + i % 3, C(0xCFF4FF), 120);
+        gfx_fill((int)bx - 1, (int)by - 1, 1, 1, C(0xFFFFFF));
+      }
+      break;
+    }
+    case DC_VOLCANO: { /* a volcano, lava flowing, smoke and embers */
+      sky(night ? 0x200820 : 0xFF8A4A, night ? 0x5A1A2A : 0xFFD08A, night);
+      float pulse = .7f + .3f * sinf((float)t / 300.f);
+      ell(180, ROOM_Y + 40, 60, 30, C(0xFF6A2A), (int)(60 * pulse));
+      wedge(70, FLOOR_Y, 160, ROOM_Y + 44, 290, FLOOR_Y, 0x5A3A3A);
+      wedge(160, ROOM_Y + 44, 200, ROOM_Y + 44, 290, FLOOR_Y, 0x4A2E30);
+      ell(180, ROOM_Y + 45, 21, 5, C(0xFF8A2A), 256);
+      ell(180, ROOM_Y + 45, 13, 3, C(0xFFE07A), 256);
+      for (int k = 0; k < 2; k++) { /* lava streams */
+        float x0 = 172 + (float)k * 16;
+        for (int j = 0; j < 12; j++) {
+          float y = ROOM_Y + 48 + (float)j * 7, x = x0 + sinf((float)j * .7f + (float)k) * 5 + (float)j * (k ? 2.5f : -1.5f);
+          ell(x, y, 3.5f, 4, C((j + (int)(t / 120)) % 3 ? 0xFF6A1A : 0xFFB03A), 256);
+        }
+      }
+      for (int i = 0; i < 5; i++) { /* smoke */
+        float k = wrapf((float)t / 2400.f + (float)i * .2f, 1.f);
+        ell(180 + sinf(k * 6 + (float)i) * 10 + k * 30, ROOM_Y + 36 - k * 40, 8 + k * 14, 6 + k * 10, C(0x6A5A5A),
+            (int)(150 * (1 - k)));
+      }
+      ground(FLOOR_Y, ROOM_B, 0x3A2A2E, 22, 3, 2);
+      for (int i = 0; i < 5; i++) { /* glowing cracks */
+        int x = 20 + i * 64, y = FLOOR_Y + 10 + (i % 3) * 9;
+        v2_line(x, y, x + 12, y + 3, 1, C(0xFF8A2A)), v2_line(x + 12, y + 3, x + 20, y - 1, 1, C(0xFF8A2A));
+      }
+      for (int i = 0; i < 12; i++) { /* embers */
+        float ex = 20 + (float)((i * 53) % 290) + sinf((float)t / 500.f + (float)i) * 6;
+        float ey = (float)ROOM_B - wrapf((float)t * .025f + (float)(i * 31), (float)(ROOM_B - ROOM_Y));
+        gfx_fill((int)ex, (int)ey, 2, 2, C(i % 2 ? 0xFFE07A : 0xFF8A2A));
+      }
+      break;
+    }
+    case DC_FOREST: { /* big trees, light through the leaves, mushrooms, leaves falling */
+      sky(night ? 0x0A1A2A : 0x9AE0C8, night ? 0x1A3A3A : 0xE8FFE0, night);
+      for (int i = 0; i < 6; i++) blob(20 + (float)i * 58, FLOOR_Y - 30, 34, 28, night ? 0x1A3A2E : 0x4AA86A);
+      for (int k = 0; k < 3; k++) { /* trunks and their crowns */
+        int x = k == 0 ? 30 : k == 1 ? 140 : 300;
+        gfx_fill(x - 9, ROOM_Y + 40, 18, FLOOR_Y - ROOM_Y - 30, C(night ? 0x3A2A20 : 0x7A5030));
+        gfx_fill(x - 4, ROOM_Y + 50, 3, FLOOR_Y - ROOM_Y - 46, C(night ? 0x2A1E16 : 0x5A3A20));
+        blob((float)x, ROOM_Y + 26, 44, 26, night ? 0x1E4A34 : 0x3E9A4E);
+        blob((float)x + 18, ROOM_Y + 14, 26, 16, night ? 0x245A3E : 0x5CC064);
+      }
+      if (!night)
+        for (int i = 0; i < 3; i++) {
+          float x = 70 + (float)i * 90;
+          tri(x, ROOM_Y + 30, x + 20, ROOM_Y + 30, x + 50, FLOOR_Y + 20, C(0xFFF4B0), 40);
+        }
+      ground(FLOOR_Y, ROOM_B, night ? 0x2A5A34 : 0x5CB84A, 18, 2, 4);
+      for (int i = 0; i < 3; i++) { /* mushrooms */
+        float x = i == 0 ? 72 : i == 1 ? 210 : 246, b = FLOOR_Y + 10 + (float)(i % 2) * 8;
+        gfx_fill((int)x - 2, (int)b - 9, 5, 9, C(0xFFF4E0));
+        blob(x, b - 10, 9, 6, 0xE0303A);
+        gfx_circle((int)x - 3, (int)b - 12, 1, C(0xFFFFFF), 256), gfx_circle((int)x + 3, (int)b - 11, 1, C(0xFFFFFF), 256);
+      }
+      if (night) {
+        for (int i = 0; i < 8; i++) {
+          float fx = 30 + (float)((i * 41) % 260) + sinf((float)t / 900.f + (float)i) * 14;
+          float fy = (float)ROOM_Y + 60 + (float)((i * 23) % 80) + cosf((float)t / 700.f + (float)i) * 8;
+          if ((t / 250 + (uint32_t)i) % 5) gfx_circle((int)fx, (int)fy, 3, C(0xE8FF7A), 120), gfx_fill((int)fx, (int)fy, 2, 2, C(0xF8FFC0));
+        }
+        gfx_circle(132, ROOM_Y + 62, 2, C(0xFFE07A), 256), gfx_circle(140, ROOM_Y + 62, 2, C(0xFFE07A), 256); /* an owl */
+      } else {
+        for (int i = 0; i < 6; i++) { /* leaves */
+          float lx = 20 + (float)((i * 67) % 290) + sinf((float)t / 400.f + (float)i) * 12;
+          float ly = (float)ROOM_Y + wrapf((float)t * .02f + (float)(i * 37), (float)(ROOM_B - ROOM_Y));
+          ell(lx, ly, 3, 1.6f, C(i % 2 ? 0xF0A030 : 0x8AD050), 256);
+        }
+      }
+      break;
+    }
   }
 }
 
@@ -1201,6 +1711,62 @@ static void furniture(bool night) {
       blob(x - 6, g - 11, 20, 4, 0xFF9AB8);
       for (int k = -3; k <= 3; k++) gfx_fill((int)x - 6 + k * 6, (int)g - 6, 1, 6, C(0x7A5030));
       break;
+    case FU_PLUSH: /* a teddy bear */
+      blob(x, g - 9, 11, 10, 0xC08A5A);
+      blob(x, g - 26, 10, 9, 0xC08A5A);
+      blob(x - 8, g - 33, 4, 4, 0xC08A5A), blob(x + 8, g - 33, 4, 4, 0xC08A5A);
+      blob(x, g - 23, 4, 3, 0xF0D0A8);
+      gfx_fill((int)x - 4, (int)g - 29, 2, 2, C(0x202020)), gfx_fill((int)x + 3, (int)g - 29, 2, 2, C(0x202020));
+      gfx_fill((int)x - 1, (int)g - 25, 2, 2, C(0x202020));
+      blob(x - 9, g - 4, 4, 3, 0xC08A5A), blob(x + 9, g - 4, 4, 3, 0xC08A5A);
+      ell(x, g - 18, 6, 2, C(0xE0303A), 256);
+      break;
+    case FU_AQUARIUM: {
+      float y0 = g - 50;
+      gfx_fill((int)x - 22, (int)g - 14, 44, 14, C(0x7A5030));
+      gfx_rrect((int)x - 24, (int)y0 - 2, 48, 40, 4, C(0x2A2A3A), 256);
+      gfx_vgrad((int)x - 21, (int)y0 + 4, 42, 32, 0x7AD8F8, 0x2A8AD0);
+      for (int i = 0; i < 2; i++) {
+        float fx = x - 12 + (float)((A.t / 40 + (uint32_t)i * 13) % 24), fy = y0 + 14 + (float)i * 10;
+        ell(fx, fy, 4, 2.5f, C(i ? 0xFFD23A : 0xFF8A2A), 256);
+      }
+      for (int k = 0; k < 3; k++) ell(x - 14 + (float)k * 3, g - 18 - (float)k * 5, 1.5f, 5, C(0x3EC86A), 256);
+      gfx_fill((int)x - 21, (int)g - 18, 42, 2, C(0xF0D8A0));
+      gfx_fill((int)x - 18, (int)y0 + 6, 2, 14, C(0xFFFFFF));
+      break;
+    }
+    case FU_GUITAR:
+      gfx_fill((int)x - 2, (int)g - 62, 4, 34, C(0x5A3A20));
+      gfx_fill((int)x - 3, (int)g - 66, 6, 6, C(0x3A2A1A));
+      blob(x, g - 26, 10, 8, 0xD8843A), blob(x, g - 12, 13, 11, 0xD8843A);
+      gfx_circle((int)x, (int)g - 19, 3, C(0x3A2A1A), 256);
+      gfx_fill((int)x - 1, (int)g - 60, 1, 50, C(0xFFF0D0)), gfx_fill((int)x + 1, (int)g - 60, 1, 50, C(0xFFF0D0));
+      gfx_fill((int)x - 6, (int)g - 8, 12, 2, C(0x3A2A1A));
+      break;
+    case FU_TROPHY:
+      gfx_fill((int)x - 12, (int)g - 8, 24, 8, C(0x5A3A2A));
+      gfx_fill((int)x - 3, (int)g - 20, 6, 12, C(0xE8B030));
+      wedge(x - 14, g - 44, x + 14, g - 44, x, g - 20, 0xFFD23A);
+      blob(x, g - 34, 12, 11, 0xFFD23A);
+      gfx_rrect_outline((int)x - 20, (int)g - 42, 9, 12, 4, 2, C(0xE8B030), 256);
+      gfx_rrect_outline((int)x + 11, (int)g - 42, 9, 12, 4, 2, C(0xE8B030), 256);
+      if ((A.t / 200) % 6 == 0) sparkle(x - 5, g - 38, 3, 0xFFFFFF);
+      break;
+    case FU_TREE: { /* a decorated tree, its lights blink */
+      gfx_fill((int)x - 3, (int)g - 10, 7, 10, C(0x6A4A30));
+      for (int k = 0; k < 3; k++) {
+        float y = g - 8 - (float)k * 15, w = 20 - (float)k * 5;
+        wedge(x - w, y, x + w, y, x, y - 24, 0x2E9A5A);
+      }
+      static const uint32_t bc[4] = {0xFF4F5A, 0xFFD23A, 0x4CC8E0, 0xFF8FD0};
+      for (int i = 0; i < 7; i++) {
+        float bx = x - 12 + (float)((i * 7) % 24), by = g - 14 - (float)((i * 7) % 40);
+        bool on = (A.t / 300 + (uint32_t)i) % 3 != 0;
+        gfx_circle((int)bx, (int)by, 2, C(on ? bc[i % 4] : 0x6A6A6A), 256);
+      }
+      sparkle(x, g - 58, 4, 0xFFE07A);
+      break;
+    }
     default: break;
   }
 }
@@ -1236,28 +1802,121 @@ static void bubble_text(int cx, int y, const char *s, const sti_palette_t *p) {
   int w = gfx_text_width(&np_font_small, s) + 16;
   if (w > SCREEN_W - 8) w = SCREEN_W - 8;
   int x = NP_CLAMP(cx - w / 2, 4, SCREEN_W - 4 - w);
-  gfx_rrect(x, y, w, 18, 7, RGB(0, 0, 0), 230);
-  gfx_rrect_outline(x, y, w, 18, 7, 1, p->text, 256);
+  gfx_rrect(x, y, w, 18, 9, RGB(0, 0, 0), 215);
+  gfx_rrect_outline(x, y, w, 18, 9, 1, p->line, 256);
   gfx_text_center(&np_font_small, x + w / 2, y + 13, s, p->text, 256);
 }
 
+/* ------------------------------------------------------------------ icons */
+enum { IC_FOOD, IC_PLAY, IC_WASH, IC_MOON, IC_SUN, IC_HEAL, IC_SCOLD, IC_STATE, IC_SHOP, IC_GEAR, IC_HEART, IC_BOLT };
+static void arrow(float cx, float cy, int dir, float r, color_t c) { /* dir: 0 up, 1 right, 2 down, 3 left */
+  static const float dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+  float ux = dx[dir], uy = dy[dir], vx = -uy, vy = ux;
+  tri(cx + ux * r, cy + uy * r, cx + vx * r * .8f, cy + vy * r * .8f, cx - vx * r * .8f, cy - vy * r * .8f, c, 256);
+  float sx = cx - ux * r * .9f, sy = cy - uy * r * .9f, w = r * .32f;
+  tri(sx + vx * w, sy + vy * w, sx - vx * w, sy - vy * w, cx + vx * w, cy + vy * w, c, 256);
+  tri(sx - vx * w, sy - vy * w, cx - vx * w, cy - vy * w, cx + vx * w, cy + vy * w, c, 256);
+}
+static void icon(int id, float cx, float cy, float r, color_t c, color_t bg) {
+  int x = (int)cx, y = (int)cy;
+  switch (id) {
+    case IC_FOOD:
+      ell(cx, cy + r * .15f, r * .82f, r * .76f, c, 256);
+      gfx_fill(x, (int)(cy - r * .95f), 2, (int)(r * .45f) + 1, c);
+      ell(cx + r * .4f, cy - r * .78f, r * .32f, r * .16f, c, 256);
+      break;
+    case IC_PLAY:
+      gfx_rrect((int)(cx - r), (int)(cy - r * .55f), (int)(2 * r), (int)(r * 1.15f), (int)(r * .5f), c, 256);
+      gfx_fill((int)(cx - r * .7f), y - 1, (int)(r * .62f), 2, bg);
+      gfx_fill((int)(cx - r * .4f), (int)(cy - r * .3f), 2, (int)(r * .62f), bg);
+      gfx_circle((int)(cx + r * .38f), (int)(cy - r * .12f), (int)(r * .14f) + 1, bg, 256);
+      gfx_circle((int)(cx + r * .66f), (int)(cy + r * .16f), (int)(r * .14f) + 1, bg, 256);
+      break;
+    case IC_WASH:
+      ell(cx, cy + r * .3f, r * .62f, r * .62f, c, 256);
+      tri(cx - r * .6f, cy + r * .18f, cx + r * .6f, cy + r * .18f, cx, cy - r, c, 256);
+      ell(cx - r * .22f, cy + r * .3f, r * .14f, r * .22f, bg, 200);
+      break;
+    case IC_MOON:
+      ell(cx, cy, r * .82f, r * .82f, c, 256);
+      ell(cx + r * .42f, cy - r * .3f, r * .7f, r * .7f, bg, 256);
+      break;
+    case IC_SUN:
+      ell(cx, cy, r * .45f, r * .45f, c, 256);
+      for (int k = 0; k < 8; k++) {
+        float a = (float)k * .785f;
+        v2_line((int)(cx + cosf(a) * r * .65f), (int)(cy + sinf(a) * r * .65f), (int)(cx + cosf(a) * r * .95f),
+                (int)(cy + sinf(a) * r * .95f), 1, c);
+      }
+      break;
+    case IC_HEAL:
+      gfx_rrect((int)(cx - r * .27f), (int)(cy - r * .85f), (int)(r * .54f) + 1, (int)(r * 1.7f), 1, c, 256);
+      gfx_rrect((int)(cx - r * .85f), (int)(cy - r * .27f), (int)(r * 1.7f), (int)(r * .54f) + 1, 1, c, 256);
+      break;
+    case IC_SCOLD:
+      gfx_rrect((int)(cx - r * .2f), (int)(cy - r * .95f), (int)(r * .4f) + 1, (int)(r * 1.2f), 1, c, 256);
+      gfx_circle(x, (int)(cy + r * .68f), (int)(r * .22f) + 1, c, 256);
+      break;
+    case IC_STATE:
+      for (int k = 0; k < 3; k++) {
+        int h = (int)(r * (.7f + .45f * (float)((k * 2 + 1) % 3)));
+        gfx_fill((int)(cx - r * .85f + (float)k * r * .62f), (int)(cy + r * .85f) - h, (int)(r * .42f) + 1, h, c);
+      }
+      gfx_fill((int)(cx - r), (int)(cy + r * .85f), (int)(2 * r), 1, c);
+      break;
+    case IC_SHOP: /* a trolley */
+      v2_line((int)(cx - r), (int)(cy - r * .8f), (int)(cx - r * .62f), (int)(cy - r * .8f), 2, c);
+      tri(cx - r * .7f, cy - r * .5f, cx + r, cy - r * .5f, cx + r * .7f, cy + r * .35f, c, 256);
+      tri(cx - r * .7f, cy - r * .5f, cx + r * .7f, cy + r * .35f, cx - r * .45f, cy + r * .35f, c, 256);
+      v2_line((int)(cx - r * .62f), (int)(cy - r * .8f), (int)(cx - r * .4f), (int)(cy + r * .45f), 2, c);
+      gfx_circle((int)(cx - r * .3f), (int)(cy + r * .8f), (int)(r * .17f) + 1, c, 256);
+      gfx_circle((int)(cx + r * .55f), (int)(cy + r * .8f), (int)(r * .17f) + 1, c, 256);
+      break;
+    case IC_GEAR:
+      for (int k = 0; k < 8; k++) {
+        float a = (float)k * .785f;
+        ell(cx + cosf(a) * r * .72f, cy + sinf(a) * r * .72f, r * .2f + .5f, r * .2f + .5f, c, 256);
+      }
+      ell(cx, cy, r * .62f, r * .62f, c, 256);
+      ell(cx, cy, r * .26f, r * .26f, bg, 256);
+      break;
+    case IC_HEART: heart(x, (int)(cy - r * .35f), (int)(r * .75f), c); break;
+    case IC_BOLT:
+      tri(cx + r * .3f, cy - r, cx - r * .55f, cy + r * .15f, cx + r * .05f, cy + r * .15f, c, 256);
+      tri(cx - r * .3f, cy + r, cx + r * .55f, cy - r * .15f, cx - r * .05f, cy - r * .15f, c, 256);
+      break;
+    default: break;
+  }
+}
+
 /* ------------------------------------------------------------------ main scene */
-enum { B_EAT, B_PLAY, B_WASH, B_SLEEP, B_HEAL, B_SCOLD, B_STATE, B_OPTIONS, N_BUTTONS };
+enum { B_EAT, B_PLAY, B_WASH, B_SLEEP, B_HEAL, B_SCOLD, B_STATE, B_SHOP, B_OPTIONS, N_BUTTONS };
 static const char *button_name(int b) {
-  static const char *const n[N_BUTTONS] = {"Manger", "Jouer", "Laver", "Dormir", "Soigner", "Gronder", "Etat",
-                                           "Options"};
+  static const char *const n[N_BUTTONS] = {"Manger", "Jouer", "Laver",    "Dormir", "Soigner",
+                                           "Gronder", "Etat", "Boutique", "Options"};
   if (b == B_SLEEP && P.asleep) return "Reveiller";
   return n[b];
 }
-
-static void gauge(int x, int y, int w, const char *label, float v, const sti_palette_t *p) {
-  gfx_text(&np_font_small, x, y + 8, label, p->dim, 256);
-  int by = y + 11;
-  gfx_rrect(x, by, w, 5, 2, p->panel, 256);
-  int f = (int)((float)(w - 2) * v / 100.f);
-  color_t c = v < 25 ? RGB(240, 80, 70) : v < 50 ? RGB(255, 190, 60) : p->text;
-  if (f > 0) gfx_rrect(x + 1, by + 1, f, 3, 1, c, 256);
+static int button_icon(int b) {
+  static const uint8_t ic[N_BUTTONS] = {IC_FOOD, IC_PLAY, IC_WASH, IC_MOON, IC_HEAL, IC_SCOLD, IC_STATE, IC_SHOP, IC_GEAR};
+  return b == B_SLEEP && P.asleep ? IC_SUN : ic[b];
 }
+/* a red dot on what it needs */
+static bool button_needed(int b) {
+  if (P.stage == ST_EGG || P.stage == ST_DEAD) return false;
+  switch (b) {
+    case B_EAT: return P.stat[S_HUNGER] < 25;
+    case B_PLAY: return P.stat[S_HAPPY] < 25 && !P.asleep && !P.sick;
+    case B_WASH: return P.poops >= 2 || P.stat[S_HYGIENE] < 25;
+    case B_SLEEP: return P.stat[S_ENERGY] < 15 && !P.asleep;
+    case B_HEAL: return P.sick;
+    case B_SCOLD: return P.caprice;
+    default: return false;
+  }
+}
+
+static const uint8_t stat_icon[N_STATS] = {IC_FOOD, IC_HEART, IC_BOLT, IC_WASH, IC_HEAL};
+static const uint32_t stat_color[N_STATS] = {0xFFA04A, 0xFF6AA0, 0xFFD83A, 0x5AD0FF, 0x6AE07A};
 
 typedef struct {
   const char *title;
@@ -1265,17 +1924,27 @@ typedef struct {
   int n, sel;
 } popup_t;
 static popup_t *g_popup;
+static const char *g_hint;      /* the keys, in place of the buttons (games, Boutique...) */
+static void (*g_overlay)(void); /* a game's drawing, over the room */
 
 /* ---- the Boutique: what the coins buy (the theme and the colours are free) */
-enum { IT_ACC, IT_FURN, IT_DECOR };
+enum { IT_HEAD, IT_FACE, IT_NECK, IT_DECOR, IT_FURN, N_KINDS };
+static const char *const kind_name[N_KINDS] = {"Chapeaux", "Visage", "Cou", "Decors", "Meubles"};
+/* (the first 14 are in the order of the first Boutique: the saves keep their bits) */
 static const struct {
   uint8_t kind, value;
   uint16_t price;
 } shop[] = {
-    {IT_ACC, AC_BOW, 10},      {IT_ACC, AC_FLOWER, 15},    {IT_ACC, AC_SCARF, 25},   {IT_ACC, AC_GLASSES, 40},
-    {IT_ACC, AC_HAT, 60},      {IT_ACC, AC_CROWN, 120},    {IT_FURN, FU_BALL, 10},   {IT_FURN, FU_PLANT, 15},
-    {IT_FURN, FU_BASKET, 30},  {IT_FURN, FU_LAMP, 40},     {IT_DECOR, DC_GARDEN, 30}, {IT_DECOR, DC_BEACH, 50},
-    {IT_DECOR, DC_CAVE, 70},   {IT_DECOR, DC_SPACE, 100},
+    {IT_HEAD, HD_BOW, 10},       {IT_HEAD, HD_FLOWER, 15},   {IT_NECK, NK_SCARF, 25},     {IT_FACE, FC_GLASSES, 40},
+    {IT_HEAD, HD_HAT, 60},       {IT_HEAD, HD_CROWN, 120},   {IT_FURN, FU_BALL, 10},      {IT_FURN, FU_PLANT, 15},
+    {IT_FURN, FU_BASKET, 30},    {IT_FURN, FU_LAMP, 40},     {IT_DECOR, DC_GARDEN, 30},   {IT_DECOR, DC_BEACH, 50},
+    {IT_DECOR, DC_CAVE, 70},     {IT_DECOR, DC_SPACE, 100},  {IT_HEAD, HD_CAP, 20},       {IT_HEAD, HD_BEANIE, 30},
+    {IT_HEAD, HD_BAND, 35},      {IT_HEAD, HD_PIRATE, 70},   {IT_HEAD, HD_WIZARD, 80},    {IT_HEAD, HD_HALO, 150},
+    {IT_FACE, FC_MUSTACHE, 30},  {IT_FACE, FC_SUN, 45},      {IT_FACE, FC_MASK, 50},      {IT_FACE, FC_MONOCLE, 55},
+    {IT_FACE, FC_HEARTS, 60},    {IT_NECK, NK_BOWTIE, 20},   {IT_NECK, NK_BANDANA, 25},   {IT_NECK, NK_PEARLS, 60},
+    {IT_NECK, NK_MEDAL, 75},     {IT_NECK, NK_CAPE, 90},     {IT_DECOR, DC_FOREST, 40},   {IT_DECOR, DC_SNOW, 60},
+    {IT_DECOR, DC_OCEAN, 80},    {IT_DECOR, DC_VOLCANO, 110}, {IT_FURN, FU_PLUSH, 25},    {IT_FURN, FU_GUITAR, 50},
+    {IT_FURN, FU_TREE, 60},      {IT_FURN, FU_AQUARIUM, 70}, {IT_FURN, FU_TROPHY, 100},
 };
 #define N_SHOP ((int)(sizeof shop / sizeof shop[0]))
 static int shop_index(int kind, int value) {
@@ -1288,15 +1957,48 @@ static bool owns(int kind, int value) {
   int i = shop_index(kind, value);
   return i < 0 || (P.owned >> i) & 1;
 }
-static uint8_t *worn(int kind) { return kind == IT_ACC ? &P.acc : kind == IT_FURN ? &P.furn : &P.decor; }
-static const char *item_name(int i) {
-  return shop[i].kind == IT_ACC ? acc_name[shop[i].value] : shop[i].kind == IT_FURN ? furn_name[shop[i].value]
-                                                                                   : decor_name[shop[i].value];
+static uint8_t *worn(int kind) {
+  switch (kind) {
+    case IT_HEAD: return &P.head;
+    case IT_FACE: return &P.face;
+    case IT_NECK: return &P.neck;
+    case IT_DECOR: return &P.decor;
+    default: return &P.furn;
+  }
 }
+static int kind_count(int kind) {
+  static const uint8_t n[N_KINDS] = {N_HEAD, N_FACE, N_NECK, N_DECORS, N_FURN};
+  return n[kind];
+}
+static const char *value_name(int kind, int v) {
+  switch (kind) {
+    case IT_HEAD: return head_name[v % N_HEAD];
+    case IT_FACE: return face_name[v % N_FACE];
+    case IT_NECK: return neck_name[v % N_NECK];
+    case IT_DECOR: return decor_name[v % N_DECORS];
+    default: return furn_name[v % N_FURN];
+  }
+}
+static const char *item_name(int i) { return value_name(shop[i].kind, shop[i].value); }
+/* one item on sale each day (40 % off) */
+static int deal_item(void) {
+  int32_t w = wall_minutes();
+  uint32_t day = w >= 0 ? (uint32_t)w / 1440u : (uint32_t)P.generation * 7u + P.age / 1440u;
+  return (int)((day * 17u + 5u) % (uint32_t)N_SHOP);
+}
+static int price_of(int i) { return i == deal_item() ? shop[i].price * 6 / 10 : shop[i].price; }
+
 typedef struct {
-  int sel, top;
+  int kind, sel, top, n;
+  int list[16];
 } shop_t;
 static shop_t *g_shop;
+static void shop_fill(shop_t *sh) {
+  sh->n = 0;
+  for (int i = 0; i < N_SHOP; i++)
+    if (shop[i].kind == sh->kind && sh->n < 16) sh->list[sh->n++] = i;
+  sh->sel = NP_CLAMP(sh->sel, 0, sh->n - 1);
+}
 
 static void coin(int x, int y, int r) {
   gfx_circle(x, y, r, C(0xC8901A), 256);
@@ -1306,22 +2008,111 @@ static void coin(int x, int y, int r) {
 }
 
 /* Personnaliser */
-enum { CU_THEME, CU_COLOR, CU_ACC, CU_DECOR, CU_FURN, N_CUSTOM };
+enum { CU_THEME, CU_COLOR, CU_MONO, CU_STYLE, CU_HEAD, CU_FACE, CU_NECK, CU_DECOR, CU_FURN, N_CUSTOM };
 typedef struct {
   int row;
+  int rows[N_CUSTOM], n;
 } custom_t;
 static custom_t *g_custom;
+static void custom_rows(custom_t *c) {
+  c->n = 0;
+  for (int r = 0; r < N_CUSTOM; r++)
+    if (r != CU_STYLE || (P.species == SP_DRAGON && P.stage != ST_EGG)) c->rows[c->n++] = r;
+}
 static const char *custom_label(int r) {
-  static const char *const l[N_CUSTOM] = {"Theme", "Couleur", "Accessoire", "Decor", "Meuble"};
+  static const char *const l[N_CUSTOM] = {"Theme", "Couleur", "Noir et blanc", "Style", "Tete",
+                                          "Visage", "Cou",     "Decor",         "Meuble"};
   return l[r];
 }
 static const char *custom_value(int r) {
   switch (r) {
     case CU_THEME: return theme_name[P.theme & 1];
-    case CU_COLOR: return P.stage == ST_EGG ? "Surprise" : pal()->name;
-    case CU_ACC: return acc_name[P.acc % N_ACC];
+    case CU_COLOR: return pal()->name;
+    case CU_MONO: return P.mono ? "Oui" : "Non";
+    case CU_STYLE: return dstyle_name[P.style % N_DSTYLES];
+    case CU_HEAD: return head_name[P.head % N_HEAD];
+    case CU_FACE: return face_name[P.face % N_FACE];
+    case CU_NECK: return neck_name[P.neck % N_NECK];
     case CU_DECOR: return decor_name[P.decor % N_DECORS];
     default: return furn_name[P.furn % N_FURN];
+  }
+}
+
+/* the games' menu */
+static const char *const game_name[N_GAMES] = {"Gauche/droite", "Attrape-fruits", "Saut",     "Memoire",
+                                               "Gobelets",      "Chifoumi",       "Reflexe", "Plus ou moins"};
+typedef struct {
+  int sel;
+} games_t;
+static games_t *g_games;
+static void cup(float x, float y, float s, color_t c);
+static void hand(int kind, float cx, float cy, float r);
+static void game_icon(int g, float cx, float cy, float r, color_t c, color_t bg) {
+  switch (g) {
+    case G_SIDE: arrow(cx - r * .5f, cy, 3, r * .5f, c), arrow(cx + r * .5f, cy, 1, r * .5f, c); break;
+    case G_CATCH: icon(IC_FOOD, cx, cy, r, c, bg); break;
+    case G_JUMP:
+      arrow(cx, cy - r * .3f, 0, r * .6f, c);
+      tri(cx - r, cy + r, cx + r, cy + r, cx, cy + r * .45f, c, 256);
+      break;
+    case G_SIMON:
+      gfx_circle((int)cx, (int)(cy - r * .6f), (int)(r * .32f) + 1, C(0x5CD45A), 256);
+      gfx_circle((int)(cx + r * .6f), (int)cy, (int)(r * .32f) + 1, C(0xF0504A), 256);
+      gfx_circle((int)cx, (int)(cy + r * .6f), (int)(r * .32f) + 1, C(0x3A8AF0), 256);
+      gfx_circle((int)(cx - r * .6f), (int)cy, (int)(r * .32f) + 1, C(0xFFD23A), 256);
+      break;
+    case G_CUPS: cup(cx, cy + r * .8f, r / 14.f, c); break;
+    case G_RPS: hand(2, cx, cy, r); break;
+    case G_REFLEX: icon(IC_BOLT, cx, cy, r, c, bg); break;
+    default: gfx_text_center(&np_font_body, (int)cx, (int)cy + 6, "?", c, 256); break;
+  }
+}
+
+/* the gauges, small, over the room; the coins */
+static void hud(const sti_palette_t *p, bool stats) {
+  int y = ROOM_Y + 4;
+  if (gfx_y0 >= y + 18 || gfx_y1 <= y) return;
+  if (stats) {
+    gfx_rrect(5, y, 5 * 44 + 6, 18, 9, RGB(0, 0, 0), 150);
+    for (int i = 0; i < N_STATS; i++) {
+      int x0 = 10 + i * 44;
+      float v = P.stat[i];
+      bool low = v < 25 && P.stage != ST_EGG && P.stage != ST_DEAD;
+      color_t c = low && (A.t / 400) % 2 ? RGB(255, 80, 70) : C(stat_color[i]);
+      icon(stat_icon[i], (float)x0 + 6, (float)y + 9, 5.5f, c, RGB(0, 0, 0));
+      gfx_rrect(x0 + 14, y + 6, 26, 6, 3, RGB(255, 255, 255), 50);
+      int f = (int)(24.f * v / 100.f + .5f);
+      if (f > 0) gfx_rrect(x0 + 15, y + 7, f, 4, 2, c, 256);
+    }
+  }
+  char n[8];
+  v2_put_uint(n, (uint32_t)P.coins);
+  int w = gfx_text_width(&np_font_small, n) + 26, x = SCREEN_W - 6 - w;
+  gfx_rrect(x, y, w, 18, 9, RGB(0, 0, 0), 170);
+  coin(x + 9, y + 9, 6);
+  gfx_text(&np_font_small, x + 18, y + 14, n, C(0xFFD23A), 256);
+}
+
+/* the row of buttons (or the keys of what is open) */
+static void toolbar(const sti_palette_t *p) {
+  if (gfx_y1 <= ROOM_B) return;
+  gfx_fill(0, ROOM_B, SCREEN_W, 1, p->line);
+  if (g_hint || g_shop || g_custom || g_games) {
+    const char *h = g_hint ? g_hint
+                    : g_shop ? "< > rayon    OK acheter / porter    Back retour"
+                    : g_custom ? "Haut/Bas choisir    < > changer    OK retour"
+                               : "Fleches choisir    OK jouer    Back retour";
+    gfx_text_center(&np_font_small, SCREEN_W / 2, ROOM_B + 20, h, p->dim, 256);
+    return;
+  }
+  for (int b = 0; b < N_BUTTONS; b++) {
+    int x = 4 + b * 35, y = ROOM_B + 4, w = 32, h = 28;
+    bool sel = b == A.sel;
+    color_t bg = sel ? p->acc : p->panel;
+    gfx_rrect(x, y, w, h, 9, bg, 256);
+    if (sel) gfx_rrect_outline(x - 1, y - 1, w + 2, h + 2, 10, 1, p->text, 256);
+    icon(button_icon(b), (float)x + 16, (float)y + 14, 9, sel ? p->dark : p->text, bg);
+    if (button_needed(b) && (A.t / 400) % 2) gfx_circle(x + w - 4, y + 4, 3, RGB(255, 70, 60), 256);
   }
 }
 
@@ -1335,11 +2126,11 @@ static void room_scene(void *ctx) {
   furniture(night);
   for (int i = 0; i < P.poops && P.stage != ST_DEAD; i++) poop(30 + i * 26);
   int look = A.game_look ? A.game_look : A.dir;
-  draw_pet(A.x, GROUND, look);
+  draw_pet(A.x, GROUND - A.lift, look);
   /* the night: everything dimmed, the pet included */
   if (night) gfx_fill_alpha(0, ROOM_Y, SCREEN_W, ROOM_B - ROOM_Y, RGB(0, 0, 20), 120);
   uint32_t fa = fx_age();
-  float hx = A.x, hy = (float)GROUND - 70 * (P.stage == ST_BABY ? .55f : P.stage == ST_CHILD ? .78f : 1.f);
+  float hx = A.x, hy = (float)GROUND - A.lift - 70 * stage_scale();
   if (A.fx == FX_EAT || A.fx == FX_SNACK) food(A.x + (float)A.dir * 30, GROUND - 22, A.fx == FX_SNACK, (int)(fa / 600));
   if (A.fx == FX_LOVE || A.fx == FX_HATCH || A.fx == FX_EVOLVE)
     for (int i = 0; i < 3; i++) {
@@ -1376,28 +2167,19 @@ static void room_scene(void *ctx) {
   }
   if (P.caprice && !P.asleep && A.fx == FX_NONE && (A.t / 400) % 2)
     gfx_text(&np_font_title, (int)hx + 24, (int)hy, "!", RGB(255, 200, 60), 256);
+  if (g_overlay) g_overlay();
 
-  /* header, gauges */
+  /* header, gauges, coins */
   char right[24];
   v2_put(right, P.stage == ST_EGG ? "Oeuf" : P.name);
   v2_header("Tamagotchi", needs_care() && (A.t / 500) % 2 ? "(!)" : right);
-  if (gfx_y0 < ROOM_Y && gfx_y1 > 30) {
-    for (int i = 0; i < N_STATS; i++) gauge(12 + i * 61, 31, 54, stat_name[i], P.stat[i], p);
-  }
-  /* a message */
-  { /* (in the Boutique and Personnaliser, under the room: the list is on the left) */
-    int my = g_shop || g_custom ? ROOM_B + 14 : ROOM_Y + 2;
-    if (A.msg[0] && (int32_t)(A.msg_until - A.t) > 0 && gfx_y1 > my && gfx_y0 < my + 20)
-      bubble_text(SCREEN_W / 2, my, A.msg, p);
-  }
-  /* the coins, top right of the room; the ones just earned float up */
-  if (gfx_y0 < ROOM_Y + 22 && gfx_y1 > ROOM_Y + 2) {
-    char n[8];
-    v2_put_uint(n, (uint32_t)P.coins);
-    int w = gfx_text_width(&np_font_small, n) + 26, x = SCREEN_W - 8 - w;
-    gfx_rrect(x, ROOM_Y + 4, w, 17, 8, RGB(0, 0, 0), 200);
-    coin(x + 9, ROOM_Y + 12, 6);
-    gfx_text(&np_font_small, x + 18, ROOM_Y + 17, n, C(0xFFD23A), 256);
+  bool panel = g_shop || g_custom || g_games;
+  if (!g_games) hud(p, !panel && !g_overlay);
+  /* a message (on the right when a list is open on the left) */
+  {
+    int my = ROOM_Y + 26, mx = panel ? 252 : SCREEN_W / 2;
+    if (A.msg[0] && (int32_t)(A.msg_until - A.t) > 0 && gfx_y1 > my && gfx_y0 < my + 20 && !panel)
+      bubble_text(mx, my, A.msg, p);
   }
   if (A.coin_gain && A.t - A.coin_t0 < 1600 && P.stage != ST_DEAD) {
     int k = (int)(A.t - A.coin_t0) / 40, cx = (int)hx + 28, cy = (int)hy - 6 - k;
@@ -1406,68 +2188,109 @@ static void room_scene(void *ctx) {
     coin(cx, cy, 6);
     gfx_text(&np_font_body, cx + 9, cy + 5, n, C(0xFFD23A), 256 - k * 5);
   }
-  /* the Boutique: the list over the left of the room, the item tried on */
+  /* the Boutique: a department, its items, the one selected tried on */
   if (g_shop) {
-    int x = 8, w = 170;
-    for (int i = 0; i < 6; i++) {
-      int it = g_shop->top + i, ry = ROOM_Y + 4 + i * 21;
-      if (it >= N_SHOP) break;
-      if (ry >= gfx_y1 || ry + 19 <= gfx_y0) continue;
-      bool sel = it == g_shop->sel, have = (P.owned >> it) & 1;
-      gfx_rrect(x, ry, w, 19, 6, sel ? p->acc : RGB(0, 0, 0), sel ? 256 : 210);
-      if (!sel) gfx_rrect_outline(x, ry, w, 19, 6, 1, p->line, 256);
-      color_t fg = sel ? p->dark : p->text;
-      static const char *const kind[3] = {"", "", "Decor "};
-      char l[24];
-      v2_put(v2_put(l, kind[shop[it].kind]), item_name(it));
-      gfx_text(&np_font_small, x + 7, ry + 14, l, fg, 256);
-      if (have) {
-        gfx_text_right(&np_font_small, x + w - 7, ry + 14, "Achete", fg, 200);
-      } else {
-        char pr[8];
-        v2_put_uint(pr, shop[it].price);
-        gfx_text_right(&np_font_small, x + w - 18, ry + 14, pr, P.coins >= shop[it].price ? fg : RGB(240, 80, 70), 256);
-        coin(x + w - 10, ry + 9, 5);
+    shop_t *sh = g_shop;
+    int x = 5, y = ROOM_Y + 4, w = 180, h = ROOM_B - ROOM_Y - 8;
+    if (gfx_y0 < y + h && gfx_y1 > y) {
+      gfx_rrect(x, y, w, h, 10, RGB(0, 0, 0), 215);
+      gfx_rrect_outline(x, y, w, h, 10, 1, p->line, 256);
+      gfx_text_center(&np_font_body, x + w / 2, y + 17, kind_name[sh->kind], p->text, 256);
+      arrow((float)x + 12, (float)y + 12, 3, 5, p->acc), arrow((float)(x + w) - 12, (float)y + 12, 1, 5, p->acc);
+      for (int k = 0; k < N_KINDS; k++) gfx_circle(x + w / 2 - 16 + k * 8, y + 26, 2, k == sh->kind ? p->acc : p->line, 256);
+      int deal = deal_item();
+      for (int i = 0; i < 6 && sh->top + i < sh->n; i++) {
+        int it = sh->list[sh->top + i], ry = y + 33 + i * 19;
+        bool sel = sh->top + i == sh->sel, have = (P.owned >> it) & 1;
+        if (sel) gfx_rrect(x + 4, ry, w - 8, 18, 7, p->acc, 256);
+        color_t fg = sel ? p->dark : p->text;
+        gfx_text(&np_font_small, x + 10, ry + 13, item_name(it), fg, 256);
+        if (have) {
+          bool on = *worn(shop[it].kind) == shop[it].value && !sel;
+          gfx_text_right(&np_font_small, x + w - 10, ry + 13, on ? "Porte" : "A toi", fg, 200);
+        } else {
+          char pr[8];
+          v2_put_uint(pr, (uint32_t)price_of(it));
+          color_t pc = it == deal ? C(0xFFD23A) : P.coins >= price_of(it) ? fg : RGB(240, 80, 70);
+          if (it == deal && sel) pc = p->dark;
+          gfx_text_right(&np_font_small, x + w - 20, ry + 13, pr, pc, 256);
+          coin(x + w - 12, ry + 9, 5);
+          if (it == deal) gfx_text_right(&np_font_small, x + w - 26 - gfx_text_width(&np_font_small, pr), ry + 13, "-40%", pc, 256);
+        }
+      }
+      if (sh->top > 0) arrow((float)(x + w / 2), (float)y + 31, 0, 3, p->dim);
+      if (sh->top + 6 < sh->n) arrow((float)(x + w / 2), (float)y + 148, 2, 3, p->dim);
+      if (sh->n) {
+        int it = sh->list[sh->sel];
+        bool have = (P.owned >> it) & 1;
+        const char *l = have ? "OK : porter ou retirer" : it == deal ? "Promo du jour !" : "OK : acheter";
+        bool msg = A.msg[0] && (int32_t)(A.msg_until - A.t) > 0;
+        if (msg) l = A.msg;
+        gfx_text_center(&np_font_small, x + w / 2, y + h - 8, l, msg || (it == deal && !have) ? C(0xFFD23A) : p->dim, 256);
       }
     }
   }
-  /* Personnaliser: the settings over the left of the room */
+  /* Personnaliser: the settings on the left of the room */
   if (g_custom) {
-    int x = 8, y = ROOM_Y + 4, w = 160;
-    for (int r = 0; r < N_CUSTOM; r++) {
-      int ry = y + r * 25;
-      if (ry >= gfx_y1 || ry + 22 <= gfx_y0) continue;
-      bool sel = r == g_custom->row;
-      gfx_rrect(x, ry, w, 22, 6, sel ? p->acc : RGB(0, 0, 0), sel ? 256 : 210);
-      if (!sel) gfx_rrect_outline(x, ry, w, 22, 6, 1, p->line, 256);
-      color_t fg = sel ? p->dark : p->text;
-      gfx_text(&np_font_small, x + 8, ry + 15, custom_label(r), fg, 256);
-      gfx_text_right(&np_font_small, x + w - 8, ry + 15, custom_value(r), fg, 256);
+    custom_t *c = g_custom;
+    int x = 5, y = ROOM_Y + 4, w = 196, h = ROOM_B - ROOM_Y - 8;
+    if (gfx_y0 < y + h && gfx_y1 > y) {
+      gfx_rrect(x, y, w, h, 10, RGB(0, 0, 0), 215);
+      gfx_rrect_outline(x, y, w, h, 10, 1, p->line, 256);
+      int rh = NP_MIN(19, (h - 6) / c->n);
+      for (int i = 0; i < c->n; i++) {
+        int r = c->rows[i], ry = y + 3 + i * rh;
+        bool sel = i == c->row;
+        if (sel) gfx_rrect(x + 3, ry, w - 6, rh - 1, 7, p->acc, 256);
+        color_t fg = sel ? p->dark : p->text;
+        gfx_text(&np_font_small, x + 9, ry + 13, custom_label(r), sel ? fg : p->dim, 256);
+        int vx = x + w - 9;
+        if (sel) arrow((float)vx - 2, (float)ry + 9, 1, 4, fg), vx -= 9;
+        gfx_text_right(&np_font_small, vx, ry + 13, custom_value(r), fg, 256);
+        if (sel) arrow((float)(vx - gfx_text_width(&np_font_small, custom_value(r))) - 7, (float)ry + 9, 3, 4, fg);
+      }
     }
   }
-  /* the actions: 2 rows of 4 */
-  if (gfx_y1 > 184 && !g_custom && !g_shop) {
-    for (int b = 0; b < N_BUTTONS; b++) {
-      int x = 8 + (b % 4) * 77, y = 186 + (b / 4) * 26, w = 73, hh = 23;
-      bool sel = b == A.sel;
-      if (y >= gfx_y1 || y + hh <= gfx_y0) continue;
-      gfx_rrect(x, y, w, hh, 6, sel ? p->acc : p->panel, sel ? 256 : 220);
-      if (sel) v2_corners(x - 2, y - 2, w + 4, hh + 4, 5, p->text);
-      gfx_text_center(&np_font_small, x + w / 2, y + 16, button_name(b), sel ? p->dark : p->text, 256);
+  /* the games: two columns of cards */
+  if (g_games) {
+    if (gfx_y0 < ROOM_B && gfx_y1 > ROOM_Y) gfx_fill_alpha(0, ROOM_Y, SCREEN_W, ROOM_B - ROOM_Y, RGB(0, 0, 0), 150);
+    for (int g = 0; g < N_GAMES; g++) {
+      int x = 6 + (g % 2) * 156, y = ROOM_Y + 5 + (g / 2) * 43, w = 152, h = 40;
+      if (y >= gfx_y1 || y + h <= gfx_y0) continue;
+      bool sel = g == g_games->sel;
+      gfx_rrect(x, y, w, h, 10, sel ? p->acc : RGB(0, 0, 0), sel ? 256 : 225);
+      if (!sel) gfx_rrect_outline(x, y, w, h, 10, 1, p->line, 256);
+      color_t fg = sel ? p->dark : p->text, cbg = sel ? p->dark : p->panel;
+      gfx_circle(x + 20, y + 20, 15, cbg, 256);
+      game_icon(g, (float)x + 20, (float)y + 20, 9, sel ? p->acc : p->text, cbg);
+      gfx_text(&np_font_small, x + 41, y + 17, game_name[g], fg, 256);
+      char l[24];
+      v2_put_uint(v2_put(l, "Record : "), (uint32_t)P.best[g]);
+      gfx_text(&np_font_small, x + 41, y + 32, l, sel ? p->dark : p->dim, 220);
     }
   }
+  /* the name of the selected button, above it */
+  if (!panel && !g_hint && !g_popup && gfx_y0 < ROOM_B && gfx_y1 > ROOM_B - 20) {
+    const char *n = button_name(A.sel);
+    int w = gfx_text_width(&np_font_small, n) + 16, cx = 4 + A.sel * 35 + 16;
+    int x = NP_CLAMP(cx - w / 2, 4, SCREEN_W - 4 - w);
+    gfx_rrect(x, ROOM_B - 19, w, 16, 8, p->acc, 240);
+    gfx_text_center(&np_font_small, x + w / 2, ROOM_B - 7, n, p->dark, 256);
+    tri((float)cx - 4, ROOM_B - 4, (float)cx + 4, ROOM_B - 4, (float)cx, ROOM_B, p->acc, 240);
+  }
+  toolbar(p);
   /* a popup menu */
   if (g_popup) {
     popup_t *m = g_popup;
-    int h = 30 + m->n * 24, y = 70, x = 60, w = 200;
+    int h = 30 + m->n * 24, w = 200, x = (SCREEN_W - w) / 2, y = ROOM_Y + (ROOM_B - ROOM_Y - h) / 2;
     if (y < gfx_y1 && y + h > gfx_y0) {
-      gfx_rrect(x, y, w, h, 8, RGB(0, 0, 0), 245);
-      gfx_rrect_outline(x, y, w, h, 8, 1, p->text, 256);
+      gfx_rrect(x, y, w, h, 12, RGB(0, 0, 0), 240);
+      gfx_rrect_outline(x, y, w, h, 12, 1, p->acc, 256);
       gfx_text_center(&np_font_small, SCREEN_W / 2, y + 17, m->title, p->dim, 256);
       for (int i = 0; i < m->n; i++) {
         int iy = y + 24 + i * 24;
         bool sel = i == m->sel;
-        if (sel) gfx_rrect(x + 8, iy, w - 16, 20, 6, p->acc, 256);
+        if (sel) gfx_rrect(x + 8, iy, w - 16, 20, 8, p->acc, 256);
         gfx_text_center(&np_font_body, SCREEN_W / 2, iy + 15, m->items[i], sel ? p->dark : p->text, 256);
       }
     }
@@ -1530,6 +2353,20 @@ static void play_for(uint32_t ms) {
     np_sleep(10);
   }
 }
+/* an animation of ms: g_k goes from 0 to 1, body runs each frame */
+static float g_k;
+#define ANIM(ms, body)                                       \
+  do {                                                       \
+    uint32_t t0_ = A.t, ms_ = (ms);                          \
+    for (;;) {                                               \
+      tick();                                                \
+      g_k = minf(1.f, (float)(A.t - t0_) / (float)ms_);      \
+      body;                                                  \
+      frame();                                               \
+      np_sleep(10);                                          \
+      if (g_k >= 1) break;                                   \
+    }                                                        \
+  } while (0)
 
 static int popup(const char *title, const char *const *items, int n) {
   popup_t m = {title, items, n, 0};
@@ -1553,10 +2390,55 @@ static int popup(const char *title, const char *const *items, int n) {
 }
 
 /* ------------------------------------------------------------------ games */
+/* one step of a game: the keys pressed, the time gone by; *quit: -1 Back, -2 Home */
+static uint64_t game_poll(v2_keys_t *k, int *quit, float *dt) {
+  uint64_t p = v2_poll(k);
+  if (v2_is_home(p)) *quit = -2;
+  else if (v2_is_back(p)) *quit = -1;
+  uint32_t before = A.t;
+  tick();
+  *dt = (float)(A.t - before);
+  return p;
+}
+static void game_show(void) {
+  frame();
+  np_sleep(10);
+}
+static int arrow_of(uint64_t p) {
+  if (p & V2_KB(eadk_key_up)) return 0;
+  if (p & V2_KB(eadk_key_right)) return 1;
+  if (p & V2_KB(eadk_key_down)) return 2;
+  if (p & V2_KB(eadk_key_left)) return 3;
+  return -1;
+}
+static void game_begin(float x, int dir, const char *hint) {
+  A.x = A.tx = x;
+  A.dir = dir;
+  A.freeze = true;
+  A.lift = 0;
+  A.msg[0] = 0;
+  g_hint = hint;
+}
+static int game_end(int r) {
+  A.freeze = false;
+  A.lift = 0;
+  A.game_look = 0;
+  g_overlay = 0;
+  g_hint = 0;
+  return r;
+}
+static void score_bubble(const char *label, int v, const char *suffix) {
+  if (gfx_y0 >= ROOM_Y + 24 || gfx_y1 <= ROOM_Y + 4) return;
+  char l[32], *o = v2_put(l, label);
+  o = v2_put_uint(o, (uint32_t)v);
+  if (suffix) v2_put(o, suffix);
+  bubble_text(SCREEN_W / 2, ROOM_Y + 4, l, sti_palette());
+}
+
 /* Gauche ou droite: five rounds, it turns its head; guess the side first. */
 static int game_side(v2_keys_t *k) {
   int wins = 0;
-  A.x = A.tx = SCREEN_W / 2;
+  game_begin(SCREEN_W / 2, 1, "< ou > : ou va-t-il regarder ?");
   for (int round = 0; round < 5; round++) {
     char l[44], *o = v2_put(l, "Manche ");
     o = v2_put_uint(o, (uint32_t)round + 1);
@@ -1566,14 +2448,13 @@ static int game_side(v2_keys_t *k) {
     A.game_look = 0;
     uint64_t p = 0;
     v2_keys_init(k);
+    int quit = 0;
+    float dt;
     for (;;) {
-      p = v2_poll(k);
-      if (v2_is_home(p)) return -2;
-      if (v2_is_back(p)) { A.game_look = 0; return -1; }
+      p = game_poll(k, &quit, &dt);
+      if (quit) return game_end(quit);
       if (p & (V2_KB(eadk_key_left) | V2_KB(eadk_key_right))) break;
-      tick();
-      frame();
-      np_sleep(10);
+      game_show();
     }
     int guess = (p & V2_KB(eadk_key_left)) ? -1 : 1, look = rnd_n(2) ? 1 : -1;
     A.game_look = look;
@@ -1582,8 +2463,7 @@ static int game_side(v2_keys_t *k) {
     else effect(FX_NO), say2(side, "rate...", 1100);
     play_for(1100);
   }
-  A.game_look = 0;
-  return wins;
+  return game_end(wins);
 }
 
 /* Attrape-fruits: 20 s, the fruits fall, the pet catches them (arrows held). */
@@ -1593,39 +2473,36 @@ typedef struct {
   uint32_t left;
 } catch_t;
 static catch_t *g_catch;
-static void catch_scene(void *ctx) {
-  room_scene(ctx);
+static void catch_draw(void) {
   catch_t *c = g_catch;
   for (int i = 0; i < 4; i++)
-    if (c->fy[i] > ROOM_Y + 12) food(c->fx[i], c->fy[i], i == 3, 0); /* (not over the gauges) */
-  const sti_palette_t *p = sti_palette();
+    if (c->fy[i] > ROOM_Y + 26) food(c->fx[i], c->fy[i], i == 3, 0);
   char l[32], *o = v2_put(l, "Fruits : ");
   o = v2_put_uint(o, (uint32_t)c->score);
   o = v2_put(o, "   Temps : ");
   v2_put_uint(o, c->left / 1000);
-  if (gfx_y0 < ROOM_Y + 20 && gfx_y1 > ROOM_Y) bubble_text(SCREEN_W / 2, ROOM_Y + 2, l, p);
+  if (gfx_y0 < ROOM_Y + 24 && gfx_y1 > ROOM_Y) bubble_text(SCREEN_W / 2, ROOM_Y + 4, l, sti_palette());
 }
 static int game_catch(v2_keys_t *k) {
   catch_t c;
   memset(&c, 0, sizeof c);
-  for (int i = 0; i < 4; i++) c.fx[i] = (float)(30 + rnd_n(260)), c.fy[i] = (float)(ROOM_Y - rnd_n(120)), c.fv[i] = .05f + (float)rnd_n(40) / 1000.f;
+  for (int i = 0; i < 4; i++)
+    c.fx[i] = (float)(30 + rnd_n(260)), c.fy[i] = (float)(ROOM_Y - rnd_n(120)), c.fv[i] = .05f + (float)rnd_n(40) / 1000.f;
   g_catch = &c;
-  A.msg[0] = 0;
+  game_begin(SCREEN_W / 2, 1, "< > (maintenus) : attrape les fruits");
+  g_overlay = catch_draw;
   uint32_t end = np_millis() + 20000;
   v2_keys_init(k);
-  int r = 0;
+  int quit = 0;
   while ((int32_t)(end - np_millis()) > 0) {
-    uint64_t p = v2_poll(k);
-    if (v2_is_home(p)) { r = -2; break; }
-    if (v2_is_back(p)) { r = -1; break; }
-    uint32_t before = A.t;
-    tick();
-    float dt = (float)(A.t - before);
+    float dt;
+    game_poll(k, &quit, &dt);
+    if (quit) break;
     if (k->held & V2_KB(eadk_key_left)) A.x -= .2f * dt, A.dir = -1;
     if (k->held & V2_KB(eadk_key_right)) A.x += .2f * dt, A.dir = 1;
     A.x = NP_CLAMP(A.x, 44.f, (float)SCREEN_W - 50);
     A.tx = A.x;
-    float catch_y = (float)GROUND - 60 * (P.stage == ST_BABY ? .55f : P.stage == ST_CHILD ? .78f : 1.f);
+    float catch_y = (float)GROUND - 60 * stage_scale();
     for (int i = 0; i < 4; i++) {
       c.fy[i] += c.fv[i] * dt;
       if (c.fy[i] > catch_y - 10 && c.fy[i] < catch_y + 12 && fabsf(c.fx[i] - A.x) < 26) {
@@ -1638,16 +2515,499 @@ static int game_catch(v2_keys_t *k) {
       c.fv[i] = .05f + (float)rnd_n(50) / 1000.f + (float)c.score * .003f;
     }
     c.left = end - np_millis();
-    ui_frame(catch_scene, 0);
-    np_sleep(10);
+    game_show();
   }
   g_catch = 0;
-  return r < 0 ? r : c.score;
+  return game_end(quit ? quit : c.score);
+}
+
+/* Saut: obstacles come, OK (or Up) jumps; 25 to win. */
+typedef struct {
+  float ox[3];
+  uint8_t kind[3];
+  int passed;
+} jump_t;
+static jump_t *g_jump;
+static int obstacle_h(int kind) { return kind == 0 ? 15 : kind == 1 ? 20 : 24; }
+static void obstacle(float x, int kind) {
+  float g = GROUND;
+  switch (kind) {
+    case 0: /* a rock */
+      blob(x, g - 7, 12, 8, 0x8A8A9A);
+      blob(x - 3, g - 10, 4, 3, 0xB8B8C8);
+      break;
+    case 1: /* a crate */
+      gfx_fill((int)x - 11, (int)g - 21, 22, 21, C(0x5A3A20));
+      gfx_fill((int)x - 9, (int)g - 19, 18, 17, C(0xC08A50));
+      v2_line((int)x - 9, (int)g - 19, (int)x + 8, (int)g - 3, 2, C(0x8A5A30));
+      break;
+    default: /* a thorny bush */
+      for (int i = -1; i <= 1; i++) wedge(x + (float)i * 7 - 6, g, x + (float)i * 7 + 6, g, x + (float)i * 7, g - 24 + (float)(i * i) * 6, 0x3EA85A);
+      gfx_circle((int)x - 4, (int)g - 10, 2, C(0xFF4F6A), 256), gfx_circle((int)x + 5, (int)g - 14, 2, C(0xFF4F6A), 256);
+      break;
+  }
+}
+static void jump_draw(void) {
+  for (int i = 0; i < 3; i++)
+    if (g_jump->ox[i] < SCREEN_W + 20) obstacle(g_jump->ox[i], g_jump->kind[i]);
+  score_bubble("Sauts : ", g_jump->passed, " / 25");
+}
+static int game_jump(v2_keys_t *k) {
+  jump_t j;
+  memset(&j, 0, sizeof j);
+  for (int i = 0; i < 3; i++) j.ox[i] = (float)(360 + i * 170 + rnd_n(60)), j.kind[i] = (uint8_t)rnd_n(3);
+  g_jump = &j;
+  game_begin(70, 1, "OK ou Haut : sauter");
+  g_overlay = jump_draw;
+  v2_keys_init(k);
+  float vy = 0, w = 10 + 16 * stage_scale();
+  int quit = 0;
+  bool hit = false;
+  while (j.passed < 25 && !hit) {
+    float dt;
+    uint64_t p = game_poll(k, &quit, &dt);
+    if (quit) break;
+    if ((v2_is_ok(p) || (p & V2_KB(eadk_key_up))) && A.lift <= 0) vy = .45f;
+    A.lift += vy * dt;
+    vy -= .0019f * dt;
+    if (A.lift <= 0) A.lift = 0, vy = 0;
+    float speed = minf(.13f + (float)j.passed * .006f, .3f);
+    for (int i = 0; i < 3; i++) {
+      j.ox[i] -= speed * dt;
+      if (fabsf(j.ox[i] - A.x) < w && A.lift < (float)obstacle_h(j.kind[i]) - 3) hit = true;
+      if (j.ox[i] < -24) {
+        float far = 0;
+        for (int q = 0; q < 3; q++) far = maxf(far, j.ox[q]);
+        j.ox[i] = maxf(far + 120 + (float)rnd_n(150), SCREEN_W + 30);
+        j.kind[i] = (uint8_t)rnd_n(3);
+        j.passed++;
+        if (j.passed % 5 == 0) effect(FX_LOVE);
+      }
+    }
+    game_show();
+  }
+  if (hit) {
+    effect(FX_NO), say("Aie ! Il s'est cogne", 1200);
+    A.lift = 0;
+    play_for(1000);
+  }
+  g_jump = 0;
+  return game_end(quit ? quit : j.passed);
+}
+
+/* Memoire: the pads light up in order, repeat them with the arrows; one more each round. */
+typedef struct {
+  uint8_t seq[16];
+  int lit;
+  uint32_t lit_until;
+} simon_t;
+static simon_t *g_simon;
+static const uint32_t simon_col[4] = {0x5CD45A, 0xF0504A, 0x3A8AF0, 0xFFD23A};
+static void simon_draw(void) {
+  static const float ox[4] = {0, 1, 0, -1}, oy[4] = {-1, 0, 1, 0};
+  float cx = 96, cy = 116;
+  if (gfx_y0 > (int)cy + 60 || gfx_y1 < (int)cy - 60) return;
+  gfx_circle((int)cx, (int)cy, 56, RGB(0, 0, 0), 120);
+  for (int d = 0; d < 4; d++) {
+    bool on = g_simon->lit == d;
+    float x = cx + ox[d] * 33, y = cy + oy[d] * 33;
+    if (on) gfx_circle((int)x, (int)y, 23, C(lighter(simon_col[d], 120)), 100);
+    gfx_circle((int)x, (int)y, 17, C(on ? lighter(simon_col[d], 70) : gfx_lerp888(simon_col[d], 0, 110)), 256);
+    arrow(x, y, d, 7, on ? RGB(255, 255, 255) : C(gfx_lerp888(simon_col[d], 0, 190)));
+  }
+}
+static int game_simon(v2_keys_t *k) {
+  simon_t s;
+  memset(&s, 0, sizeof s);
+  s.lit = -1;
+  g_simon = &s;
+  game_begin(236, -1, "Fleches : repete la suite");
+  g_overlay = simon_draw;
+  int len = 1, quit = 0;
+  s.seq[0] = (uint8_t)rnd_n(4);
+  for (;;) {
+    char l[32];
+    v2_put_uint(v2_put(l, "Regarde bien... "), (uint32_t)len);
+    say(l, 60000);
+    play_for(600);
+    uint32_t on = (uint32_t)NP_MAX(260, 560 - len * 25);
+    for (int i = 0; i < len; i++) {
+      s.lit = s.seq[i];
+      play_for(on);
+      s.lit = -1;
+      play_for(170);
+    }
+    say("A toi !", 60000);
+    v2_keys_init(k);
+    int idx = 0;
+    bool fail = false;
+    while (idx < len && !fail) {
+      float dt;
+      uint64_t p = game_poll(k, &quit, &dt);
+      if (quit) break;
+      int d = arrow_of(p);
+      if (d >= 0) {
+        s.lit = d, s.lit_until = A.t + 230;
+        if (d == s.seq[idx]) idx++;
+        else fail = true;
+      }
+      if (s.lit >= 0 && (int32_t)(A.t - s.lit_until) > 0) s.lit = -1;
+      game_show();
+    }
+    if (quit) break;
+    if (fail) {
+      effect(FX_NO), say("Rate ! Ce n'etait pas la bonne", 1500);
+      play_for(1300);
+      break;
+    }
+    effect(FX_LOVE), say("Bravo !", 900);
+    play_for(700);
+    s.lit = -1;
+    if (len == 16) {
+      len++;
+      break;
+    }
+    s.seq[len++] = (uint8_t)rnd_n(4);
+  }
+  g_simon = 0;
+  return game_end(quit ? quit : len - 1);
+}
+
+/* Gobelets: a sweet under a cup, the cups mix; find it. Five rounds, faster each time. */
+typedef struct {
+  float x[3], y[3], lift[3];
+  int ball, cursor;
+  bool show, choosing;
+} cups_t;
+static cups_t *g_cups;
+static const float cup_slot[3] = {64, 130, 196};
+static void cup(float x, float y, float s, color_t c) { /* y: its bottom */
+  tri(x - 15 * s, y, x + 15 * s, y, x + 10 * s, y - 30 * s, c, 256);
+  tri(x - 15 * s, y, x + 10 * s, y - 30 * s, x - 10 * s, y - 30 * s, c, 256);
+  gfx_fill_alpha((int)(x - 13 * s), (int)(y - 20 * s), (int)(26 * s), (int)(4 * s) + 1, RGB(255, 255, 255), 200);
+  ell(x, y - 30 * s, 10 * s, 3 * s, RGB(0, 0, 0), 90);
+}
+static void candy(float x, float y) {
+  tri(x - 6, y, x - 12, y - 5, x - 12, y + 5, C(0xFF8FC0), 256);
+  tri(x + 6, y, x + 12, y - 5, x + 12, y + 5, C(0xFF8FC0), 256);
+  ell(x, y, 7, 6, C(0xFF4F8A), 256);
+  ell(x - 2, y - 2, 2, 1.5f, C(0xFFFFFF), 256);
+}
+static void cups_draw(void) {
+  cups_t *c = g_cups;
+  if (c->show) candy(c->x[c->ball], GROUND - 7);
+  for (int i = 0; i < 3; i++) {
+    ell(c->x[i], GROUND + 1, 16, 3, RGB(0, 0, 0), 90);
+    cup(c->x[i], GROUND - c->lift[i] + c->y[i], 1.15f, C(0xE0453A));
+  }
+  if (c->choosing) {
+    float bob = sinf((float)A.t / 160.f) * 3;
+    arrow(cup_slot[c->cursor], GROUND - 50 + bob, 2, 8, sti_palette()->text);
+  }
+}
+static int game_cups(v2_keys_t *k) {
+  cups_t c;
+  memset(&c, 0, sizeof c);
+  g_cups = &c;
+  game_begin(270, -1, "< > : choisir le gobelet    OK : soulever");
+  g_overlay = cups_draw;
+  int slot[3], wins = 0, quit = 0;
+  for (int round = 0; round < 5 && !quit; round++) {
+    for (int i = 0; i < 3; i++) slot[i] = i, c.x[i] = cup_slot[i], c.y[i] = 0, c.lift[i] = 0;
+    c.ball = rnd_n(3), c.show = true, c.choosing = false;
+    char l[32];
+    v2_put(v2_put_uint(v2_put(l, "Manche "), (uint32_t)round + 1), "/5 : regarde bien");
+    say(l, 60000);
+    play_for(400);
+    ANIM(350, c.lift[c.ball] = 28 * g_k);
+    play_for(600);
+    ANIM(350, c.lift[c.ball] = 28 * (1 - g_k));
+    c.show = false;
+    say("Ca bouge !", 60000);
+    int swaps = 4 + round * 2;
+    uint32_t dur = (uint32_t)(520 - round * 75);
+    for (int s = 0; s < swaps; s++) {
+      int a = rnd_n(3), b = (a + 1 + rnd_n(2)) % 3;
+      float xa = c.x[a], xb = c.x[b];
+      ANIM(dur, (c.x[a] = xa + (xb - xa) * g_k, c.x[b] = xb + (xa - xb) * g_k, c.y[a] = -sinf(g_k * 3.1416f) * 12,
+                 c.y[b] = sinf(g_k * 3.1416f) * 3));
+      c.x[a] = xb, c.x[b] = xa, c.y[a] = c.y[b] = 0;
+      int t = slot[a];
+      slot[a] = slot[b], slot[b] = t;
+    }
+    say("Ou est le bonbon ?", 60000);
+    c.cursor = 1, c.choosing = true;
+    v2_keys_init(k);
+    for (;;) {
+      float dt;
+      uint64_t p = game_poll(k, &quit, &dt);
+      if (quit) break;
+      if (p & V2_KB(eadk_key_left)) c.cursor = (c.cursor + 2) % 3;
+      if (p & V2_KB(eadk_key_right)) c.cursor = (c.cursor + 1) % 3;
+      A.game_look = c.cursor == 2 ? 0 : -1;
+      if (v2_is_ok(p)) break;
+      game_show();
+    }
+    c.choosing = false;
+    A.game_look = 0;
+    if (quit) break;
+    int picked = 0;
+    for (int i = 0; i < 3; i++)
+      if (slot[i] == c.cursor) picked = i;
+    c.show = true;
+    ANIM(300, (c.lift[picked] = 28 * g_k, c.lift[c.ball] = 28 * g_k));
+    if (picked == c.ball) wins++, effect(FX_LOVE), say("Trouve !", 1000);
+    else effect(FX_NO), say("Rate, il etait la", 1000);
+    play_for(1000);
+  }
+  g_cups = 0;
+  return game_end(quit ? quit : wins);
+}
+
+/* Chifoumi: pierre, feuille, ciseaux against it, five rounds. */
+typedef struct {
+  int sel, mine, its, phase;
+} rps_t;
+static rps_t *g_rps;
+static const char *const rps_name[3] = {"Pierre", "Feuille", "Ciseaux"};
+static void hand(int kind, float cx, float cy, float r) {
+  switch (kind) {
+    case 0:
+      ell(cx, cy, r, r * .85f, C(0x5A5A66), 256);
+      ell(cx, cy, r * .9f, r * .75f, C(0x9A9AA8), 256);
+      ell(cx - r * .3f, cy - r * .3f, r * .25f, r * .18f, C(0xC8C8D4), 256);
+      break;
+    case 1:
+      gfx_rrect((int)(cx - r * .75f), (int)(cy - r), (int)(r * 1.5f), (int)(r * 2), 2, C(0x5A5A66), 256);
+      gfx_rrect((int)(cx - r * .75f) + 1, (int)(cy - r) + 1, (int)(r * 1.5f) - 2, (int)(r * 2) - 2, 2, C(0xFFFFFF), 256);
+      for (int i = 0; i < 4; i++) gfx_fill((int)(cx - r * .5f), (int)(cy - r * .6f + (float)i * r * .4f), (int)r, 1, C(0x9AB8E0));
+      break;
+    default:
+      tri(cx - r * .25f, cy + r * .2f, cx + r * .05f, cy + r * .2f, cx - r * .55f, cy - r, C(0xB8C0D0), 256);
+      tri(cx + r * .25f, cy + r * .2f, cx - r * .05f, cy + r * .2f, cx + r * .55f, cy - r, C(0xD8DEE8), 256);
+      gfx_circle((int)(cx - r * .35f), (int)(cy + r * .55f), (int)(r * .3f) + 1, C(0xE0453A), 256);
+      gfx_circle((int)(cx + r * .35f), (int)(cy + r * .55f), (int)(r * .3f) + 1, C(0xE0453A), 256);
+      gfx_circle((int)(cx - r * .35f), (int)(cy + r * .55f), (int)(r * .14f) + 1, C(0xFFFFFF), 256);
+      gfx_circle((int)(cx + r * .35f), (int)(cy + r * .55f), (int)(r * .14f) + 1, C(0xFFFFFF), 256);
+      break;
+  }
+}
+static void rps_draw(void) {
+  rps_t *g = g_rps;
+  const sti_palette_t *p = sti_palette();
+  if (g->phase == 0) {
+    for (int i = 0; i < 3; i++) {
+      int x = 60 + i * 54, y = ROOM_B - 40;
+      bool sel = i == g->sel;
+      gfx_circle(x, y, 22, sel ? p->acc : RGB(0, 0, 0), sel ? 256 : 180);
+      hand(i, (float)x, (float)y, 13);
+      if (sel) gfx_text_center(&np_font_small, x, ROOM_B - 6, rps_name[i], p->text, 256);
+    }
+  } else {
+    gfx_circle(80, 112, 30, RGB(0, 0, 0), 150);
+    hand(g->mine, 80, 112, 20);
+    gfx_text_center(&np_font_small, 80, 160, "Toi", p->text, 256);
+    gfx_circle((int)A.x, ROOM_Y + 52, 24, RGB(255, 255, 255), 230);
+    hand(g->its, A.x, ROOM_Y + 52, 15);
+  }
+}
+static int game_rps(v2_keys_t *k) {
+  rps_t g;
+  memset(&g, 0, sizeof g);
+  g.sel = 1;
+  g_rps = &g;
+  game_begin(236, -1, "< > : choisir    OK : jouer");
+  g_overlay = rps_draw;
+  int wins = 0, lost = 0, quit = 0;
+  for (int round = 0; round < 5 && !quit; round++) {
+    char l[40], *o = v2_put_uint(v2_put(l, "Manche "), (uint32_t)round + 1);
+    o = v2_put(o, "/5   ");
+    o = v2_put_uint(o, (uint32_t)wins);
+    o = v2_put(o, " - ");
+    v2_put_uint(o, (uint32_t)lost);
+    say(l, 60000);
+    g.phase = 0;
+    v2_keys_init(k);
+    for (;;) {
+      float dt;
+      uint64_t p = game_poll(k, &quit, &dt);
+      if (quit) break;
+      if (p & V2_KB(eadk_key_left)) g.sel = (g.sel + 2) % 3;
+      if (p & V2_KB(eadk_key_right)) g.sel = (g.sel + 1) % 3;
+      if (v2_is_ok(p)) break;
+      game_show();
+    }
+    if (quit) break;
+    g.mine = g.sel, g.its = rnd_n(3), g.phase = 1;
+    int d = (g.mine - g.its + 3) % 3;
+    if (d == 1) wins++, effect(FX_NO), say("Gagne !", 1300);
+    else if (d == 2) lost++, effect(FX_LOVE), say("Perdu : il est ravi", 1300);
+    else say("Egalite", 1300);
+    play_for(1400);
+  }
+  g_rps = 0;
+  return game_end(quit ? quit : wins);
+}
+
+/* Reflexe: when it shows an arrow, press it, fast. Ten rounds, less and less time. */
+typedef struct {
+  int dir, round, ok;
+  bool show;
+} reflex_t;
+static reflex_t *g_reflex;
+static void reflex_draw(void) {
+  reflex_t *r = g_reflex;
+  const sti_palette_t *p = sti_palette();
+  int x = SCREEN_W / 2, y = ROOM_Y + 56;
+  gfx_rrect(x - 26, y - 26, 52, 52, 12, RGB(255, 255, 255), 235);
+  gfx_rrect_outline(x - 26, y - 26, 52, 52, 12, 2, p->acc, 256);
+  if (r->show) arrow((float)x, (float)y, r->dir, 18, C(simon_col[r->dir]));
+  else gfx_text_center(&np_font_title, x, y + 8, "...", RGB(120, 120, 140), 256);
+  for (int i = 0; i < 10; i++) gfx_circle(SCREEN_W / 2 - 45 + i * 10, ROOM_B - 10, 3, i < r->round ? p->acc : p->line, 256);
+  score_bubble("Reussis : ", r->ok, " / 10");
+}
+static int game_reflex(v2_keys_t *k) {
+  reflex_t r;
+  memset(&r, 0, sizeof r);
+  g_reflex = &r;
+  game_begin(SCREEN_W / 2, 1, "Appuie sur la fleche qu'il montre");
+  g_overlay = reflex_draw;
+  int quit = 0;
+  for (r.round = 0; r.round < 10 && !quit; r.round++) {
+    r.show = false;
+    v2_keys_init(k);
+    uint32_t t0 = A.t, wait = (uint32_t)(700 + rnd_n(1500));
+    bool early = false;
+    while (A.t - t0 < wait) {
+      float dt;
+      uint64_t p = game_poll(k, &quit, &dt);
+      if (quit) break;
+      if (arrow_of(p) >= 0) {
+        early = true;
+        break;
+      }
+      game_show();
+    }
+    if (quit) break;
+    if (early) {
+      effect(FX_NO), say("Trop tot !", 900);
+      play_for(800);
+      continue;
+    }
+    r.dir = rnd_n(4), r.show = true;
+    t0 = A.t;
+    uint32_t window = (uint32_t)(1300 - r.round * 70);
+    int got = -1;
+    while (A.t - t0 < window) {
+      float dt;
+      uint64_t p = game_poll(k, &quit, &dt);
+      if (quit) break;
+      if ((got = arrow_of(p)) >= 0) break;
+      game_show();
+    }
+    if (quit) break;
+    if (got == r.dir) r.ok++, effect(FX_LOVE), say("Bien !", 700);
+    else if (got >= 0) effect(FX_NO), say("Mauvaise fleche", 900);
+    else effect(FX_NO), say("Trop lent !", 900);
+    r.show = false;
+    play_for(700);
+  }
+  g_reflex = 0;
+  return game_end(quit ? quit : r.ok);
+}
+
+/* Plus ou moins: it thinks of a number from 1 to 50; seven tries. */
+typedef struct {
+  int guess, lo, hi, tries;
+} guess_t;
+static guess_t *g_guess;
+static void guess_draw(void) {
+  guess_t *g = g_guess;
+  const sti_palette_t *p = sti_palette();
+  int x = 16, y = ROOM_Y + 50, w = 150, h = 120;
+  if (gfx_y0 >= y + h || gfx_y1 <= y) return;
+  gfx_rrect(x, y, w, h, 12, RGB(0, 0, 0), 210);
+  gfx_rrect_outline(x, y, w, h, 12, 1, p->line, 256);
+  gfx_text_center(&np_font_small, x + w / 2, y + 16, "Il pense a un nombre", p->dim, 256);
+  char n[8];
+  v2_put_uint(n, (uint32_t)g->guess);
+  gfx_text_scaled(&np_font_title, x + w / 2 - gfx_text_width(&np_font_title, n), y + 70, n, p->text, 2);
+  arrow((float)(x + w / 2), (float)y + 28, 0, 5, p->acc), arrow((float)(x + w / 2), (float)y + 84, 2, 5, p->acc);
+  char l[24], *o = v2_put_uint(l, (uint32_t)g->lo);
+  o = v2_put(o, " a ");
+  v2_put_uint(o, (uint32_t)g->hi);
+  gfx_text_center(&np_font_small, x + w / 2, y + 102, l, p->dim, 256);
+  for (int i = 0; i < 7; i++) gfx_circle(x + w / 2 - 30 + i * 10, y + 112, 3, i < 7 - g->tries ? p->acc : p->line, 256);
+}
+static int game_guess(v2_keys_t *k) {
+  guess_t g = {25, 1, 50, 0};
+  g_guess = &g;
+  game_begin(240, -1, "Haut/Bas +1 -1   < > -5 +5   OK : proposer");
+  g_overlay = guess_draw;
+  int secret = 1 + rnd_n(50), quit = 0, score = 0;
+  say("Devine mon nombre !", 2000);
+  v2_keys_init(k);
+  for (;;) {
+    float dt;
+    uint64_t p = game_poll(k, &quit, &dt);
+    if (quit) break;
+    if (p & V2_KB(eadk_key_up)) g.guess++;
+    if (p & V2_KB(eadk_key_down)) g.guess--;
+    if (p & V2_KB(eadk_key_right)) g.guess += 5;
+    if (p & V2_KB(eadk_key_left)) g.guess -= 5;
+    g.guess = NP_CLAMP(g.guess, g.lo, g.hi);
+    if (v2_is_ok(p)) {
+      g.tries++;
+      if (g.guess == secret) {
+        score = 8 - g.tries;
+        effect(FX_LOVE), say("Trouve !", 1500);
+        play_for(1300);
+        break;
+      }
+      if (g.guess < secret) g.lo = g.guess + 1, say("Plus grand !", 1500);
+      else g.hi = g.guess - 1, say("Plus petit !", 1500);
+      effect(FX_NO);
+      g.guess = NP_CLAMP(g.guess, g.lo, g.hi);
+      if (g.tries >= 7) {
+        char l[32];
+        v2_put_uint(v2_put(l, "Perdu, c'etait "), (uint32_t)secret);
+        say(l, 2000);
+        play_for(1800);
+        break;
+      }
+    }
+    game_show();
+  }
+  g_guess = 0;
+  return game_end(quit ? quit : score);
 }
 
 /* ------------------------------------------------------------------ pages */
+static int g_last_game;
+static int page_games(void) {
+  games_t g = {g_last_game};
+  g_games = &g;
+  v2_keys_t k;
+  v2_keys_init(&k);
+  int r = -1;
+  for (;;) {
+    uint64_t p = v2_poll(&k);
+    if (v2_is_home(p)) { r = -2; break; }
+    if (v2_is_back(p)) break;
+    if (p & (V2_KB(eadk_key_left) | V2_KB(eadk_key_right))) g.sel ^= 1;
+    if (p & V2_KB(eadk_key_up)) g.sel = (g.sel + N_GAMES - 2) % N_GAMES;
+    if (p & V2_KB(eadk_key_down)) g.sel = (g.sel + 2) % N_GAMES;
+    if (v2_is_ok(p)) { r = g_last_game = g.sel; break; }
+    tick();
+    frame();
+    np_sleep(10);
+  }
+  g_games = 0;
+  return r;
+}
+
 typedef struct {
-  char lines[10][44];
+  char lines[11][44];
   int n;
 } state_t;
 static void state_scene(void *ctx) {
@@ -1656,11 +3016,19 @@ static void state_scene(void *ctx) {
   v2_background();
   v2_header("Etat", P.stage == ST_EGG ? "?" : species_name[P.species]);
   for (int i = 0; i < s->n; i++) {
-    int y = 46 + i * 15;
+    int y = 46 + i * 14;
     if (y - 12 >= gfx_y1 || y + 4 <= gfx_y0) continue;
     gfx_text(&np_font_small, 14, y, s->lines[i], i == 0 ? p->text : p->dim, 256);
   }
-  for (int i = 0; i < N_STATS; i++) gauge(14 + (i % 3) * 100, 196 + (i / 3) * 20, 90, stat_name[i], P.stat[i], p);
+  for (int i = 0; i < N_STATS; i++) {
+    int x = 14 + (i % 3) * 100, y = 200 + (i / 3) * 20;
+    if (y - 8 >= gfx_y1 || y + 10 <= gfx_y0) continue;
+    icon(stat_icon[i], (float)x + 6, (float)y, 6, C(stat_color[i]), p->bg);
+    gfx_text(&np_font_small, x + 16, y + 4, stat_name[i], p->dim, 256);
+    gfx_rrect(x + 62, y - 3, 30, 6, 3, p->panel, 256);
+    int f = (int)(28.f * P.stat[i] / 100.f + .5f);
+    if (f > 0) gfx_rrect(x + 63, y - 2, f, 4, 2, C(stat_color[i]), 256);
+  }
 }
 static int page_state(void) {
   state_t s;
@@ -1669,6 +3037,7 @@ static int page_state(void) {
   o = v2_put(s.lines[s.n++], P.stage == ST_EGG ? "Un oeuf mysterieux" : P.name);
   if (P.stage != ST_EGG) {
     o = v2_put(v2_put(s.lines[s.n++], "Espece : "), species_name[P.species]);
+    if (P.species == SP_DRAGON) v2_put(v2_put(o, " "), dstyle_name[P.style % N_DSTYLES]);
   }
   o = v2_put(v2_put(s.lines[s.n++], "Stade : "), stage_name[P.stage]);
   if (majestic()) v2_put(o, " (majestueux)");
@@ -1683,6 +3052,13 @@ static int page_state(void) {
   v2_put(v2_put_uint(v2_put(s.lines[s.n++], "Discipline : "), (uint32_t)(P.discipline + .5f)), " %");
   v2_put_uint(v2_put(s.lines[s.n++], "Generation : "), (uint32_t)P.generation);
   v2_put_uint(v2_put(s.lines[s.n++], "Soins oublies : "), (uint32_t)P.mistakes);
+  v2_put_uint(v2_put(s.lines[s.n++], "Pieces : "), (uint32_t)P.coins);
+  {
+    int owned = 0;
+    for (int i = 0; i < N_SHOP; i++) owned += (int)((P.owned >> i) & 1);
+    o = v2_put_uint(v2_put(s.lines[s.n++], "Objets : "), (uint32_t)owned);
+    v2_put_uint(v2_put(o, " / "), (uint32_t)N_SHOP);
+  }
   v2_put(v2_put(s.lines[s.n++], "Sante : "),
          P.sick ? "malade" : P.stage == ST_DEAD ? "-" : P.stat[S_HEALTH] > 60 ? "en forme" : "fragile");
   v2_keys_t k;
@@ -1731,13 +3107,23 @@ static int page_rename(void) {
   }
 }
 
-/* Personnaliser: theme, colour, accessory, decor, furniture, with the room behind */
+/* the next value of a kind that is owned */
+static uint8_t next_owned(int kind, int v, int d) {
+  int n = kind_count(kind);
+  do v = (v + d + n) % n;
+  while (!owns(kind, v));
+  return (uint8_t)v;
+}
+
+/* Personnaliser: theme, colour, black and white, style, what it wears, decor, furniture; the room behind */
 static int page_custom(void) {
-  custom_t c = {0};
+  custom_t c;
+  memset(&c, 0, sizeof c);
+  custom_rows(&c);
   g_custom = &c;
   A.freeze = true;
   float x0 = A.x;
-  A.x = A.tx = 214;
+  A.x = A.tx = 256;
   A.dir = -1;
   v2_keys_t k;
   v2_keys_init(&k);
@@ -1746,19 +3132,22 @@ static int page_custom(void) {
     uint64_t p = v2_poll(&k);
     if (v2_is_home(p)) { r = -2; break; }
     if (v2_is_back(p) || v2_is_ok(p)) break;
-    if (p & V2_KB(eadk_key_up)) c.row = (c.row + N_CUSTOM - 1) % N_CUSTOM;
-    if (p & V2_KB(eadk_key_down)) c.row = (c.row + 1) % N_CUSTOM;
+    if (p & V2_KB(eadk_key_up)) c.row = (c.row + c.n - 1) % c.n;
+    if (p & V2_KB(eadk_key_down)) c.row = (c.row + 1) % c.n;
     int d = (p & V2_KB(eadk_key_left)) ? -1 : (p & V2_KB(eadk_key_right)) ? 1 : 0;
     if (d) {
-      if (c.row == CU_THEME) P.theme ^= 1;
-      if (c.row == CU_COLOR) P.color = (uint8_t)((P.color + d + N_COLORS) % N_COLORS);
-      /* only what was bought in the Boutique */
-      if (c.row == CU_ACC)
-        do P.acc = (uint8_t)((P.acc + d + N_ACC) % N_ACC); while (!owns(IT_ACC, P.acc));
-      if (c.row == CU_DECOR)
-        do P.decor = (uint8_t)((P.decor + d + N_DECORS) % N_DECORS); while (!owns(IT_DECOR, P.decor));
-      if (c.row == CU_FURN)
-        do P.furn = (uint8_t)((P.furn + d + N_FURN) % N_FURN); while (!owns(IT_FURN, P.furn));
+      switch (c.rows[c.row]) {
+        case CU_THEME: P.theme ^= 1; break;
+        case CU_COLOR: P.color = (uint8_t)((P.color + d + N_COLORS) % N_COLORS); break;
+        case CU_MONO: P.mono ^= 1; break;
+        case CU_STYLE: P.style = (uint8_t)((P.style + d + N_DSTYLES) % N_DSTYLES); break;
+        /* only what was bought in the Boutique */
+        case CU_HEAD: P.head = next_owned(IT_HEAD, P.head, d); break;
+        case CU_FACE: P.face = next_owned(IT_FACE, P.face, d); break;
+        case CU_NECK: P.neck = next_owned(IT_NECK, P.neck, d); break;
+        case CU_DECOR: P.decor = next_owned(IT_DECOR, P.decor, d); break;
+        default: P.furn = next_owned(IT_FURN, P.furn, d); break;
+      }
     }
     tick();
     frame();
@@ -1771,54 +3160,63 @@ static int page_custom(void) {
   return r;
 }
 
-/* the Boutique: OK buys (or wears what was bought), the item is tried on in the room */
+/* the Boutique: a department at a time (< >), OK buys or wears; the selected item is tried on */
 static int page_shop(void) {
-  shop_t sh = {0, 0};
+  shop_t sh;
+  memset(&sh, 0, sizeof sh);
+  shop_fill(&sh);
   g_shop = &sh;
   A.freeze = true;
   float x0 = A.x;
-  A.x = A.tx = 220;
+  A.x = A.tx = 252;
   A.dir = -1;
-  uint8_t keep[3] = {P.acc, P.furn, P.decor};
+  uint8_t keep[N_KINDS];
+  for (int i = 0; i < N_KINDS; i++) keep[i] = *worn(i);
   v2_keys_t k;
   v2_keys_init(&k);
   int r = -1;
-  say("Gagne des pieces en t'occupant de lui", 2500);
+  say("Gagne des pieces en le soignant", 2500);
   for (;;) {
     uint64_t p = v2_poll(&k);
     if (v2_is_home(p)) { r = -2; break; }
     if (v2_is_back(p)) break;
-    if (p & V2_KB(eadk_key_up)) sh.sel = (sh.sel + N_SHOP - 1) % N_SHOP;
-    if (p & V2_KB(eadk_key_down)) sh.sel = (sh.sel + 1) % N_SHOP;
+    int d = (p & V2_KB(eadk_key_left)) ? -1 : (p & V2_KB(eadk_key_right)) ? 1 : 0;
+    if (d) {
+      sh.kind = (sh.kind + d + N_KINDS) % N_KINDS, sh.sel = sh.top = 0;
+      shop_fill(&sh);
+    }
+    if (p & V2_KB(eadk_key_up)) sh.sel = (sh.sel + sh.n - 1) % sh.n;
+    if (p & V2_KB(eadk_key_down)) sh.sel = (sh.sel + 1) % sh.n;
     if (sh.sel < sh.top) sh.top = sh.sel;
     if (sh.sel >= sh.top + 6) sh.top = sh.sel - 5;
-    int kd = shop[sh.sel].kind;
+    int it = sh.list[sh.sel], kd = shop[it].kind;
     if (v2_is_ok(p)) {
-      if ((P.owned >> sh.sel) & 1) {
-        keep[kd] = keep[kd] == shop[sh.sel].value ? 0 : shop[sh.sel].value; /* wear it, or take it off */
+      int pr = price_of(it);
+      if ((P.owned >> it) & 1) {
+        keep[kd] = keep[kd] == shop[it].value ? 0 : shop[it].value; /* wear it, or take it off */
         say(keep[kd] ? "Equipe !" : "Retire", 1200);
-      } else if (P.coins >= shop[sh.sel].price) {
-        P.coins -= shop[sh.sel].price;
-        P.owned |= (uint16_t)(1u << sh.sel);
-        keep[kd] = shop[sh.sel].value;
+      } else if (P.coins >= pr) {
+        P.coins -= pr;
+        P.owned |= (uint64_t)1 << it;
+        keep[kd] = shop[it].value;
         effect(FX_LOVE);
-        say2(item_name(sh.sel), " : achete et equipe !", 2000);
+        say2(item_name(it), " : achete !", 2000);
         save();
       } else {
         char l[44], *o = v2_put(l, "Il manque ");
-        o = v2_put_uint(o, (uint32_t)(shop[sh.sel].price - P.coins));
+        o = v2_put_uint(o, (uint32_t)(pr - P.coins));
         v2_put(o, " pieces");
         effect(FX_NO), say(l, 1800);
       }
     }
     /* what it wears, with the selected item tried on */
-    P.acc = keep[0], P.furn = keep[1], P.decor = keep[2];
-    *worn(kd) = shop[sh.sel].value;
+    for (int i = 0; i < N_KINDS; i++) *worn(i) = keep[i];
+    *worn(kd) = shop[it].value;
     tick();
     frame();
     np_sleep(10);
   }
-  P.acc = keep[0], P.furn = keep[1], P.decor = keep[2];
+  for (int i = 0; i < N_KINDS; i++) *worn(i) = keep[i];
   g_shop = 0;
   A.freeze = false;
   A.x = A.tx = x0;
@@ -1828,7 +3226,7 @@ static int page_shop(void) {
 
 /* ------------------------------------------------------------------ actions */
 static bool can_act(int b) {
-  if (b == B_STATE || b == B_OPTIONS) return true;
+  if (b == B_STATE || b == B_OPTIONS || b == B_SHOP) return true;
   if (P.stage == ST_EGG) {
     say("Patience, l'oeuf va eclore...", 2000);
     return false;
@@ -1838,6 +3236,30 @@ static bool can_act(int b) {
     return false;
   }
   return true;
+}
+
+/* a game played: coins, joy, a record */
+static void game_reward(int g, int score) {
+  static const uint8_t mult[N_GAMES] = {3, 1, 1, 2, 3, 3, 2, 2}, goal[N_GAMES] = {5, 10, 15, 6, 5, 4, 8, 5};
+  int coins = score * mult[g] + (score >= goal[g] ? 5 : 0);
+  P.stat[S_HAPPY] += 8 + (float)NP_MIN(score * 4, 30);
+  if (g == G_CATCH) P.stat[S_HUNGER] += (float)score;
+  P.stat[S_ENERGY] -= 8;
+  if (P.weight > 1) P.weight -= 1;
+  char l[44], *o = v2_put(l, "Score : ");
+  o = v2_put_uint(o, (uint32_t)score);
+  if (score > P.best[g]) {
+    P.best[g] = score;
+    coins += 5;
+    v2_put(o, "  Nouveau record !");
+  } else {
+    o = v2_put_uint(v2_put(o, "  (record "), (uint32_t)P.best[g]);
+    v2_put(o, ")");
+  }
+  earn(coins);
+  effect(FX_LOVE);
+  A.coin_t0 = A.t; /* (the coins float after the game) */
+  say(l, 2800);
 }
 
 /* -2: Home pressed */
@@ -1876,34 +3298,27 @@ static int act(int b, v2_keys_t *k) {
         effect(FX_NO), say("Trop fatigue pour jouer", 1800);
         break;
       }
-      static const char *const items[] = {"Gauche ou droite", "Attrape-fruits"};
-      int c = popup("Jouer", items, 2);
-      if (c < 0) return c;
-      int score = c == 0 ? game_side(k) : game_catch(k);
-      A.game_look = 0;
+      int g = page_games();
+      if (g < 0) return g;
+      float x0 = A.x;
+      int score;
+      switch (g) {
+        case G_SIDE: score = game_side(k); break;
+        case G_CATCH: score = game_catch(k); break;
+        case G_JUMP: score = game_jump(k); break;
+        case G_SIMON: score = game_simon(k); break;
+        case G_CUPS: score = game_cups(k); break;
+        case G_RPS: score = game_rps(k); break;
+        case G_REFLEX: score = game_reflex(k); break;
+        default: score = game_guess(k); break;
+      }
+      A.x = A.tx = NP_CLAMP(x0, 70.f, 250.f);
       if (score == -2) return -2;
       if (score < 0) {
         say("Partie abandonnee", 1500);
         break;
       }
-      char l[44], *o;
-      if (c == 0) {
-        earn(score * 3 + (score == 5 ? 5 : 0));
-        P.stat[S_HAPPY] += score >= 3 ? 30 : 10;
-        o = v2_put(l, score >= 3 ? "Bravo ! " : "Perdu... ");
-      } else {
-        earn(score + (score >= 10 ? 5 : 0));
-        P.stat[S_HAPPY] += 5 + 3 * score;
-        P.stat[S_HUNGER] += score;
-        o = v2_put(l, "Fruits attrapes : ");
-      }
-      o = v2_put_uint(o, (uint32_t)score);
-      if (c == 0) v2_put(o, "/5");
-      P.stat[S_ENERGY] -= 8;
-      if (P.weight > 1) P.weight -= 1;
-      effect(FX_LOVE);
-      A.coin_t0 = A.t; /* (the coins float after the game) */
-      say(l, 2500);
+      game_reward(g, score);
       break;
     }
     case B_WASH:
@@ -1951,14 +3366,14 @@ static int act(int b, v2_keys_t *k) {
       break;
     case B_STATE:
       return page_state();
+    case B_SHOP:
+      return page_shop();
     case B_OPTIONS: {
-      static const char *const items[] = {"Boutique", "Personnaliser", "Renommer", "Nouvel oeuf"};
-      int c = popup("Options", items, 4);
+      static const char *const items[] = {"Personnaliser", "Renommer", "Nouvel oeuf"};
+      int c = popup("Options", items, 3);
       if (c < 0) return c;
-      if (c == 0) return page_shop();
-      if (c == 1) return page_custom();
-      c -= 2;
-      if (c == 0) {
+      if (c == 0) return page_custom();
+      if (c == 1) {
         if (P.stage == ST_EGG) say("Il faut qu'il eclose d'abord", 1800);
         else return page_rename();
       } else if (v2_confirm("Nouvel oeuf", "Ton compagnon partira pour de bon.", "OK pour confirmer, Back pour annuler")) {
@@ -1992,7 +3407,10 @@ int sti_v2_tama(void) {
   A.fx = FX_NONE;
   A.msg[0] = 0;
   A.game_look = 0;
+  A.lift = 0;
+  A.freeze = false;
   A.sel = 0;
+  g_hint = 0, g_overlay = 0, g_last_game = 0;
   g_last = np_millis();
   if (P.stage == ST_DEAD) say2(P.name, " veille sur toi. OK : nouvel oeuf", 600000);
   else if (needs_care()) say2(P.name, " a besoin de toi !", 2500);
@@ -2011,7 +3429,8 @@ int sti_v2_tama(void) {
     }
     if (p & V2_KB(eadk_key_left)) A.sel = (A.sel + N_BUTTONS - 1) % N_BUTTONS;
     if (p & V2_KB(eadk_key_right)) A.sel = (A.sel + 1) % N_BUTTONS;
-    if (p & (V2_KB(eadk_key_up) | V2_KB(eadk_key_down))) A.sel = (A.sel + 4) % N_BUTTONS;
+    if (p & V2_KB(eadk_key_up)) A.sel = 0;
+    if (p & V2_KB(eadk_key_down)) A.sel = N_BUTTONS - 1;
     if (v2_is_ok(p)) {
       int was_dead = P.stage == ST_DEAD;
       if (act(was_dead ? (A.sel == B_STATE ? B_STATE : -1) : A.sel, &k) == -2) {
