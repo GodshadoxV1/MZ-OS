@@ -185,17 +185,101 @@ int main(int argc, char **argv) {
   CHECK(sti_v2_env() == STI_ENV_OS);
   g_returning = false;
 
-  printf("userland: My Apps contains only personally injected apps\n");
+  printf("userland: Tamagotchi in place of My Apps: the egg hatches, care, games, three pets\n");
   fresh();
-  n_apps = 6;
   script_reset();
   wait_ms(150);
-  key(eadk_key_down); /* My Apps, directly below the first cell */
+  key(eadk_key_down); /* Tamagotchi, directly below the first cell */
+  wait_ms(200);
+  snap("ul_home_tama");
   key(eadk_key_ok);
-  wait_ms(180);
-  snap("ul_my_apps");
+  wait_ms(1500);
+  snap("ul_tama_egg");
+  key(eadk_key_ok); /* Manger: not before it hatches */
+  wait_ms(17000);
+  snap("ul_tama_egg_cracks");
+  wait_ms(2500);
+  snap("ul_tama_hatch");
+  wait_ms(3000);
+  key(eadk_key_ok); /* Manger */
+  wait_ms(200);
+  snap("ul_tama_eat_menu");
+  key(eadk_key_down);
+  key(eadk_key_ok); /* Friandise */
+  wait_ms(700);
+  snap("ul_tama_eating");
+  wait_ms(1500);
+  key(eadk_key_right); /* Jouer */
   key(eadk_key_ok);
-  CHECK(shell(false) == STI_UL_EXTERNAL && req.entry == app_personal);
+  key(eadk_key_ok); /* Gauche ou droite */
+  wait_ms(300);
+  snap("ul_tama_game_side");
+  for (int i = 0; i < 5; i++) {
+    key(eadk_key_left);
+    wait_ms(1300);
+  }
+  wait_ms(500);
+  snap("ul_tama_after_game");
+  key(eadk_key_ok);
+  key(eadk_key_down);
+  key(eadk_key_ok); /* Attrape-fruits */
+  key_hold(eadk_key_right, 1200);
+  wait_ms(2000);
+  snap("ul_tama_game_catch");
+  wait_ms(18000);
+  key(eadk_key_right); /* Laver */
+  key(eadk_key_ok);
+  wait_ms(500);
+  snap("ul_tama_wash");
+  key(eadk_key_down); /* Etat */
+  key(eadk_key_ok);
+  wait_ms(200);
+  snap("ul_tama_state");
+  key(eadk_key_back);
+  key(eadk_key_back); /* MZ's home: saved */
+  wait_ms(300);
+  CHECK(shell(false) == -1);
+  {
+    uint32_t n = 0;
+    const char *c = (const char *)np_file_read("mztama.py", &n);
+    CHECK(c && strstr(c, "V=1") && strstr(c, "G=1") && strstr(c, "J=1"));
+  }
+
+  /* the three pets at each stage, a sick one at night, a majestic adult, and a lost one */
+  {
+    static const char *const files[] = {
+        "V=1\nS=0\nG=1\nA=10\nN=\"Axolo\"\n",          "V=1\nS=1\nG=1\nA=10\n",
+        "V=1\nS=2\nG=1\nA=10\n",                         "V=1\nS=0\nG=2\nA=100\nP=2\n",
+        "V=1\nS=1\nG=2\nA=100\nK=1\nQ=2\n",              "V=1\nS=2\nG=2\nA=100\n1=100\n",
+        "V=1\nS=0\nG=3\nA=500\nM=0\n1=1000\n",          "V=1\nS=1\nG=3\nA=500\nM=5\n1=1000\n",
+        "V=1\nS=2\nG=3\nA=500\nM=0\nZ=1\n2=300\n",     "V=1\nS=2\nG=4\nN=\"Roukie\"\n",
+    };
+    static const char *const names[] = {"ul_tama_axolotl_baby", "ul_tama_dragon_baby",  "ul_tama_fox_baby",
+                                        "ul_tama_axolotl_child", "ul_tama_dragon_child_sick", "ul_tama_fox_child",
+                                        "ul_tama_axolotl_adult", "ul_tama_dragon_adult", "ul_tama_fox_adult_sleep",
+                                        "ul_tama_lost"};
+    for (int i = 0; i < 10; i++) {
+      fresh();
+      np_file_write("mztama.py", files[i], (uint32_t)strlen(files[i]));
+      script_reset();
+      wait_ms(150);
+      key(eadk_key_down);
+      key(eadk_key_ok);
+      wait_ms(1200);
+      snap(names[i]);
+      if (i == 9) { /* OK: a new egg, the next generation */
+        key(eadk_key_ok);
+        wait_ms(300);
+        snap("ul_tama_new_egg");
+      }
+      key(eadk_key_back);
+      wait_ms(200);
+      CHECK(shell(false) == -1);
+    }
+    uint32_t n = 0;
+    const char *c = (const char *)np_file_read("mztama.py", &n);
+    CHECK(c && strstr(c, "G=0") && strstr(c, "R=2"));
+  }
 
   printf("userland: Intelligences contains all three IA choices\n");
   fresh();
@@ -286,7 +370,7 @@ int main(int argc, char **argv) {
   fresh();
   script_reset();
   wait_ms(150);
-  key(eadk_key_down); /* Mes apps */
+  key(eadk_key_down); /* Tamagotchi */
   key(eadk_key_down); /* Texte defilant */
   key_n(eadk_key_right, 3); /* MZ Tools */
   wait_ms(250);

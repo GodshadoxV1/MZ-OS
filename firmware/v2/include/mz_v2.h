@@ -154,6 +154,7 @@ int sti_v2_clock(void);
 int sti_v2_terminal(void);
 int sti_v2_banner(void); /* Texte defilant (banner.c) */
 int sti_v2_hacktools(void); /* MZ Tools: fake hacker tools, visual only (hacktools.c) */
+int sti_v2_tama(void);      /* Tamagotchi: axolotl, dragon or fox (tama.c) */
 /* The eye of console characters (eye.c): opening MZ Tools, switching on, switching off */
 enum { MZ_EYE_APP, MZ_EYE_ON, MZ_EYE_OFF, MZ_EYE_WATCH, MZ_LYCORIS_WATCH };
 enum { MZ_BOOT_NONE, MZ_BOOT_EYE, MZ_BOOT_LYCORIS, MZ_BOOT_COUNT };

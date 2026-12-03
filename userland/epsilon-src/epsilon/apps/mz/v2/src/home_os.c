@@ -7,7 +7,7 @@
  *
  * Userland build (STI_USERLAND, the calculator's home screen):
  *   row 0   Calculatrice  Jeux  Favoris  Matrices IA
- *   row 1        Mes apps  Horloge  Calendrier
+ *   row 1      Tamagotchi  Horloge  Calendrier
  *   row 2   Texte defilant  Terminal  Centre  MZ Tools
  *
  * Arrows move between the cells (up/down go to the nearest cell of the row
@@ -40,7 +40,7 @@ static const struct {
     {"Jeux", "MZ Play, en terminal", V2_GLYPH_GAMES, 0, -1},
     {"Favoris", "Tes jeux preferes", V2_GLYPH_STAR, 0, 1},
     {"Intelligences", "Aelyx IA, Matrices V4, STMG IA", V2_GLYPH_AI, 0, 3},
-    {"Mes apps", "Applications ajoutees par toi", V2_GLYPH_APPS, 1, -2},
+    {"Tamagotchi", "Axolotl, dragon ou renard", V2_GLYPH_APPS, 1, -2},
     {"Horloge", "Heure, chrono, minuteur", V2_GLYPH_CLOCK, 1, 0},
     {"Calendrier", "Mois et evenements", V2_GLYPH_CALENDAR, 1, 2},
     {"Texte defilant", "Ton texte, en grand", V2_GLYPH_TEXT, 2, -3},
@@ -164,7 +164,11 @@ static int open_tile(int t) {
     case T_GAMES: r = sti_run_list(false, false); break;
 #endif
     case T_FAVS: r = sti_run_list(false, true); break;
+#if STI_USERLAND
+    case T_APPS: r = sti_v2_tama(); break; /* the Tamagotchi, in place of Mes apps */
+#else
     case T_APPS: r = sti_run_list(true, false); break;
+#endif
     case T_AI:
 #if STI_USERLAND
       r = sti_ai_open();
