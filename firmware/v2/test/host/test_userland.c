@@ -294,7 +294,8 @@ int main(int argc, char **argv) {
   wait_ms(300);
   key(eadk_key_left); /* Options */
   key(eadk_key_ok);
-  key(eadk_key_ok); /* Personnaliser */
+  key(eadk_key_down);
+  key(eadk_key_ok); /* Personnaliser (after Boutique) */
   wait_ms(200);
   snap("ul_tama_custom");
   key(eadk_key_right); /* Realiste */
@@ -339,6 +340,53 @@ int main(int argc, char **argv) {
       wait_ms(200);
       CHECK(shell(false) == -1);
     }
+  }
+
+  printf("userland: Tamagotchi, the Boutique: coins earned by caring, items bought and worn\n");
+  fresh();
+  {
+    const char *f = "V=1\nS=1\nG=3\nA=500\nM=5\n$=70\nI=0\n0=200\n3=300\nP=2\n";
+    np_file_write("mztama.py", f, (uint32_t)strlen(f));
+  }
+  script_reset();
+  wait_ms(150);
+  key(eadk_key_down);
+  key(eadk_key_ok);
+  wait_ms(300);
+  key(eadk_key_ok); /* Manger, Repas: +2 (it is hungry) */
+  key(eadk_key_ok);
+  wait_ms(400);
+  snap("ul_tama_coins_earned");
+  wait_ms(1800);
+  key_n(eadk_key_right, 2); /* Laver: +3 +2 droppings */
+  key(eadk_key_ok);
+  wait_ms(1800);
+  key(eadk_key_up);     /* Options (row 2, last) */
+  key(eadk_key_right);
+  key(eadk_key_ok);
+  key(eadk_key_ok); /* Boutique */
+  wait_ms(300);
+  snap("ul_tama_shop");
+  key_n(eadk_key_down, 4); /* Chapeau, 60 */
+  key(eadk_key_ok);
+  wait_ms(400);
+  snap("ul_tama_shop_bought");
+  key(eadk_key_down); /* Couronne, 120: too dear */
+  key(eadk_key_ok);
+  wait_ms(300);
+  snap("ul_tama_shop_too_dear");
+  key_n(eadk_key_down, 6); /* Decor Plage, tried on */
+  wait_ms(300);
+  snap("ul_tama_shop_try_beach");
+  key(eadk_key_back);
+  wait_ms(300);
+  snap("ul_tama_shop_after");
+  key(eadk_key_back);
+  wait_ms(200);
+  CHECK(shell(false) == -1);
+  {
+    const char *c = (const char *)np_file_read("mztama.py", &(uint32_t){0});
+    CHECK(c && strstr(c, "$=17\n") && strstr(c, "I=16\n") && strstr(c, "U=2\n") && strstr(c, "O=0\n"));
   }
 
   printf("userland: Intelligences contains all three IA choices\n");
