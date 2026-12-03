@@ -83,6 +83,21 @@ static void fresh(void) {
   g_returning = false;
 }
 
+/* opens the Tamagotchi on a save and takes its picture */
+static void tama_shot(const char *file, const char *name) {
+  fresh();
+  np_file_write("mztama2.py", file, (uint32_t)strlen(file));
+  script_reset();
+  wait_ms(150);
+  key(eadk_key_down);
+  key(eadk_key_ok);
+  wait_ms(1200);
+  snap(name);
+  key(eadk_key_back);
+  wait_ms(200);
+  CHECK(shell(false) == -1);
+}
+
 int main(int argc, char **argv) {
   if (argc > 1) mock_set_snap_dir(argv[1]);
 
@@ -209,8 +224,10 @@ int main(int argc, char **argv) {
   wait_ms(700);
   snap("ul_tama_eating");
   wait_ms(1500);
-  key(eadk_key_right); /* Jouer */
+  key(eadk_key_right); /* Jouer: the games */
   key(eadk_key_ok);
+  wait_ms(200);
+  snap("ul_tama_games");
   key(eadk_key_ok); /* Gauche ou droite */
   wait_ms(300);
   snap("ul_tama_game_side");
@@ -221,7 +238,7 @@ int main(int argc, char **argv) {
   wait_ms(500);
   snap("ul_tama_after_game");
   key(eadk_key_ok);
-  key(eadk_key_down);
+  key(eadk_key_right);
   key(eadk_key_ok); /* Attrape-fruits */
   key_hold(eadk_key_right, 1200);
   wait_ms(2000);
@@ -231,7 +248,7 @@ int main(int argc, char **argv) {
   key(eadk_key_ok);
   wait_ms(500);
   snap("ul_tama_wash");
-  key(eadk_key_down); /* Etat */
+  key_n(eadk_key_right, 4); /* Etat */
   key(eadk_key_ok);
   wait_ms(200);
   snap("ul_tama_state");
@@ -242,7 +259,7 @@ int main(int argc, char **argv) {
   {
     uint32_t n = 0;
     const char *c = (const char *)np_file_read("mztama2.py", &n);
-    CHECK(c && strstr(c, "V=1") && strstr(c, "G=1") && strstr(c, "J=1"));
+    CHECK(c && n == 480 && strstr(c, "V=1") && strstr(c, "\nG=1") && strstr(c, "J=1") && strstr(c, "G0=") && strstr(c, "G1="));
   }
 
   /* the three pets at each stage, a sick one at night, a majestic adult, and a lost one */
@@ -278,13 +295,42 @@ int main(int argc, char **argv) {
     }
     uint32_t n = 0;
     const char *c = (const char *)np_file_read("mztama2.py", &n);
-    CHECK(c && strstr(c, "G=0") && strstr(c, "R=2"));
+    CHECK(c && strstr(c, "\nG=0") && strstr(c, "R=2"));
   }
 
-  printf("userland: Tamagotchi, Personnaliser: two themes, colours, accessories, decors, furniture\n");
+  printf("userland: Tamagotchi, an egg for each species, the dragon's styles, black and white, cosmetics\n");
+  {
+    static const char *const looks[][2] = {
+        {"V=1\nS=0\nG=0\nE=5000\n", "ul_tama_egg_axolotl"},
+        {"V=1\nS=1\nG=0\nE=12000\n", "ul_tama_egg_dragon"},
+        {"V=1\nS=2\nG=0\nE=17000\n", "ul_tama_egg_fox"},
+        {"V=1\nS=1\nG=0\nE=5000\nX=1\nY=3\n", "ul_tama_egg_dragon_real"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nDS=1\n", "ul_tama_dragon_spiky"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nDS=2\n", "ul_tama_dragon_oriental"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nDS=3\nY=2\n", "ul_tama_dragon_crystal"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nDS=1\nX=1\nY=1\n", "ul_tama_dragon_spiky_real"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nDS=2\nX=1\nY=4\n", "ul_tama_dragon_oriental_real"},
+        {"V=1\nS=1\nG=2\nA=100\nDS=3\nX=1\n", "ul_tama_dragon_crystal_real"},
+        {"V=1\nS=0\nG=3\nA=500\nM=5\nY=5\n", "ul_tama_black_axolotl"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nY=6\n", "ul_tama_white_dragon"},
+        {"V=1\nS=2\nG=3\nA=500\nM=5\nY=7\n", "ul_tama_pie_fox"},
+        {"V=1\nS=2\nG=3\nA=500\nM=5\nY=5\nX=1\n", "ul_tama_black_fox_real"},
+        {"V=1\nS=0\nG=3\nA=500\nM=5\nNB=1\nAH=7\nO=2\n", "ul_tama_mono"},
+        {"V=1\nS=2\nG=3\nA=500\nM=5\nAH=5\nAF=2\nAN=4\nO=5\nF=9\n", "ul_tama_wear_1"},
+        {"V=1\nS=0\nG=3\nA=500\nM=5\nAH=6\nAF=4\nAN=2\nO=6\nF=6\n", "ul_tama_wear_2"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nAH=8\nAF=5\nAN=5\nO=7\nF=8\n", "ul_tama_wear_3"},
+        {"V=1\nS=2\nG=3\nA=500\nM=5\nAH=9\nAF=6\nAN=3\nO=8\nF=5\nX=1\n", "ul_tama_wear_4"},
+        {"V=1\nS=0\nG=3\nA=500\nM=5\nAH=10\nAF=3\nAN=6\nO=5\nF=7\nX=1\n", "ul_tama_wear_5"},
+        {"V=1\nS=1\nG=3\nA=500\nM=5\nAH=1\nAF=1\nAN=1\nO=6\nX=1\nDS=2\n", "ul_tama_wear_6"},
+        {"V=1\nS=2\nG=3\nA=500\nM=5\nZ=1\n2=300\nO=8\n", "ul_tama_forest_night"},
+    };
+    for (int i = 0; i < (int)(sizeof looks / sizeof looks[0]); i++) tama_shot(looks[i][0], looks[i][1]);
+  }
+
+  printf("userland: Tamagotchi, Personnaliser: themes, colours, black and white, the dragon's style, what it wears\n");
   fresh();
   {
-    const char *f = "V=1\nS=2\nG=3\nA=500\nM=5\n";
+    const char *f = "V=1\nS=2\nG=3\nA=500\nM=5\nI=1073741823\nI2=1023\n";
     np_file_write("mztama2.py", f, (uint32_t)strlen(f));
   }
   script_reset();
@@ -292,21 +338,24 @@ int main(int argc, char **argv) {
   key(eadk_key_down);
   key(eadk_key_ok);
   wait_ms(300);
-  key(eadk_key_left); /* Options */
+  key(eadk_key_down); /* Options, the last button */
   key(eadk_key_ok);
-  key(eadk_key_down);
-  key(eadk_key_ok); /* Personnaliser (after Boutique) */
+  key(eadk_key_ok); /* Personnaliser */
   wait_ms(200);
   snap("ul_tama_custom");
   key(eadk_key_right); /* Realiste */
   key(eadk_key_down);
   key(eadk_key_right); /* Arctique */
+  key_n(eadk_key_down, 2);
+  key_n(eadk_key_right, 2); /* Tete: Fleur */
   key(eadk_key_down);
-  key_n(eadk_key_right, 4); /* Echarpe */
+  key(eadk_key_right); /* Visage: Lunettes */
   key(eadk_key_down);
-  key(eadk_key_right); /* Jardin */
+  key_n(eadk_key_right, 4); /* Cou: Cape */
   key(eadk_key_down);
-  key(eadk_key_right); /* Plante */
+  key_n(eadk_key_right, 5); /* Decor: Neige */
+  key(eadk_key_down);
+  key_n(eadk_key_right, 6); /* Meuble: Aquarium */
   wait_ms(300);
   snap("ul_tama_custom_real");
   key(eadk_key_back);
@@ -315,34 +364,123 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == -1);
   {
     const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
-    CHECK(c && strstr(c, "X=1") && strstr(c, "Y=1") && strstr(c, "U=4") && strstr(c, "O=1") && strstr(c, "F=1"));
+    CHECK(c && strstr(c, "X=1\n") && strstr(c, "Y=1\n") && strstr(c, "AH=2\n") && strstr(c, "AF=1\n") &&
+          strstr(c, "AN=4\n") && strstr(c, "O=5\n") && strstr(c, "F=6\n"));
   }
+  fresh(); /* a dragon: its style; black and white */
   {
-    static const char *const files[] = {
-        "V=1\nS=0\nG=3\nA=500\nX=1\nO=0\nF=2\n",          "V=1\nS=1\nG=3\nA=500\nM=5\nX=1\nO=4\nU=2\n",
-        "V=1\nS=2\nG=3\nA=500\nM=5\nX=1\nO=2\nF=3\nU=3\n", "V=1\nS=0\nG=2\nA=100\nX=1\nY=2\nO=3\nU=1\n",
-        "V=1\nS=1\nG=2\nA=100\nX=1\nY=1\nO=1\nU=5\nF=4\n", "V=1\nS=2\nG=2\nA=100\nX=1\nY=3\nO=0\nZ=1\nF=2\n",
-        "V=1\nS=0\nG=3\nA=500\nY=3\nO=2\nU=2\n",           "V=1\nS=1\nG=3\nA=500\nM=5\nY=3\nO=3\nU=4\nF=3\n",
-        "V=1\nS=2\nG=3\nA=500\nY=4\nO=4\nU=5\nF=4\n",
-    };
-    for (int i = 0; i < 9; i++) {
-      fresh();
-      np_file_write("mztama2.py", files[i], (uint32_t)strlen(files[i]));
-      script_reset();
-      wait_ms(150);
-      key(eadk_key_down);
-      key(eadk_key_ok);
-      wait_ms(1200);
-      char name[40] = "ul_tama_look_";
-      name[13] = (char)('0' + i), name[14] = 0;
-      snap(name);
-      key(eadk_key_back);
-      wait_ms(200);
-      CHECK(shell(false) == -1);
-    }
+    const char *f = "V=1\nS=1\nG=3\nA=500\nM=5\nDS=0\nI=0\n";
+    np_file_write("mztama2.py", f, (uint32_t)strlen(f));
+  }
+  script_reset();
+  wait_ms(150);
+  key(eadk_key_down);
+  key(eadk_key_ok);
+  wait_ms(300);
+  key(eadk_key_down);
+  key(eadk_key_ok);
+  key(eadk_key_ok);
+  key_n(eadk_key_down, 3);
+  key(eadk_key_right); /* Style: Epineux */
+  key(eadk_key_up);
+  key(eadk_key_right); /* Noir et blanc */
+  key_n(eadk_key_down, 4);
+  key(eadk_key_right); /* Cou: not bought, it stays Aucun */
+  wait_ms(300);
+  snap("ul_tama_custom_dragon");
+  key(eadk_key_ok);
+  key(eadk_key_back);
+  wait_ms(200);
+  CHECK(shell(false) == -1);
+  {
+    const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
+    CHECK(c && strstr(c, "DS=1\n") && strstr(c, "NB=1\n") && strstr(c, "AN=0\n"));
   }
 
-  printf("userland: Tamagotchi, the Boutique: coins earned by caring, items bought and worn\n");
+  printf("userland: Tamagotchi, the new games: Saut, Memoire, Gobelets, Chifoumi, Reflexe, Plus ou moins\n");
+  fresh();
+  {
+    const char *f = "V=1\nS=0\nG=3\nA=500\nM=5\n2=1000\nG4=3\n";
+    np_file_write("mztama2.py", f, (uint32_t)strlen(f));
+  }
+  script_reset();
+  wait_ms(150);
+  key(eadk_key_down);
+  key(eadk_key_ok);
+  wait_ms(300);
+  key(eadk_key_right); /* Jouer */
+  key(eadk_key_ok);
+  key(eadk_key_down); /* Saut */
+  wait_ms(200);
+  snap("ul_tama_games_jump");
+  key(eadk_key_ok);
+  wait_ms(1400);
+  key(eadk_key_ok); /* a jump */
+  wait_ms(150);
+  snap("ul_tama_game_jump");
+  key(eadk_key_back); /* abandoned */
+  wait_ms(300);
+  key(eadk_key_ok);
+  key(eadk_key_right); /* Memoire */
+  key(eadk_key_ok);
+  wait_ms(900);
+  snap("ul_tama_game_simon");
+  wait_ms(800);
+  key(eadk_key_back);
+  wait_ms(300);
+  key(eadk_key_ok);
+  key(eadk_key_left);
+  key(eadk_key_down); /* Gobelets */
+  key(eadk_key_ok);
+  wait_ms(1200);
+  snap("ul_tama_game_cups");
+  wait_ms(1500);
+  snap("ul_tama_game_cups_mix");
+  wait_ms(2500);
+  key(eadk_key_right);
+  wait_ms(200);
+  snap("ul_tama_game_cups_choose");
+  key(eadk_key_back);
+  wait_ms(300);
+  key(eadk_key_ok);
+  key(eadk_key_right); /* Chifoumi */
+  key(eadk_key_ok);
+  wait_ms(300);
+  snap("ul_tama_game_rps");
+  key(eadk_key_ok);
+  wait_ms(500);
+  snap("ul_tama_game_rps_reveal");
+  wait_ms(1500);
+  key(eadk_key_back);
+  wait_ms(300);
+  key(eadk_key_ok);
+  key(eadk_key_down);
+  key(eadk_key_left); /* Reflexe */
+  key(eadk_key_ok);
+  wait_ms(2400);
+  snap("ul_tama_game_reflex");
+  key(eadk_key_back);
+  wait_ms(300);
+  key(eadk_key_ok);
+  key(eadk_key_right); /* Plus ou moins */
+  key(eadk_key_ok);
+  wait_ms(300);
+  key_n(eadk_key_right, 2);
+  key(eadk_key_ok);
+  wait_ms(400);
+  snap("ul_tama_game_guess");
+  key(eadk_key_back);
+  wait_ms(300);
+  snap("ul_tama_game_abandoned");
+  key(eadk_key_back);
+  wait_ms(200);
+  CHECK(shell(false) == -1);
+  {
+    const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
+    CHECK(c && strstr(c, "G4=3\n") && strstr(c, "G2=0\n")); /* the records stay; abandoned games count for nothing */
+  }
+
+  printf("userland: Tamagotchi, the Boutique: departments, coins earned by caring, items bought and worn\n");
   fresh();
   {
     const char *f = "V=1\nS=1\nG=3\nA=500\nM=5\n$=70\nI=0\n0=200\n3=300\nP=2\n";
@@ -361,13 +499,13 @@ int main(int argc, char **argv) {
   key_n(eadk_key_right, 2); /* Laver: +3 +2 droppings */
   key(eadk_key_ok);
   wait_ms(1800);
-  key(eadk_key_up);     /* Options (row 2, last) */
-  key(eadk_key_right);
+  key_n(eadk_key_right, 5); /* Boutique */
+  wait_ms(200);
+  snap("ul_tama_buttons_shop");
   key(eadk_key_ok);
-  key(eadk_key_ok); /* Boutique */
   wait_ms(300);
   snap("ul_tama_shop");
-  key_n(eadk_key_down, 4); /* Chapeau, 60 */
+  key_n(eadk_key_down, 2); /* Haut-de-forme, 60 */
   key(eadk_key_ok);
   wait_ms(400);
   snap("ul_tama_shop_bought");
@@ -375,9 +513,16 @@ int main(int argc, char **argv) {
   key(eadk_key_ok);
   wait_ms(300);
   snap("ul_tama_shop_too_dear");
-  key_n(eadk_key_down, 6); /* Decor Plage, tried on */
+  key(eadk_key_right); /* Visage */
+  wait_ms(300);
+  snap("ul_tama_shop_face");
+  key_n(eadk_key_right, 2); /* Decors */
+  key(eadk_key_down); /* Plage, tried on */
   wait_ms(300);
   snap("ul_tama_shop_try_beach");
+  key(eadk_key_right); /* Meubles: the Plante is on sale today */
+  wait_ms(300);
+  snap("ul_tama_shop_furniture");
   key(eadk_key_back);
   wait_ms(300);
   snap("ul_tama_shop_after");
@@ -386,7 +531,7 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == -1);
   {
     const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
-    CHECK(c && strstr(c, "$=17\n") && strstr(c, "I=16\n") && strstr(c, "U=2\n") && strstr(c, "O=0\n"));
+    CHECK(c && strstr(c, "$=17\n") && strstr(c, "I=16\n") && strstr(c, "AH=3\n") && strstr(c, "O=0\n") && strstr(c, "F=0\n"));
   }
 
   printf("userland: Tamagotchi keeps everything after quitting, even if a record cannot change size\n");
@@ -409,13 +554,13 @@ int main(int argc, char **argv) {
     wait_ms(200);
     CHECK(shell(false) == -1);
     const char *c = (const char *)np_file_read("mztama2.py", &n);
-    CHECK(c && n == 480 && strstr(c, "I=16\n") && strstr(c, "U=2\n") && !strstr(c, "$=17\n"));
+    CHECK(c && n == 480 && strstr(c, "I=16\n") && strstr(c, "AH=3\n") && !strstr(c, "$=17\n"));
     mock_fs_strict = false;
   }
   printf("userland: Tamagotchi picks up a save from before\n");
   fresh();
   {
-    const char *f = "V=1\nS=1\nG=3\nA=700\n$=42\nI=3\nN=\"Vieux\"\n";
+    const char *f = "V=1\nS=1\nG=3\nA=700\n$=42\nI=3\nU=2\nN=\"Vieux\"\n";
     np_file_write("mztama.py", f, (uint32_t)strlen(f));
   }
   script_reset();
@@ -428,7 +573,7 @@ int main(int argc, char **argv) {
   CHECK(shell(false) == -1);
   {
     const char *c = (const char *)np_file_read("mztama2.py", &(uint32_t){0});
-    CHECK(c && strstr(c, "S=1\n") && strstr(c, "$=42\n") && strstr(c, "Vieux"));
+    CHECK(c && strstr(c, "S=1\n") && strstr(c, "$=42\n") && strstr(c, "Vieux") && strstr(c, "AH=3\n") && strstr(c, "I=3\n"));
   }
 
   printf("userland: Intelligences contains all three IA choices\n");

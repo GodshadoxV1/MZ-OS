@@ -14,7 +14,7 @@
 - 🧮 **Calculatrice** : toutes les apps NumWorks restent disponibles (Calculs, Grapheur, Python…).
 - 🎮 **MZ Play** : 80 jeux, des favoris, et un accès rapide par double appui sur **π**.
 - 🖼️ **Fonds animés** : Mains MZ ou Chess.
-- 🐾 **Tamagotchi** : un œuf qui éclot en axolotl, dragon ou renard (tiré au hasard), à nourrir, laver, soigner, faire jouer et grandir ; thème kawaii ou réaliste, couleurs au choix, et des pièces à gagner pour acheter accessoires, meubles et décors dans la boutique.
+- 🐾 **Tamagotchi** : un œuf propre à chaque espèce qui éclot en axolotl, dragon (4 styles : classique, épineux, oriental, cristal) ou renard, à nourrir, laver, soigner et faire grandir ; 8 mini-jeux avec records (Gauche/droite, Attrape-fruits, Saut, Mémoire, Gobelets, Chifoumi, Réflexe, Plus ou moins) ; une interface compacte à icônes ; thème kawaii ou réaliste, couleurs dont noir, blanc et pie, filtre noir et blanc ; une boutique par rayons avec une promo du jour (chapeaux, visage, cou, décors, meubles).
 - 👁️ **MZ Tools** : de faux outils de hacker (scan Wi-Fi, craqueur de mot de passe, pluie Matrix…), purement visuels.
 
 ## Installer MZ OS
