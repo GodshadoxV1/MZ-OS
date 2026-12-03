@@ -44,6 +44,8 @@ static const char *const stat_name[N_STATS] = {"Faim", "Joie", "Energie", "Hygie
 typedef struct {
   uint8_t species, stage, sick, asleep, poops, caprice, medicine, snacks;
   uint8_t theme, color, acc, decor, furn; /* Personnaliser (kept for the next eggs) */
+  int coins;       /* earned by caring for it, spent in the Boutique */
+  uint16_t owned;  /* the items bought (bits of shop[]) */
   char name[13];
   float stat[N_STATS]; /* 0..100 */
   float discipline;    /* 0..100 */
@@ -71,6 +73,8 @@ static struct {
   uint32_t blink_at;
   int game_look;         /* Gauche ou droite: -1, 0 (front), 1 */
   bool freeze;           /* it stays where it is (Personnaliser) */
+  int coin_gain;         /* the last coins earned, floating up */
+  uint32_t coin_t0;
 } A;
 
 static uint32_t rnd(void) {
@@ -101,6 +105,11 @@ static void effect(int fx) {
   A.fx_t0 = A.t;
 }
 static uint32_t fx_age(void) { return A.t - A.fx_t0; }
+static void earn(int n) {
+  if (n <= 0) return;
+  P.coins = NP_MIN(P.coins + n, 99999);
+  A.coin_gain = n, A.coin_t0 = A.t;
+}
 
 /* ------------------------------------------------------------------ wall clock */
 static int32_t wall_minutes(void) {
@@ -116,8 +125,11 @@ static int32_t wall_minutes(void) {
 /* ------------------------------------------------------------------ save */
 static void new_egg(int generation) {
   uint8_t keep[5] = {P.theme, P.color, P.acc, P.decor, P.furn};
+  int coins = P.coins;
+  uint16_t owned = P.owned;
   memset(&P, 0, sizeof P);
   P.theme = keep[0], P.color = keep[1], P.acc = keep[2], P.decor = keep[3], P.furn = keep[4];
+  P.coins = coins, P.owned = owned; /* the coins and the things bought stay */
   P.stage = ST_EGG;
   P.species = (uint8_t)rnd_n(N_SPECIES); /* hidden until it hatches */
   for (int i = 0; i < N_STATS; i++) P.stat[i] = 80;
@@ -178,6 +190,9 @@ static bool load(void) {
   P.acc = (uint8_t)NP_CLAMP(field(s, n, "U=", 0), 0, 6);
   P.decor = (uint8_t)NP_CLAMP(field(s, n, "O=", 0), 0, 4);
   P.furn = (uint8_t)NP_CLAMP(field(s, n, "F=", 0), 0, 4);
+  P.coins = NP_CLAMP(field(s, n, "$=", 0), 0, 99999);
+  P.owned = (uint16_t)field(s, n, "I=", -1);
+  if (field(s, n, "I=", -1) < 0) P.owned = 0xFFFF; /* a pet from before the Boutique keeps what it wears */
   strcpy(P.name, default_name[P.species]);
   for (uint32_t i = 0; i + 3 < n; i++) {
     if (s[i] != 'N' || s[i + 1] != '=' || s[i + 2] != '"' || (i && s[i - 1] != '\n')) continue;
@@ -228,6 +243,8 @@ static void save(void) {
   o = kv(o, "U=", P.acc);
   o = kv(o, "O=", P.decor);
   o = kv(o, "F=", P.furn);
+  o = kv(o, "$=", P.coins);
+  o = kv(o, "I=", P.owned);
   o = v2_put(o, "N=\"");
   o = v2_put(o, P.name);
   o = v2_put(o, "\"\n");
@@ -277,6 +294,8 @@ static void live_minute(bool live) {
   }
   P.stat[S_HYGIENE] -= (4 + 8 * P.poops) * h;
   if (P.age % 120 == 0 && P.snacks) P.snacks--;
+  /* a coin an hour while it is doing well */
+  if (P.age % 60 == 0 && P.stat[S_HEALTH] > 60 && P.stat[S_HUNGER] > 30 && P.stat[S_HAPPY] > 30) P.coins++;
   if (P.age % 60 == 0 && !P.sick) {
     int risk = (P.stat[S_HYGIENE] < 25) + (P.poops >= 3) + (P.snacks >= 4) + (P.stat[S_HUNGER] <= 0);
     if (rnd_n(100) < risk * 15) {
@@ -303,9 +322,11 @@ static void live_minute(bool live) {
   if (P.stage == ST_BABY && P.age >= CHILD_AGE) {
     P.stage = ST_CHILD;
     if (live) effect(FX_EVOLVE), say2(P.name, " a grandi : Enfant !", 3500);
+    earn(25);
   } else if (P.stage == ST_CHILD && P.age >= ADULT_AGE) {
     P.stage = ST_ADULT;
     if (live) effect(FX_EVOLVE), say(majestic() ? "Adulte majestueux !" : "Il est devenu adulte !", 3500);
+    earn(majestic() ? 60 : 30);
   }
   if (P.stat[S_HEALTH] <= 0) {
     if (live) {
@@ -380,20 +401,20 @@ static float texture(int mat, float lu, float lv) {
   switch (mat) {
     case MAT_SKIN: {
       uint32_t h = hash2((int)floorf(lu * .7f), (int)floorf(lv * .7f));
-      return (h & 31) == 0 ? .8f : .97f + (float)((h >> 8) & 15) * .004f;
+      return (h & 63) == 0 ? .9f : .98f + (float)((h >> 8) & 15) * .0025f;
     }
     case MAT_SCALE: {
       float rv = lv / 3.4f;
       int row = (int)floorf(rv);
       float cu = lu / 4.6f + ((row & 1) ? .5f : 0), fx = cu - floorf(cu) - .5f, fy = rv - (float)row;
       float d = fx * fx * 1.6f + fy * fy;
-      return d > .62f ? .76f : 1.07f - d * .32f;
+      return d > .62f ? .9f : 1.04f - d * .15f;
     }
     case MAT_FUR: {
       uint32_t h = hash2((int)floorf(lu * 1.3f + lv * .25f), (int)floorf(lv * .3f));
-      return .86f + (float)(h & 255) * .001f;
+      return .93f + (float)(h & 255) * .0005f;
     }
-    case MAT_HORN: return ((int)floorf(lv * .45f) & 1) ? .88f : 1.05f;
+    case MAT_HORN: return ((int)floorf(lv * .45f) & 1) ? .95f : 1.03f;
     case MAT_MEMBRANE: {
       uint32_t h = hash2((int)floorf(lu * .5f), (int)floorf(lv * .5f));
       return .94f + (float)(h & 15) * .007f;
@@ -409,7 +430,7 @@ static float gloss_of(int mat) {
 static void shade_px(int x, int y, float u, float v, float nz, const float *rgb, float gloss, int mat) {
   float d = -.42f * u - .5f * v + .76f * nz;
   if (d < 0) d = 0;
-  float k = .40f + .80f * d;
+  float k = .66f + .48f * d; /* soft: a bright ambient, the light only models */
   if (mat != MAT_PLAIN) k *= texture(mat, ((float)x - PX) / S * (float)DIR, ((float)y - PY) / S);
   float sp = d > .86f ? (d - .86f) * 7.f : 0;
   sp = sp * sp * gloss * 230.f;
@@ -474,7 +495,7 @@ static void tri(float x0, float y0, float x1, float y1, float x2, float y2, colo
   tri_any(x0, y0, x1, y1, x2, y2, c, a, false, 0, 0);
 }
 
-static uint32_t darker(uint32_t rgb) { return gfx_lerp888(rgb, 0x140A0C, REAL ? 150 : 256); }
+static uint32_t darker(uint32_t rgb) { return gfx_lerp888(rgb, 0x281418, REAL ? 105 : 256); }
 
 /* a part with its outline (E, T) or a detail without (D, DT), in pet units */
 static void E(float x, float y, float rx, float ry, uint32_t rgb) {
@@ -527,7 +548,7 @@ static void L(float x0, float y0, float x1, float y1, color_t c) {
 /* eyes and mouth, by mood */
 enum { M_NORMAL, M_HAPPY, M_SAD, M_SLEEP, M_EAT, M_SICK, M_ANGRY, M_DEAD };
 static void eye(float x, float y, float r, int mood, bool blink) {
-  color_t ink = REAL ? C(gfx_lerp888(BODY, 0x100808, 190)) : OUT;
+  color_t ink = REAL ? C(gfx_lerp888(BODY, 0x281418, 170)) : OUT;
   if (mood == M_SLEEP || (blink && mood != M_DEAD)) {
     L(x - r, y + 1, x, y + 2, ink);
     L(x, y + 2, x + r, y + 1, ink);
@@ -541,16 +562,15 @@ static void eye(float x, float y, float r, int mood, bool blink) {
     float lx = r * .35f * LOOKF;
     if (REAL) {
       float ex = X(x + lx), ey = Y(y), rr = r * S;
-      ell(ex, ey, rr * 1.12f + 1, rr * 1.3f + 1, C(gfx_lerp888(BODY, 0x100808, 170)), 256);
+      /* big, round, shining eyes: an iris, a large pupil, two highlights */
+      rr *= 1.18f;
+      ell(ex, ey, rr + 1, rr * 1.18f + 1, C(gfx_lerp888(BODY, 0x281418, 150)), 256);
       int m = MAT;
       ell_real(ex, ey, rr, rr * 1.18f, IRIS, MAT_PLAIN);
       MAT = m;
-      if (PUPIL == 1) ell(ex, ey, rr * .22f, rr * 1.0f, RGB(8, 4, 6), 256);
-      else if (PUPIL == 2) ell(ex, ey, rr * .8f, rr * .95f, RGB(16, 8, 14), 256);
-      else ell(ex, ey, rr * .5f, rr * .58f, RGB(8, 4, 6), 256);
-      ell(ex, ey - rr * .75f, rr * .95f, rr * .45f, RGB(0, 0, 0), 80); /* the lid's shadow */
-      ell(ex - rr * .38f, ey - rr * .42f, rr * .3f, rr * .3f, RGB(255, 255, 255), 240);
-      ell(ex + rr * .32f, ey + rr * .4f, rr * .13f, rr * .13f, RGB(255, 255, 255), 200);
+      ell(ex, ey + rr * .1f, rr * (PUPIL == 2 ? .78f : .62f), rr * (PUPIL == 2 ? .92f : .74f), RGB(20, 12, 24), 256);
+      ell(ex - rr * .34f, ey - rr * .4f, rr * .38f, rr * .38f, RGB(255, 255, 255), 250);
+      ell(ex + rr * .3f, ey + rr * .38f, rr * .17f, rr * .17f, RGB(255, 255, 255), 220);
     } else {
       D(x + lx, y, r, r * 1.2f, 0x1A1018);
       D(x + lx - r * .35f, y - r * .4f, r * .38f, r * .38f, 0xFFFFFF);
@@ -561,7 +581,7 @@ static void eye(float x, float y, float r, int mood, bool blink) {
   }
 }
 static void mouth(float x, float y, float w, int mood, uint32_t t) {
-  color_t ink = REAL ? C(gfx_lerp888(BODY, 0x100808, 190)) : OUT;
+  color_t ink = REAL ? C(gfx_lerp888(BODY, 0x281418, 170)) : OUT;
   int m = MAT;
   MAT = MAT_PLAIN;
   if (mood == M_EAT) {
@@ -621,7 +641,7 @@ static uint32_t lighter(uint32_t c, int t) { return gfx_lerp888(c, 0xFFFFFF, t);
 
 static void axolotl(int mood, uint32_t t, bool blink, bool baby) {
   const pal_t *c = pal();
-  BODY = c->body, IRIS = P.color == 4 ? 0xE0405A : 0xD8A84A, PUPIL = 2;
+  BODY = c->body, IRIS = P.color == 4 ? 0xE85A78 : 0x8A6A9A, PUPIL = 2;
   float wig = sinf((float)t / 260.f) * 3;
   MAT = MAT_SKIN;
   E(25, -15 + wig * .5f, 19, 7, c->body); /* tail */
@@ -665,7 +685,7 @@ static void axolotl(int mood, uint32_t t, bool blink, bool baby) {
 static void dragon(int mood, uint32_t t, bool blink, bool baby) {
   const pal_t *c = pal();
   const uint32_t horn = P.color == 3 ? 0xC8C0D8 : 0xFFF1D0;
-  BODY = c->body, IRIS = P.color == 2 ? 0x9AF0FF : 0xFFC23A, PUPIL = 1;
+  BODY = c->body, IRIS = P.color == 2 ? 0x7AD8F0 : 0xF0B040, PUPIL = 0;
   float flap = sinf((float)t / 180.f) * (baby ? 4 : 8), wag = sinf((float)t / 300.f) * 3;
   MAT = MAT_MEMBRANE;
   for (int side = -1; side <= 1; side += 2) { /* wings, behind */
@@ -702,6 +722,7 @@ static void dragon(int mood, uint32_t t, bool blink, bool baby) {
   MAT = MAT_PLAIN;
   D(-5, -49, 1.6f, 1.6f, c->dark), D(5, -49, 1.6f, 1.6f, c->dark);
   if (!REAL) D(-22, -52, 5, 3, 0xFF8FA6), D(22, -52, 5, 3, 0xFF8FA6);
+  else ell(X(-22), Y(-52), 5.5f * S, 3.2f * S, C(0xFF8FA6), 120), ell(X(22), Y(-52), 5.5f * S, 3.2f * S, C(0xFF8FA6), 120);
   float er = baby ? 5.2f : 4.5f;
   eye(-12, -62, er, mood, blink), eye(12, -62, er, mood, blink);
   mouth(0, -42, 10, mood, t);
@@ -714,7 +735,7 @@ static void dragon(int mood, uint32_t t, bool blink, bool baby) {
 
 static void fox(int mood, uint32_t t, bool blink, bool baby) {
   const pal_t *c = pal();
-  BODY = c->body, IRIS = P.color == 1 ? 0x6AB0E8 : 0xD9862A, PUPIL = 0;
+  BODY = c->body, IRIS = P.color == 1 ? 0x6AB0E8 : 0xB8742A, PUPIL = 0;
   float wag = sinf((float)t / 220.f) * 5;
   MAT = MAT_FUR;
   E(24, -18, 11, 11, c->body); /* tail */
@@ -738,7 +759,8 @@ static void fox(int mood, uint32_t t, bool blink, bool baby) {
   D(0, -50, 4, 3, c->dark);
   if (REAL) /* whiskers */
     for (int side = -1; side <= 1; side += 2)
-      for (int k = 0; k < 2; k++) L((float)side * 9, -45 + (float)k * 2, (float)side * 24, -48 + (float)k * 5, C(0x3A2A2A));
+      for (int k = 0; k < 2; k++) L((float)side * 9, -45 + (float)k * 2, (float)side * 24, -48 + (float)k * 5, C(0x9A8A8A));
+  if (REAL) ell(X(-18), Y(-49), 5 * S, 3 * S, C(0xFF8FA6), 110), ell(X(18), Y(-49), 5 * S, 3 * S, C(0xFF8FA6), 110);
   float er = baby ? 5.2f : 4.4f;
   eye(-12, -59, er, mood, blink), eye(12, -59, er, mood, blink);
   mouth(0, -43, 9, mood, t);
@@ -936,113 +958,210 @@ static void wedge(float x0, float y0, float x1, float y1, float x2, float y2, ui
   tri_any(x0, y0, x1, y1, x2, y2, C(rgb), 256, REAL, rgb, MAT_PLAIN);
 }
 
+/* small living things of the decors */
+static void butterfly(float x, float y, uint32_t c, uint32_t t) {
+  float w = 2 + fabsf(sinf((float)t / 90.f)) * 4;
+  ell(x - w, y, w, 3, C(c), 240), ell(x + w, y, w, 3, C(c), 240);
+  ell(x - w * .7f, y + 3, w * .7f, 2, C(lighter(c, 80)), 240), ell(x + w * .7f, y + 3, w * .7f, 2, C(lighter(c, 80)), 240);
+  gfx_fill((int)x, (int)y - 2, 1, 6, RGB(40, 30, 40));
+}
+static void bird(float x, float y, uint32_t t, color_t c) {
+  float f = sinf((float)t / 120.f) * 3;
+  v2_line((int)x - 6, (int)(y - f), (int)x, (int)y, 1, c);
+  v2_line((int)x, (int)y, (int)x + 6, (int)(y - f), 1, c);
+}
+static void sun(int x, int y, int r, uint32_t t) {
+  for (int k = 0; k < 8; k++) { /* turning rays */
+    float a = (float)k * .785f + (float)t / 3000.f;
+    v2_line(x + (int)(cosf(a) * (float)(r + 3)), y + (int)(sinf(a) * (float)(r + 3)), x + (int)(cosf(a) * (float)(r + 8)),
+            y + (int)(sinf(a) * (float)(r + 8)), 2, C(0xFFE07A));
+  }
+  gfx_circle(x, y, r + 3, C(0xFFE9A0), 120);
+  gfx_circle(x, y, r, C(0xFFD23A), 256);
+}
+static void cloud(float x, float y, float s) {
+  blob(x, y, 16 * s, 7 * s, 0xFFFFFF), blob(x + 12 * s, y - 4 * s, 10 * s, 8 * s, 0xFFFFFF);
+  blob(x - 10 * s, y - 2 * s, 9 * s, 6 * s, 0xFFFFFF);
+}
+static float drift(float speed, float phase, float span) { /* a position that loops across the screen */
+  float v = (float)A.t * speed + phase;
+  return v - floorf(v / span) * span - 40;
+}
+
 static void decor(bool night, const sti_palette_t *p) {
   int d = P.decor % N_DECORS;
+  uint32_t t = A.t;
+  (void)p;
   if (gfx_y1 <= ROOM_Y || gfx_y0 >= ROOM_B) return;
   switch (d) {
-    case DC_ROOM:
-      if (REAL) {
-        gfx_vgrad(0, ROOM_Y, SCREEN_W, FLOOR_Y - ROOM_Y, 0x3A2C34, 0x241A20);
-        for (int x = 8; x < SCREEN_W; x += 16) gfx_fill_alpha(x, ROOM_Y, 6, FLOOR_Y - ROOM_Y, RGB(255, 230, 240), 10);
-        ground(FLOOR_Y, ROOM_B, 0x7A5234, 24, 9, 2);
-        for (int y = FLOOR_Y + 8; y < ROOM_B; y += 9) gfx_fill(0, y, SCREEN_W, 1, C(0x4A3020));
-        for (int y = FLOOR_Y; y < ROOM_B; y += 9)
-          for (int x = ((y / 9) & 1) * 40; x < SCREEN_W; x += 80) gfx_fill(x, y, 1, 9, C(0x4A3020));
-        gfx_fill(0, FLOOR_Y - 4, SCREEN_W, 4, C(0x5A4030));
+    case DC_ROOM: {
+      /* a cosy room: pastel wall with dots, a garland, a frame, a wooden floor, a rug */
+      gfx_vgrad(0, ROOM_Y, SCREEN_W, FLOOR_Y - ROOM_Y, REAL ? 0xF6E3CF : 0xD9C8FF, REAL ? 0xE8CDB2 : 0xF0E6FF);
+      for (int y = ROOM_Y + 10; y < FLOOR_Y - 6; y += 18)
+        for (int x = ((y / 18) & 1) * 12 + 6; x < SCREEN_W; x += 24)
+          gfx_circle(x, y, 2, C(REAL ? 0xE6C8A8 : 0xFFFFFF), REAL ? 150 : 200);
+      for (int i = 0; i < 12; i++) { /* the garland, it blinks */
+        int x = 14 + i * 26, y = ROOM_Y + 6 + (i % 2) * 3;
+        static const uint32_t gc[4] = {0xFF5C93, 0xFFD23A, 0x4CC8E0, 0x7BD36A};
+        bool on = ((t / 400 + (uint32_t)i) % 3) != 0;
+        if (on) gfx_circle(x, y, 5, C(gc[i % 4]), 70);
+        gfx_circle(x, y, 2, C(on ? gc[i % 4] : 0x8A7A90), 256);
+      }
+      gfx_fill(0, ROOM_Y + 7, SCREEN_W, 1, C(0x6A5A70));
+      /* a frame with a heart */
+      gfx_rrect(24, ROOM_Y + 26, 34, 28, 3, C(0xC08A50), 256);
+      gfx_rrect(28, ROOM_Y + 30, 26, 20, 2, C(0xFFF4E8), 256);
+      heart(41, ROOM_Y + 37, 5, C(0xFF5C93));
+      /* the floor */
+      ground(FLOOR_Y, ROOM_B, REAL ? 0xC8915A : 0xF0C79A, 20, 9, 2);
+      for (int y = FLOOR_Y + 8; y < ROOM_B; y += 9) gfx_fill(0, y, SCREEN_W, 1, C(REAL ? 0x9A6A40 : 0xD8A878));
+      for (int y = FLOOR_Y; y < ROOM_B; y += 9)
+        for (int x = ((y / 9) & 1) * 40; x < SCREEN_W; x += 80) gfx_fill(x, y, 1, 9, C(REAL ? 0x9A6A40 : 0xD8A878));
+      gfx_fill(0, FLOOR_Y - 4, SCREEN_W, 4, C(REAL ? 0xFFFFFF : 0xB8A0E0));
+      ell(160, GROUND + 1, 110, 9, C(0xFF8FB8), 230); /* the rug */
+      ell(160, GROUND + 1, 96, 6, C(0xFFB8D0), 230);
+      /* the window, a sunbeam by day */
+      int wx = 236, wy = ROOM_Y + 16;
+      gfx_fill(wx - 3, wy - 3, 62, 46, C(REAL ? 0xFFFFFF : 0x8A6AC8));
+      gfx_vgrad(wx, wy, 56, 40, night ? 0x0A1030 : 0x6EC6FF, night ? 0x1A2450 : 0xD6F2FF);
+      if (night) {
+        gfx_circle(wx + 14, wy + 11, 5, C(0xFFF1C0), 256);
+        gfx_circle(wx + 16, wy + 10, 4, C(0x0E1436), 256);
+        for (int k = 0; k < 4; k++)
+          if ((t / 300 + (uint32_t)k) % 4) gfx_fill(wx + 30 + k * 6, wy + 6 + (k * 13) % 28, 1, 1, C(0xFFFFFF));
       } else {
-        gfx_fill(10, GROUND + 1, SCREEN_W - 20, 1, p->line);
-        for (int x = 16; x < SCREEN_W - 16; x += 22) gfx_fill(x, GROUND + 4, 10, 1, p->panel);
+        gfx_circle(wx + 42, wy + 12, 6, C(0xFFD23A), 256);
+        ell(wx + 14 + (float)((t / 80) % 40), wy + 26, 8, 3, C(0xFFFFFF), 230);
+        tri((float)wx, (float)wy + 40, (float)wx + 56, (float)wy + 40, (float)wx - 30, (float)ROOM_B, C(0xFFF4C0), 40);
       }
-      { /* the window */
-        int wx = 236, wy = ROOM_Y + 10;
-        if (REAL) {
-          gfx_fill(wx - 3, wy - 3, 62, 46, C(0x6A4A30));
-          gfx_vgrad(wx, wy, 56, 40, night ? 0x0A1030 : 0x5FA8EA, night ? 0x1A2450 : 0xCFE8FF);
-          gfx_fill(wx + 27, wy, 3, 40, C(0x6A4A30));
-          gfx_fill(wx, wy + 19, 56, 3, C(0x6A4A30));
-        } else {
-          gfx_rrect_outline(wx, wy, 56, 40, 4, 1, p->line, 256);
-          gfx_fill(wx + 28, wy + 1, 1, 38, p->line);
-          gfx_fill(wx + 1, wy + 20, 54, 1, p->line);
-        }
-        if (night) {
-          gfx_circle(wx + 14, wy + 11, 5, C(0xFFF1C0), 256);
-          gfx_circle(wx + 16, wy + 10, 4, REAL ? C(0x0E1436) : RGB(0, 0, 0), 256);
-          gfx_fill(wx + 40, wy + 8, 1, 1, C(0xFFFFFF)), gfx_fill(wx + 46, wy + 28, 1, 1, C(0xFFFFFF));
-          gfx_fill(wx + 10, wy + 30, 1, 1, C(0xFFFFFF));
-        } else {
-          gfx_circle(wx + 42, wy + 12, 5, C(0xFFD23A), 200);
-        }
-      }
+      gfx_fill(wx + 27, wy, 3, 40, C(REAL ? 0xFFFFFF : 0x8A6AC8));
+      gfx_fill(wx, wy + 19, 56, 3, C(REAL ? 0xFFFFFF : 0x8A6AC8));
       break;
+    }
     case DC_GARDEN:
-      if (night) sky(0x0B1030, 0x26305A, true);
-      else sky(REAL ? 0x3F86D6 : 0x9ED8FF, REAL ? 0xBCE0F5 : 0xDDF3FF, false);
+      if (night) sky(0x0B1240, 0x3A3A7A, true);
+      else sky(0x4FB4FF, 0xC8F0FF, false);
       if (night) gfx_circle(60, ROOM_Y + 22, 9, C(0xFFF1C0), 256);
-      else gfx_circle(60, ROOM_Y + 22, 11, C(0xFFD23A), 256);
+      else sun(60, ROOM_Y + 24, 11, t);
       if (!night) {
-        blob(150, ROOM_Y + 20, 18, 7, 0xFFFFFF), blob(166, ROOM_Y + 16, 12, 8, 0xFFFFFF);
-        blob(250, ROOM_Y + 34, 14, 5, 0xFFFFFF);
+        cloud(drift(.012f, 60, 400), ROOM_Y + 18, 1);
+        cloud(drift(.008f, 260, 400), ROOM_Y + 36, .7f);
+        bird(drift(.03f, 0, 420), ROOM_Y + 30 + sinf((float)t / 700.f) * 6, t, RGB(40, 40, 70));
+        bird(drift(.03f, 20, 420), ROOM_Y + 38 + sinf((float)t / 650.f) * 6, t + 200, RGB(40, 40, 70));
       }
-      blob(70, FLOOR_Y + 4, 90, 22, night ? 0x2A5A3A : REAL ? 0x4E8A3E : 0x8FDB7A);
-      blob(250, FLOOR_Y + 6, 110, 26, night ? 0x234C32 : REAL ? 0x447C36 : 0x7ACB66);
-      ground(FLOOR_Y, ROOM_B, night ? 0x2C5A34 : REAL ? 0x4F9A3A : 0x7BD36A, 26, 2, 4);
-      for (int i = 0; i < 14; i++) { /* tufts and flowers */
+      blob(70, FLOOR_Y + 4, 100, 24, night ? 0x2A5A4A : 0x6CD45A);
+      blob(260, FLOOR_Y + 6, 120, 28, night ? 0x234C3E : 0x52C048);
+      ground(FLOOR_Y, ROOM_B, night ? 0x2C6A3C : 0x5CC84A, 18, 2, 4);
+      for (int i = 0; i < 16; i++) { /* tufts and flowers that sway */
         int x = (int)(hash2(i, 7) % 300) + 10, y = FLOOR_Y + 6 + (int)(hash2(i, 9) % 26);
-        v2_line(x, y, x - 2, y - 5, 1, C(night ? 0x1E4026 : 0x3E8A30));
-        v2_line(x, y, x + 2, y - 5, 1, C(night ? 0x1E4026 : 0x3E8A30));
-        if (i % 3 == 0) gfx_circle(x + 4, y - 3, 2, C(i % 2 ? 0xFF8FC0 : 0xFFE45A), 256);
+        int sw = (int)(sinf((float)t / 500.f + (float)i) * 2);
+        v2_line(x, y, x - 2 + sw, y - 6, 1, C(night ? 0x1E4026 : 0x2E9A30));
+        v2_line(x, y, x + 2 + sw, y - 6, 1, C(night ? 0x1E4026 : 0x2E9A30));
+        if (i % 2 == 0) {
+          static const uint32_t fc[4] = {0xFF5C93, 0xFFE45A, 0xFFFFFF, 0xB070FF};
+          for (int k = 0; k < 4; k++)
+            gfx_circle(x + 4 + sw + (k % 2 ? 2 : -2) * (k < 2), y - 7 + (k % 2 ? 0 : 2) * (k >= 2) - 1, 2, C(fc[i % 4]), 256);
+          gfx_circle(x + 4 + sw, y - 7, 1, C(0xFFB000), 256);
+        }
+      }
+      if (night) { /* fireflies */
+        for (int i = 0; i < 7; i++) {
+          float fx = 30 + (float)((i * 47) % 260) + sinf((float)t / 900.f + (float)i) * 14;
+          float fy = (float)ROOM_Y + 50 + (float)((i * 29) % 60) + cosf((float)t / 700.f + (float)i) * 8;
+          if ((t / 250 + (uint32_t)i) % 5) gfx_circle((int)fx, (int)fy, 3, C(0xE8FF7A), 120), gfx_fill((int)fx, (int)fy, 2, 2, C(0xF8FFC0));
+        }
+      } else {
+        butterfly(80 + sinf((float)t / 1300.f) * 50, ROOM_Y + 70 + sinf((float)t / 400.f) * 10, 0xFF8FC0, t);
+        butterfly(240 + cosf((float)t / 1100.f) * 40, ROOM_Y + 56 + cosf((float)t / 500.f) * 12, 0xFFD23A, t + 300);
       }
       break;
     case DC_BEACH:
-      if (night) sky(0x0B1030, 0x2A3060, true);
-      else sky(REAL ? 0x4A9BE0 : 0xA8E0FF, REAL ? 0xD8F0FA : 0xE6F7FF, false);
+      if (night) sky(0x0B1240, 0x40407A, true);
+      else sky(0x3FA8FF, 0xFFE8C8, false);
       if (night) gfx_circle(250, ROOM_Y + 20, 9, C(0xFFF1C0), 256);
-      else gfx_circle(250, ROOM_Y + 24, 13, C(0xFFC23A), 256);
-      gfx_vgrad(0, FLOOR_Y - 24, SCREEN_W, 24, night ? 0x102850 : REAL ? 0x1F6FA8 : 0x4FC3E8,
-                night ? 0x1A3A6A : REAL ? 0x4FB0D0 : 0x8FDDF0);
-      for (int i = 0; i < 6; i++) {
-        int wx = (int)((A.t / 60 + (uint32_t)i * 57) % 340) - 10, wy = FLOOR_Y - 20 + i * 3;
-        gfx_fill(wx, wy, 14, 1, C(0xE8F8FF));
+      else sun(250, ROOM_Y + 26, 13, t);
+      if (!night) {
+        cloud(drift(.01f, 120, 400), ROOM_Y + 16, .8f);
+        bird(drift(.035f, 100, 420), ROOM_Y + 22 + sinf((float)t / 600.f) * 5, t, RGB(255, 255, 255));
       }
-      ground(FLOOR_Y, ROOM_B, night ? 0x8A7A5A : REAL ? 0xE6CC8C : 0xF5DFA0, 16, 2, 2);
-      blob(40, FLOOR_Y + 22, 5, 3, 0xFFB4A0), blob(200, FLOOR_Y + 28, 4, 3, 0xFFF0E0);
+      gfx_vgrad(0, FLOOR_Y - 26, SCREEN_W, 26, night ? 0x183A7A : 0x1890E0, night ? 0x2A5A9A : 0x3FD8E8);
+      for (int i = 0; i < 9; i++) { /* waves and sparkles */
+        int wx = (int)((t / 50 + (uint32_t)i * 57) % 360) - 20, wy = FLOOR_Y - 22 + (i % 5) * 4;
+        gfx_fill(wx, wy, 16, 1, C(0xE8F8FF));
+        if (!night && (t / 200 + (uint32_t)i) % 3 == 0) gfx_fill(wx + 22, wy + 2, 2, 2, C(0xFFFFFF));
+      }
+      { /* the foam on the sand, coming and going */
+        int fy = FLOOR_Y + (int)(sinf((float)t / 900.f) * 3);
+        ell(160, (float)fy, 200, 4, C(0xFFFFFF), 200);
+      }
+      ground(FLOOR_Y + 2, ROOM_B, night ? 0xA8946A : 0xFFE0A0, 12, 2, 2);
+      /* a palm tree */
+      for (int k = 0; k < 6; k++) blob(26 + (float)k * 2, ROOM_B - 6 - (float)k * 14, 5, 8, 0xA87040);
+      for (int k = 0; k < 5; k++) {
+        float a = -2.6f + (float)k * .55f + sinf((float)t / 800.f) * .05f;
+        wedge(38, ROOM_Y + 34, 38 + cosf(a) * 34, ROOM_Y + 34 + sinf(a) * 14 + 16, 38 + cosf(a) * 30 + 4,
+              ROOM_Y + 34 + sinf(a) * 14 + 22, k % 2 ? 0x3EA84A : 0x5CC864);
+      }
+      blob(40, ROOM_Y + 38, 4, 4, 0x7A4A20);
+      blob(120, FLOOR_Y + 24, 5, 3, 0xFFB4A0), blob(205, FLOOR_Y + 28, 4, 3, 0xFFF0E0);
       break;
     case DC_SPACE:
-      sky(0x05030F, 0x1A0A36, true);
-      blob(70, ROOM_Y + 34, 18, 18, 0xC87AE8);
-      ell(70, ROOM_Y + 34, 30, 4, C(0xFFD27A), 200);
+      sky(0x0A0420, 0x2A1050, false);
+      ell(90, ROOM_Y + 40, 70, 26, C(0xB050E0), 40); /* nebulas */
+      ell(230, ROOM_Y + 60, 80, 22, C(0x3AA0F0), 35);
+      for (int y = NP_MAX(ROOM_Y, gfx_y0); y < NP_MIN(FLOOR_Y, gfx_y1); y++) /* stars that twinkle */
+        for (int x = 3; x < SCREEN_W; x += 7) {
+          uint32_t h = hash2(x, y);
+          if ((h & 255) < 4 && ((t / 300 + (h >> 10)) % 6)) *pix(x + (int)((h >> 8) & 3), y) = RGB(255, 255, 230);
+        }
+      { /* a shooting star, every few seconds */
+        uint32_t ph = t % 5000;
+        if (ph < 700) {
+          float k = (float)ph / 700.f, sx = 40 + k * 200, sy = ROOM_Y + 10 + k * 40;
+          v2_line((int)sx, (int)sy, (int)(sx - 24), (int)(sy - 5), 1, C(0xFFFFFF));
+          gfx_circle((int)sx, (int)sy, 2, C(0xFFFFFF), 256);
+        }
+      }
+      blob(70, ROOM_Y + 34, 18, 18, 0xE07AE8);
+      ell(70, ROOM_Y + 34, 30, 4, C(0xFFD27A), 220);
       ell(70, ROOM_Y + 34, 24, 2, C(0x1A0A36), 256);
-      ground(FLOOR_Y, ROOM_B, 0x9A9AB0, 14, 4, 3);
-      blob(40, FLOOR_Y + 16, 14, 4, 0x7A7A90), blob(180, FLOOR_Y + 26, 18, 5, 0x7A7A90);
-      blob(290, FLOOR_Y + 12, 10, 3, 0x7A7A90);
+      blob(270, ROOM_Y + 28, 9, 9, 0x4A9AF0), ell(268, ROOM_Y + 26, 4, 3, C(0x6AD86A), 230);
+      ground(FLOOR_Y, ROOM_B, 0xB8B0D8, 12, 4, 3);
+      blob(40, FLOOR_Y + 16, 14, 4, 0x9088B8), blob(180, FLOOR_Y + 26, 18, 5, 0x9088B8);
+      blob(290, FLOOR_Y + 12, 10, 3, 0x9088B8);
       break;
-    case DC_CAVE:
-      if (REAL) {
-        float f[3];
-        split(0x3A2C24, f);
+    case DC_CAVE: {
+      gfx_vgrad(0, ROOM_Y, SCREEN_W, FLOOR_Y - ROOM_Y, 0x4A3048, 0x6A4A3A);
+      if (REAL)
         for (int y = NP_MAX(ROOM_Y, gfx_y0); y < NP_MIN(FLOOR_Y, gfx_y1); y++)
           for (int x = 0; x < SCREEN_W; x++) {
-            uint32_t h = hash2(x / 5, y / 4) ^ hash2(x / 13, y / 9);
-            float k = .7f + (float)(h & 63) / 160.f;
-            *pix(x, y) = RGB((int)(f[0] * k), (int)(f[1] * k), (int)(f[2] * k));
+            uint32_t h = hash2(x / 6, y / 5);
+            if ((h & 7) == 0) gfx_fill_alpha(x, y, 1, 1, RGB(0, 0, 0), 40);
           }
-      } else {
-        gfx_fill(0, ROOM_Y, SCREEN_W, FLOOR_Y - ROOM_Y, C(0x2A1F1A));
-      }
       for (int i = 0; i < 9; i++) { /* stalactites */
         float x = 12 + (float)i * 37, h = 10 + (float)(hash2(i, 3) % 22);
-        wedge(x - 8, ROOM_Y, x + 8, ROOM_Y, x, ROOM_Y + h, 0x5A4A3E);
+        wedge(x - 8, ROOM_Y, x + 8, ROOM_Y, x, ROOM_Y + h, 0x8A6A5A);
       }
-      for (int i = 0; i < 3; i++) { /* crystals that glow */
-        float x = 26 + (float)i * 12, h = 22 + (float)i * 6;
-        uint32_t c = i == 1 ? 0x6AE8F0 : 0xB070FF;
-        ell(x, FLOOR_Y - h / 2, 14, h * .7f, C(c), 50);
+      /* two torches that flicker */
+      for (int k = 0; k < 2; k++) {
+        int tx = k ? 220 : 110, ty = ROOM_Y + 40;
+        float fl = 1 + sinf((float)t / 70.f + (float)k * 2) * .15f;
+        ell((float)tx, (float)ty, 40 * fl, 30 * fl, C(0xFFA040), 50);
+        gfx_fill(tx - 2, ty, 4, 16, C(0x5A3A20));
+        ell((float)tx, (float)ty - 4, 4 * fl, 7 * fl, C(0xFF8A2A), 256);
+        ell((float)tx, (float)ty - 3, 2, 4 * fl, C(0xFFE07A), 256);
+      }
+      for (int i = 0; i < 3; i++) { /* crystals that glow, pulsing */
+        float x = 26 + (float)i * 12, h = 22 + (float)i * 6, pulse = .6f + .4f * sinf((float)t / 500.f + (float)i);
+        uint32_t c = i == 1 ? 0x6AE8F0 : 0xC070FF;
+        ell(x, FLOOR_Y - h / 2, 16, h * .8f, C(c), (int)(80 * pulse));
         wedge(x - 5, FLOOR_Y, x + 5, FLOOR_Y, x, FLOOR_Y - h, c);
       }
-      ground(FLOOR_Y, ROOM_B, 0x4A3C32, 24, 4, 3);
+      ground(FLOOR_Y, ROOM_B, 0x8A6A52, 16, 4, 3);
       for (int i = 0; i < 7; i++) blob(150 + (float)(i % 4) * 6, FLOOR_Y + 2 - (float)(i / 4) * 4, 4, 2.2f, 0xFFD23A);
+      if ((t / 150) % 8 == 0) gfx_fill(158, FLOOR_Y - 6, 2, 2, C(0xFFFFFF)); /* a glint on the gold */
       break;
+    }
   }
 }
 
@@ -1140,6 +1259,45 @@ typedef struct {
 } popup_t;
 static popup_t *g_popup;
 
+/* ---- the Boutique: what the coins buy (the theme and the colours are free) */
+enum { IT_ACC, IT_FURN, IT_DECOR };
+static const struct {
+  uint8_t kind, value;
+  uint16_t price;
+} shop[] = {
+    {IT_ACC, AC_BOW, 10},      {IT_ACC, AC_FLOWER, 15},    {IT_ACC, AC_SCARF, 25},   {IT_ACC, AC_GLASSES, 40},
+    {IT_ACC, AC_HAT, 60},      {IT_ACC, AC_CROWN, 120},    {IT_FURN, FU_BALL, 10},   {IT_FURN, FU_PLANT, 15},
+    {IT_FURN, FU_BASKET, 30},  {IT_FURN, FU_LAMP, 40},     {IT_DECOR, DC_GARDEN, 30}, {IT_DECOR, DC_BEACH, 50},
+    {IT_DECOR, DC_CAVE, 70},   {IT_DECOR, DC_SPACE, 100},
+};
+#define N_SHOP ((int)(sizeof shop / sizeof shop[0]))
+static int shop_index(int kind, int value) {
+  for (int i = 0; i < N_SHOP; i++)
+    if (shop[i].kind == kind && shop[i].value == value) return i;
+  return -1;
+}
+/* "Aucun" and the Chambre are always there */
+static bool owns(int kind, int value) {
+  int i = shop_index(kind, value);
+  return i < 0 || (P.owned >> i) & 1;
+}
+static uint8_t *worn(int kind) { return kind == IT_ACC ? &P.acc : kind == IT_FURN ? &P.furn : &P.decor; }
+static const char *item_name(int i) {
+  return shop[i].kind == IT_ACC ? acc_name[shop[i].value] : shop[i].kind == IT_FURN ? furn_name[shop[i].value]
+                                                                                   : decor_name[shop[i].value];
+}
+typedef struct {
+  int sel, top;
+} shop_t;
+static shop_t *g_shop;
+
+static void coin(int x, int y, int r) {
+  gfx_circle(x, y, r, C(0xC8901A), 256);
+  gfx_circle(x, y, r - 1, C(0xFFD23A), 256);
+  gfx_circle(x, y, r - 3 > 1 ? r - 3 : 1, C(0xF0B428), 256);
+  gfx_fill(x - r / 3, y - r / 2, 2, 2, C(0xFFF4C0));
+}
+
 /* Personnaliser */
 enum { CU_THEME, CU_COLOR, CU_ACC, CU_DECOR, CU_FURN, N_CUSTOM };
 typedef struct {
@@ -1220,8 +1378,52 @@ static void room_scene(void *ctx) {
     for (int i = 0; i < N_STATS; i++) gauge(12 + i * 61, 31, 54, stat_name[i], P.stat[i], p);
   }
   /* a message */
-  if (A.msg[0] && (int32_t)(A.msg_until - A.t) > 0 && gfx_y1 > ROOM_Y + 2 && gfx_y0 < ROOM_Y + 22)
-    bubble_text(SCREEN_W / 2, ROOM_Y + 2, A.msg, p);
+  { /* (in the Boutique and Personnaliser, under the room: the list is on the left) */
+    int my = g_shop || g_custom ? ROOM_B + 14 : ROOM_Y + 2;
+    if (A.msg[0] && (int32_t)(A.msg_until - A.t) > 0 && gfx_y1 > my && gfx_y0 < my + 20)
+      bubble_text(SCREEN_W / 2, my, A.msg, p);
+  }
+  /* the coins, top right of the room; the ones just earned float up */
+  if (gfx_y0 < ROOM_Y + 22 && gfx_y1 > ROOM_Y + 2) {
+    char n[8];
+    v2_put_uint(n, (uint32_t)P.coins);
+    int w = gfx_text_width(&np_font_small, n) + 26, x = SCREEN_W - 8 - w;
+    gfx_rrect(x, ROOM_Y + 4, w, 17, 8, RGB(0, 0, 0), 200);
+    coin(x + 9, ROOM_Y + 12, 6);
+    gfx_text(&np_font_small, x + 18, ROOM_Y + 17, n, C(0xFFD23A), 256);
+  }
+  if (A.coin_gain && A.t - A.coin_t0 < 1600 && P.stage != ST_DEAD) {
+    int k = (int)(A.t - A.coin_t0) / 40, cx = (int)hx + 28, cy = (int)hy - 6 - k;
+    char n[8] = "+";
+    v2_put_uint(n + 1, (uint32_t)A.coin_gain);
+    coin(cx, cy, 6);
+    gfx_text(&np_font_body, cx + 9, cy + 5, n, C(0xFFD23A), 256 - k * 5);
+  }
+  /* the Boutique: the list over the left of the room, the item tried on */
+  if (g_shop) {
+    int x = 8, w = 170;
+    for (int i = 0; i < 6; i++) {
+      int it = g_shop->top + i, ry = ROOM_Y + 4 + i * 21;
+      if (it >= N_SHOP) break;
+      if (ry >= gfx_y1 || ry + 19 <= gfx_y0) continue;
+      bool sel = it == g_shop->sel, have = (P.owned >> it) & 1;
+      gfx_rrect(x, ry, w, 19, 6, sel ? p->acc : RGB(0, 0, 0), sel ? 256 : 210);
+      if (!sel) gfx_rrect_outline(x, ry, w, 19, 6, 1, p->line, 256);
+      color_t fg = sel ? p->dark : p->text;
+      static const char *const kind[3] = {"", "", "Decor "};
+      char l[24];
+      v2_put(v2_put(l, kind[shop[it].kind]), item_name(it));
+      gfx_text(&np_font_small, x + 7, ry + 14, l, fg, 256);
+      if (have) {
+        gfx_text_right(&np_font_small, x + w - 7, ry + 14, "Achete", fg, 200);
+      } else {
+        char pr[8];
+        v2_put_uint(pr, shop[it].price);
+        gfx_text_right(&np_font_small, x + w - 18, ry + 14, pr, P.coins >= shop[it].price ? fg : RGB(240, 80, 70), 256);
+        coin(x + w - 10, ry + 9, 5);
+      }
+    }
+  }
   /* Personnaliser: the settings over the left of the room */
   if (g_custom) {
     int x = 8, y = ROOM_Y + 4, w = 160;
@@ -1237,7 +1439,7 @@ static void room_scene(void *ctx) {
     }
   }
   /* the actions: 2 rows of 4 */
-  if (gfx_y1 > 184 && !g_custom) {
+  if (gfx_y1 > 184 && !g_custom && !g_shop) {
     for (int b = 0; b < N_BUTTONS; b++) {
       int x = 8 + (b % 4) * 77, y = 186 + (b / 4) * 26, w = 73, hh = 23;
       bool sel = b == A.sel;
@@ -1283,6 +1485,7 @@ static void tick(void) {
       strcpy(P.name, default_name[P.species]);
       P.last_ms = now;
       effect(FX_HATCH);
+      earn(10);
       char l[44];
       v2_put(v2_put(l, "C'est un "), P.species == SP_AXOLOTL ? "axolotl !" : P.species == SP_DRAGON ? "dragon !" : "renard !");
       say(l, 4000);
@@ -1542,15 +1745,74 @@ static int page_custom(void) {
     if (d) {
       if (c.row == CU_THEME) P.theme ^= 1;
       if (c.row == CU_COLOR) P.color = (uint8_t)((P.color + d + N_COLORS) % N_COLORS);
-      if (c.row == CU_ACC) P.acc = (uint8_t)((P.acc + d + N_ACC) % N_ACC);
-      if (c.row == CU_DECOR) P.decor = (uint8_t)((P.decor + d + N_DECORS) % N_DECORS);
-      if (c.row == CU_FURN) P.furn = (uint8_t)((P.furn + d + N_FURN) % N_FURN);
+      /* only what was bought in the Boutique */
+      if (c.row == CU_ACC)
+        do P.acc = (uint8_t)((P.acc + d + N_ACC) % N_ACC); while (!owns(IT_ACC, P.acc));
+      if (c.row == CU_DECOR)
+        do P.decor = (uint8_t)((P.decor + d + N_DECORS) % N_DECORS); while (!owns(IT_DECOR, P.decor));
+      if (c.row == CU_FURN)
+        do P.furn = (uint8_t)((P.furn + d + N_FURN) % N_FURN); while (!owns(IT_FURN, P.furn));
     }
     tick();
     frame();
     np_sleep(10);
   }
   g_custom = 0;
+  A.freeze = false;
+  A.x = A.tx = x0;
+  save();
+  return r;
+}
+
+/* the Boutique: OK buys (or wears what was bought), the item is tried on in the room */
+static int page_shop(void) {
+  shop_t sh = {0, 0};
+  g_shop = &sh;
+  A.freeze = true;
+  float x0 = A.x;
+  A.x = A.tx = 220;
+  A.dir = -1;
+  uint8_t keep[3] = {P.acc, P.furn, P.decor};
+  v2_keys_t k;
+  v2_keys_init(&k);
+  int r = -1;
+  say("Gagne des pieces en t'occupant de lui", 2500);
+  for (;;) {
+    uint64_t p = v2_poll(&k);
+    if (v2_is_home(p)) { r = -2; break; }
+    if (v2_is_back(p)) break;
+    if (p & V2_KB(eadk_key_up)) sh.sel = (sh.sel + N_SHOP - 1) % N_SHOP;
+    if (p & V2_KB(eadk_key_down)) sh.sel = (sh.sel + 1) % N_SHOP;
+    if (sh.sel < sh.top) sh.top = sh.sel;
+    if (sh.sel >= sh.top + 6) sh.top = sh.sel - 5;
+    int kd = shop[sh.sel].kind;
+    if (v2_is_ok(p)) {
+      if ((P.owned >> sh.sel) & 1) {
+        keep[kd] = keep[kd] == shop[sh.sel].value ? 0 : shop[sh.sel].value; /* wear it, or take it off */
+        say(keep[kd] ? "Equipe !" : "Retire", 1200);
+      } else if (P.coins >= shop[sh.sel].price) {
+        P.coins -= shop[sh.sel].price;
+        P.owned |= (uint16_t)(1u << sh.sel);
+        keep[kd] = shop[sh.sel].value;
+        effect(FX_LOVE);
+        say2(item_name(sh.sel), " : achete et equipe !", 2000);
+        save();
+      } else {
+        char l[44], *o = v2_put(l, "Il manque ");
+        o = v2_put_uint(o, (uint32_t)(shop[sh.sel].price - P.coins));
+        v2_put(o, " pieces");
+        effect(FX_NO), say(l, 1800);
+      }
+    }
+    /* what it wears, with the selected item tried on */
+    P.acc = keep[0], P.furn = keep[1], P.decor = keep[2];
+    *worn(kd) = shop[sh.sel].value;
+    tick();
+    frame();
+    np_sleep(10);
+  }
+  P.acc = keep[0], P.furn = keep[1], P.decor = keep[2];
+  g_shop = 0;
   A.freeze = false;
   A.x = A.tx = x0;
   save();
@@ -1592,8 +1854,8 @@ static int act(int b, v2_keys_t *k) {
         break;
       }
       A.tx = A.x;
-      if (c == 0) P.stat[S_HUNGER] += 35, P.weight += 1, effect(FX_EAT);
-      else P.stat[S_HUNGER] += 8, P.stat[S_HAPPY] += 15, P.weight += 2, P.snacks++, effect(FX_SNACK);
+      if (c == 0) P.stat[S_HUNGER] += 35, P.weight += 1, effect(FX_EAT), earn(P.stat[S_HUNGER] < 70 ? 2 : 1);
+      else P.stat[S_HUNGER] += 8, P.stat[S_HAPPY] += 15, P.weight += 2, P.snacks++, effect(FX_SNACK), earn(P.snacks <= 2);
       if (P.weight > 99) P.weight = 99;
       if (c == 1 && P.snacks >= 4) say("Trop de friandises...", 1800);
       break;
@@ -1619,9 +1881,11 @@ static int act(int b, v2_keys_t *k) {
       }
       char l[44], *o;
       if (c == 0) {
+        earn(score * 3 + (score == 5 ? 5 : 0));
         P.stat[S_HAPPY] += score >= 3 ? 30 : 10;
         o = v2_put(l, score >= 3 ? "Bravo ! " : "Perdu... ");
       } else {
+        earn(score + (score >= 10 ? 5 : 0));
         P.stat[S_HAPPY] += 5 + 3 * score;
         P.stat[S_HUNGER] += score;
         o = v2_put(l, "Fruits attrapes : ");
@@ -1631,10 +1895,12 @@ static int act(int b, v2_keys_t *k) {
       P.stat[S_ENERGY] -= 8;
       if (P.weight > 1) P.weight -= 1;
       effect(FX_LOVE);
+      A.coin_t0 = A.t; /* (the coins float after the game) */
       say(l, 2500);
       break;
     }
     case B_WASH:
+      earn(P.poops || P.stat[S_HYGIENE] < 70 ? 3 + P.poops : 0);
       P.poops = 0, P.stat[S_HYGIENE] = 100, P.stat[S_HAPPY] += 3;
       effect(FX_WASH), say("Tout propre !", 1500);
       break;
@@ -1645,6 +1911,7 @@ static int act(int b, v2_keys_t *k) {
       } else if (P.stat[S_ENERGY] > 85) {
         effect(FX_NO), say("Il n'a pas sommeil", 1600);
       } else {
+        earn(P.stat[S_ENERGY] < 40 ? 2 : 1);
         P.asleep = 1, P.caprice = 0;
         say("Bonne nuit...", 1600);
       }
@@ -1660,6 +1927,7 @@ static int act(int b, v2_keys_t *k) {
         say("Encore une dose...", 1600);
       } else {
         P.sick = 0, P.medicine = 0, P.stat[S_HEALTH] += 15;
+        earn(5);
         say("Gueri !", 1600);
       }
       break;
@@ -1667,6 +1935,7 @@ static int act(int b, v2_keys_t *k) {
       effect(FX_SCOLD);
       if (P.caprice) {
         P.caprice = 0, P.discipline += 25;
+        earn(3);
         say("Il a compris la lecon", 1800);
       } else {
         P.stat[S_HAPPY] -= 10;
@@ -1676,11 +1945,12 @@ static int act(int b, v2_keys_t *k) {
     case B_STATE:
       return page_state();
     case B_OPTIONS: {
-      static const char *const items[] = {"Personnaliser", "Renommer", "Nouvel oeuf"};
-      int c = popup("Options", items, 3);
+      static const char *const items[] = {"Boutique", "Personnaliser", "Renommer", "Nouvel oeuf"};
+      int c = popup("Options", items, 4);
       if (c < 0) return c;
-      if (c == 0) return page_custom();
-      c--;
+      if (c == 0) return page_shop();
+      if (c == 1) return page_custom();
+      c -= 2;
       if (c == 0) {
         if (P.stage == ST_EGG) say("Il faut qu'il eclose d'abord", 1800);
         else return page_rename();
