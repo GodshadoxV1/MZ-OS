@@ -23,7 +23,11 @@
 #include <string.h>
 #include "sti_v2_ui.h"
 
-#define SAVE_NAME "mztama.py"
+/* The save is always SAVE_LEN bytes: Epsilon's storage rewrites a record of the same size in place, while a
+ * record that changes size has to be removed and added again, which can fail (then nothing was saved). */
+#define SAVE_NAME "mztama2.py"
+#define OLD_SAVE_NAME "mztama.py" /* (variable size, from before) */
+#define SAVE_LEN 480
 enum { SP_AXOLOTL, SP_DRAGON, SP_FOX, N_SPECIES };
 enum { ST_EGG, ST_BABY, ST_CHILD, ST_ADULT, ST_DEAD };
 enum { S_HUNGER, S_HAPPY, S_ENERGY, S_HYGIENE, S_HEALTH, N_STATS };
@@ -161,6 +165,7 @@ static int field(const char *s, uint32_t n, const char *key, int def) {
 static bool load(void) {
   uint32_t n = 0;
   const char *s = (const char *)np_file_read(SAVE_NAME, &n);
+  if (!s || !n || field(s, n, "V=", 0) != 1) s = (const char *)np_file_read(OLD_SAVE_NAME, &n);
   if (!s || !n || field(s, n, "V=", 0) != 1) return false;
   memset(&P, 0, sizeof P);
   P.species = (uint8_t)NP_CLAMP(field(s, n, "S=", 0), 0, N_SPECIES - 1);
@@ -213,7 +218,7 @@ static char *kv(char *o, const char *key, int v) {
 }
 
 static void save(void) {
-  char buf[480], *o = v2_put(buf, "# MZ Tamagotchi (ne pas modifier)\n");
+  char buf[SAVE_LEN + 32], *o = v2_put(buf, "# MZ Tamagotchi (ne pas modifier)\n");
   P.last_wall = wall_minutes();
   o = kv(o, "V=", 1);
   o = kv(o, "S=", P.species);
@@ -248,7 +253,9 @@ static void save(void) {
   o = v2_put(o, "N=\"");
   o = v2_put(o, P.name);
   o = v2_put(o, "\"\n");
-  np_file_write(SAVE_NAME, buf, (uint32_t)(o - buf));
+  while (o < buf + SAVE_LEN - 1) *o++ = ' ';
+  *o++ = '\n';
+  np_file_write(SAVE_NAME, buf, SAVE_LEN);
 }
 
 /* ------------------------------------------------------------------ life */
