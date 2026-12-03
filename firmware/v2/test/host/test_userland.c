@@ -281,6 +281,66 @@ int main(int argc, char **argv) {
     CHECK(c && strstr(c, "G=0") && strstr(c, "R=2"));
   }
 
+  printf("userland: Tamagotchi, Personnaliser: two themes, colours, accessories, decors, furniture\n");
+  fresh();
+  {
+    const char *f = "V=1\nS=2\nG=3\nA=500\nM=5\n";
+    np_file_write("mztama.py", f, (uint32_t)strlen(f));
+  }
+  script_reset();
+  wait_ms(150);
+  key(eadk_key_down);
+  key(eadk_key_ok);
+  wait_ms(300);
+  key(eadk_key_left); /* Options */
+  key(eadk_key_ok);
+  key(eadk_key_ok); /* Personnaliser */
+  wait_ms(200);
+  snap("ul_tama_custom");
+  key(eadk_key_right); /* Realiste */
+  key(eadk_key_down);
+  key(eadk_key_right); /* Arctique */
+  key(eadk_key_down);
+  key_n(eadk_key_right, 4); /* Echarpe */
+  key(eadk_key_down);
+  key(eadk_key_right); /* Jardin */
+  key(eadk_key_down);
+  key(eadk_key_right); /* Plante */
+  wait_ms(300);
+  snap("ul_tama_custom_real");
+  key(eadk_key_back);
+  key(eadk_key_back);
+  wait_ms(200);
+  CHECK(shell(false) == -1);
+  {
+    const char *c = (const char *)np_file_read("mztama.py", &(uint32_t){0});
+    CHECK(c && strstr(c, "X=1") && strstr(c, "Y=1") && strstr(c, "U=4") && strstr(c, "O=1") && strstr(c, "F=1"));
+  }
+  {
+    static const char *const files[] = {
+        "V=1\nS=0\nG=3\nA=500\nX=1\nO=0\nF=2\n",          "V=1\nS=1\nG=3\nA=500\nM=5\nX=1\nO=4\nU=2\n",
+        "V=1\nS=2\nG=3\nA=500\nM=5\nX=1\nO=2\nF=3\nU=3\n", "V=1\nS=0\nG=2\nA=100\nX=1\nY=2\nO=3\nU=1\n",
+        "V=1\nS=1\nG=2\nA=100\nX=1\nY=1\nO=1\nU=5\nF=4\n", "V=1\nS=2\nG=2\nA=100\nX=1\nY=3\nO=0\nZ=1\nF=2\n",
+        "V=1\nS=0\nG=3\nA=500\nY=3\nO=2\nU=2\n",           "V=1\nS=1\nG=3\nA=500\nM=5\nY=3\nO=3\nU=4\nF=3\n",
+        "V=1\nS=2\nG=3\nA=500\nY=4\nO=4\nU=5\nF=4\n",
+    };
+    for (int i = 0; i < 9; i++) {
+      fresh();
+      np_file_write("mztama.py", files[i], (uint32_t)strlen(files[i]));
+      script_reset();
+      wait_ms(150);
+      key(eadk_key_down);
+      key(eadk_key_ok);
+      wait_ms(1200);
+      char name[40] = "ul_tama_look_";
+      name[13] = (char)('0' + i), name[14] = 0;
+      snap(name);
+      key(eadk_key_back);
+      wait_ms(200);
+      CHECK(shell(false) == -1);
+    }
+  }
+
   printf("userland: Intelligences contains all three IA choices\n");
   fresh();
   n_apps = 3;
